@@ -306,6 +306,8 @@ public sealed class GameSession {
         }
         if (diagnosticRoute is "gameplay" or "gameplay-pickup") {
             Set(diagnosticRoute == "gameplay-pickup" ? "REO_TEST_INTERACT_QUIT" : "REO_TEST_ROOM_SOAK", "1");
+            // One line per modern-camera update, for the runtime check's smoothness measurement.
+            if (modernCamera) Set("REO_CAMERA_TPS_LOG", "frames");
             if (diagnosticRoute == "gameplay-pickup") Set("REO_TEST_WEAPON_PICKUP", "1");
         }
         if (diagnosticRoute is "gameplay" or "gameplay-pickup" or "gameplay-enemies" or "gameplay-enemy-combat") {

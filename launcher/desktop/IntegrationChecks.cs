@@ -25,11 +25,15 @@ internal static class IntegrationChecks {
             // Opt-in: REO_CHECK_CAMERA=third|first plays the route with the modern camera on.
             string? camera=Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") is "third" or "first" ? Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") : null;
             if(camera!=null){settings.ModernCamera.Enabled=true;settings.ModernCamera.View=camera;}
+            // Opt-in: REO_CHECK_FPS=60 plays at the 60 FPS cap (60 Hz game logic).
+            if(Environment.GetEnvironmentVariable("REO_CHECK_FPS")=="60")settings.FpsCap=60;
+            // Opt-in: REO_CHECK_CAMERA_DISTANCE=N moves the third-person camera out (walls block it more).
+            if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_CAMERA_DISTANCE"),out int distance))settings.ModernCamera.Distance=distance;
             using var controller=new Controller();controller.Configure(settings);
             var game=new GameSession();
             try {
                 await game.Launch(root,settings,controller,diagnosticRoute:"gameplay",cancel:deadline.Token);
-                var clock=Stopwatch.StartNew();bool reached=false;
+                var clock=Stopwatch.StartNew();bool reached=false;int cameraFrames=0;double outwardStep=0;
                 while(game.Running&&clock.Elapsed.TotalSeconds<100) {
                     await Task.Delay(500,deadline.Token);
                     string log=File.ReadAllText(Path.Combine(game.Logs!,"stderr.log"))+File.ReadAllText(Path.Combine(game.Logs!,"stdout.log"));
@@ -41,11 +45,31 @@ internal static class IntegrationChecks {
                     string log=File.ReadAllText(Path.Combine(game.Logs!,"stderr.log"))+File.ReadAllText(Path.Combine(game.Logs!,"stdout.log"));
                     if(!log.Contains("[NATIVE-ROOM-CAMERA] installed mode=1"))throw new IOException("Modern camera was not installed. Inspect "+game.Logs);
                     if(!game.Running)throw new IOException("Game stopped during gameplay with the modern camera. Inspect "+game.Logs);
+                    (cameraFrames,outwardStep)=CameraSmoothness(log);
+                    if(cameraFrames<100)throw new IOException("Modern camera traced "+cameraFrames+" frames. Inspect "+game.Logs);
+                    // Aiming, walls and view changes glide: the camera never jumps away from the character.
+                    if(outwardStep>=40)throw new IOException($"Modern camera jumped {outwardStep:0.0} units away from the character in one frame. Inspect "+game.Logs);
                 }
                 if(game.Process is {} process)await PlatformRuntime.Stop(process);
                 if(!reached)throw new IOException("Common GameSession did not reach gameplay. Inspect "+game.Logs);
-                File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,reachedGameplay=true,camera=camera??"fixed",logs=game.Logs,executable=game.Process!.StartInfo.FileName,exitCode=game.Process.ExitCode}));return 0;
+                File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,reachedGameplay=true,camera=camera??"fixed",cameraFrames,largestOutwardStep=Math.Round(outwardStep,1),logs=game.Logs,executable=game.Process!.StartInfo.FileName,exitCode=game.Process.ExitCode}));return 0;
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
+    }
+    // Per-update camera trace (REO_CAMERA_TPS_LOG=frames): frames traced and the largest
+    // one-update increase of the eye's distance from the follow pivot.
+    internal static (int frames,double outward) CameraSmoothness(string log) {
+        int frames=0;double outward=0,previous=-1;long last=-2;
+        foreach(var line in log.Split('\n')) {
+            int at=line.IndexOf("[NATIVE-ROOM-CAMERA-TPS-FRAME]",StringComparison.Ordinal);if(at<0)continue;
+            var fields=line[at..].Split(' ').Select(f=>f.Split('=',2)).Where(f=>f.Length==2).ToDictionary(f=>f[0],f=>f[1]);
+            if(!fields.TryGetValue("f",out var f)||!long.TryParse(f,out long frame)||!fields.TryGetValue("eye",out var eye)||!fields.TryGetValue("pivot",out var pivot))continue;
+            double[] e=eye.Split(',').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
+                     p=pivot.Split(',').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            double length=Math.Sqrt((e[0]-p[0])*(e[0]-p[0])+(e[1]-p[1])*(e[1]-p[1])+(e[2]-p[2])*(e[2]-p[2]));
+            if(frame==last+1&&previous>=0&&!line.Contains(" first=1",StringComparison.Ordinal))outward=Math.Max(outward,length-previous);
+            previous=length;last=frame;frames++;
+        }
+        return (frames,outward);
     }
 }

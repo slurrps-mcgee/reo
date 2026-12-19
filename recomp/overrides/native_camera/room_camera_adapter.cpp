@@ -88,6 +88,8 @@ constexpr std::uint32_t horizontal_at = 0x34d100, vertical_at = 0x34d108, width_
 constexpr std::uint32_t mode_at = 0x30094f, visibility_at = 0x4be8c0 + 0x8a0, model_count_at = 0x4be8c0 + 0x872,
                         hide_at = 0x4d9f60 + 0x290, fog_selected_at = 0x30063d;
 constexpr std::uint32_t actors_at = 0x4c5e10, actor_stride = 0x1100, actor_position = 0x38, primary_actors = 8;
+// Frame step byte (log2 vblanks per update; recomp/reo_bootstrap.cpp reo_game_rate).
+constexpr std::uint32_t game_step_at = 0x30094c;
 constexpr std::uint32_t overlay_base = 0x58d000, overlay_magic = 0x336F574D, overlay_id_offset = 4, overlay_o2 = 3;
 constexpr std::uint32_t camera_entry = 0x5df720, import_entry = 0x5dee30, renderer_command = 0x13add0;
 constexpr std::uint32_t segment_entry = 0x593780, aim_update_entry = 0x5a2020, actor_aim_elevation = 0xbe0;
@@ -105,6 +107,8 @@ constexpr std::uint32_t horizontal_at = 0x2941a8, vertical_at = 0x2941b0, width_
 constexpr std::uint32_t mode_at = 0x3243cf, visibility_at = 0x49eef0 + 0x8a0, model_count_at = 0x49f762,
                         hide_at = 0x4b9d10, fog_selected_at = 0x3240bd;
 constexpr std::uint32_t actors_at = 0x4a5c30, actor_stride = 0x10e0, actor_position = 0x38, primary_actors = 8;
+// Frame step byte (log2 vblanks per update; recomp/reo_bootstrap.cpp reo_game_rate).
+constexpr std::uint32_t game_step_at = 0x3243cc;
 // o2 overlay slot (see recomp/config/output_ovl/o2/register_o2.cpp).
 constexpr std::uint32_t overlay_base = 0x570000, overlay_magic = 0x336F574D, overlay_id_offset = 4, overlay_o2 = 3;
 constexpr std::uint32_t camera_entry = 0x5bed30, import_entry = 0x5be3e0, renderer_command = 0x1af780;
@@ -150,7 +154,7 @@ std::atomic<int> free_aim_yaw{0};  // actor yaw units toward the crosshair point
 // Measured (2026-11-16): +Y is up; actor yaw (signed halfword +0x92) is 0x10000
 // per turn and forward = (sin, 0, cos) of it.
 struct ThirdPerson {
-    bool enabled{}, log{}, mouse{true}, first_person{};
+    bool enabled{}, log{}, frames_log{}, mouse{true}, first_person{};
     float mouse_sens{0.06f}, zoom_step{20.f};
     // First person: eye height above the actor's feet and how far ahead of the face.
     float eye_height{standing_head_height}, eye_ahead{28.f};  // first person: just in front of the face
@@ -170,6 +174,12 @@ struct ThirdPerson {
     float turn_rate{25.f}; // maximum forward-movement turn in degrees per frame
     float yield_delay{20.f}; // frames a scripted camera selection must last before the game's camera shows
     float smoothing{0.5f}, pitch_min{-50.f}, pitch_max{60.f};
+    // Glides, as time constants in seconds (0: instant). They follow real time, so 30 and 60
+    // FPS look the same. aim_blend: between the walking and aiming rigs (was an 80-unit cut).
+    // wall_return: back out after a wall pushed the camera in (it still moves in at once, so
+    // it never shows the far side of a wall). head_smoothing: the animated head the first-
+    // person eye and the crouch follow, so walk and aim animations do not shake the view.
+    float aim_blend{0.06f}, wall_return{0.12f}, head_smoothing{0.08f};
     // Highest and lowest eye above the character's feet. The room collision has walls
     // but no ceiling or floor, so looking down would lift the camera through the roof
     // and looking up (zoomed out) would sink it under the floor.
@@ -177,7 +187,12 @@ struct ThirdPerson {
     static ThirdPerson from_environment() {
         ThirdPerson t;
         if (const char* mod = std::getenv("REO_CAMERA_MOD")) t.enabled = !std::strcmp(mod, "tps");
-        if (const char* log = std::getenv("REO_CAMERA_TPS_LOG")) t.log = !std::strcmp(log, "1");
+        // REO_CAMERA_TPS_LOG=1: a sample every 15 frames; =frames: one line per camera update
+        // (actor, follow pivot, eye, wall reach and the game's frame step) for measuring judder.
+        if (const char* log = std::getenv("REO_CAMERA_TPS_LOG")) {
+            t.frames_log = !std::strcmp(log, "frames");
+            t.log = t.frames_log || !std::strcmp(log, "1");
+        }
         if (const char* mouse = std::getenv("REO_CAMERA_MOUSE")) t.mouse = std::strcmp(mouse, "0") != 0;
         if (const char* view = std::getenv("REO_CAMERA_VIEW")) t.first_person = !std::strcmp(view, "first");
         if (const char* tune = std::getenv("REO_CAMERA_TPS")) {
@@ -190,7 +205,8 @@ struct ThirdPerson {
                 {"eye_height", &t.eye_height}, {"eye_ahead", &t.eye_ahead}, {"aim_up", &t.aim_up},
                 {"aim_down", &t.aim_down}, {"strafe", &t.strafe}, {"strafe_speed", &t.strafe_speed},
                 {"gun_height", &t.gun_height}, {"crosshair", &t.crosshair}, {"r3", &t.r3}, {"face", &t.face}, {"turn_rate", &t.turn_rate}, {"yield_delay", &t.yield_delay},
-                {"body_radius", &t.body_radius}};
+                {"body_radius", &t.body_radius}, {"aim_blend", &t.aim_blend}, {"wall_return", &t.wall_return},
+                {"head_smoothing", &t.head_smoothing}};
             const char* at = tune;
             while (*at) {
                 const char* end = std::strchr(at, ',');
@@ -213,6 +229,10 @@ struct ThirdPersonState {
     std::uint16_t previous_pressed{};
     float zoom{};  // added to the rig distance by the mouse wheel
     float shoulder{1.f}, shoulder_blend{1.f};  // target side (+1/-1) and its smoothed value
+    // Glides (ThirdPerson::aim_blend, wall_return, head_smoothing); reset with the rig.
+    bool glides_reset{true};
+    float aim_blend{}, arm{};  // 0 walking .. 1 aiming; camera arm length allowed by walls
+    t::Vector head_offset{};   // smoothed head minus actor position
     std::uint64_t shoulder_switches{}, face_frames{}, forward_frames{}, free_move_frames{}, ceiling_frames{}, held_frames{}, brief_selections{};
     std::uint32_t selection_frames{};
     bool first_person{}, view_initialised{};
@@ -661,6 +681,7 @@ public:
         if (!tps.active || tps.imports_seen != counts.imports) {
             tps.active = true; tps.smoothed = false; tps.imports_seen = counts.imports;
             tps.yaw = actor_angle; tps.pitch = tp.pitch * degrees;
+            tps.glides_reset = true;
         }
         if (pressed_now & reo_pad_tap::R3) {
             if (tp.r3 != 0.f) { tps.shoulder = -tps.shoulder; ++tps.shoulder_switches; }
@@ -692,6 +713,15 @@ public:
         if (tps.yaw < -3.14159265f) tps.yaw += 6.28318531f;
 
         const bool aiming = (pad.pressed & reo_pad_tap::R1) != 0;
+        // Real time of this update: the game's frame step is 1 or 2 vblanks.
+        const float frame_seconds = (g.get<std::uint8_t>(game_step_at) ? 2.f : 1.f) / 60.f;
+        const auto glide = [frame_seconds](float seconds) {
+            return seconds > 0.f ? 1.f - std::exp(-frame_seconds / seconds) : 1.f;
+        };
+        if (tps.glides_reset) tps.aim_blend = aiming ? 1.f : 0.f;
+        tps.aim_blend += ((aiming ? 1.f : 0.f) - tps.aim_blend) * glide(tp.aim_blend);
+        if (std::fabs((aiming ? 1.f : 0.f) - tps.aim_blend) < 0.002f) tps.aim_blend = aiming ? 1.f : 0.f;
+        const auto mix = [&](float walking, float aimed) { return walking + (aimed - walking) * tps.aim_blend; };
         reo::performance::request_crosshair(tp.crosshair != 0.f && (aiming || tps.first_person));
         const float cp = std::cos(tps.pitch), sp = std::sin(tps.pitch);
         const t::Vector forward{std::sin(tps.yaw) * cp, -sp, std::cos(tps.yaw) * cp};
@@ -701,14 +731,19 @@ public:
 
         // Follow the animated pose, including when a crouch or fall leaves the
         // actor origin at floor level. Blend toward the upper body as it lowers.
-        const auto head = pose_head(g, base, position);
+        const auto pose = pose_head(g, base, position);
+        const t::Vector offset{pose.x - position.x, pose.y - position.y, pose.z - position.z};
+        if (tps.glides_reset) tps.head_offset = offset;
+        else tps.head_offset = add(tps.head_offset, {offset.x - tps.head_offset.x, offset.y - tps.head_offset.y,
+                                                     offset.z - tps.head_offset.z}, glide(tp.head_smoothing));
+        const t::Vector head = add(position, tps.head_offset, 1.f);
         const float pose_drop = std::clamp(position.y + standing_head_height - head.y, 0.f, 145.f);
         const float horizontal_follow = std::clamp(pose_drop / 100.f, 0.f, 0.65f);
         const t::Vector pose_center{position.x + (head.x - position.x) * horizontal_follow,
                                     position.y, position.z + (head.z - position.z) * horizontal_follow};
         const float bottom = position.y + tp.floor;
         const float top = std::max(bottom, position.y + tp.ceiling);
-        const float lift = tps.first_person ? tp.eye_height : aiming ? tp.aim_pivot : tp.pivot;
+        const float lift = tps.first_person ? tp.eye_height : mix(tp.pivot, tp.aim_pivot);
         const float target_y = std::clamp(position.y + lift - pose_drop, bottom, top);
         const t::Vector anchor{position.x, target_y, position.z};
         t::Vector eye{};
@@ -717,8 +752,8 @@ public:
             tps.smoothed = false;
             ++tps.first_person_frames;
         } else {
-            const float distance = std::max(60.f, (aiming ? tp.aim_distance : tp.distance) + (aiming ? 0.f : tps.zoom));
-            const float side = (aiming ? tp.aim_side : tp.side) * tps.shoulder_blend;
+            const float distance = std::max(60.f, mix(tp.distance + tps.zoom, tp.aim_distance));
+            const float side = mix(tp.side, tp.aim_side) * tps.shoulder_blend;
             const t::Vector target{pose_center.x, target_y, pose_center.z};
             if (!tps.smoothed) { tps.pivot = target; tps.smoothed = true; }
             else {
@@ -753,10 +788,13 @@ public:
                               camera_ray(ctx, g, anchor, add(probe, right, -camera_clearance))});
         } catch (...) {}  // Keep the eye on the actor's side if the room query is unavailable.
         const bool camera_blocked = reach < 1.f;
-        if (camera_blocked) {
-            eye = add(anchor, arm, std::max(0.f, reach * (1.f + padding) - padding));
-            ++tps.collisions;
-        }
+        if (camera_blocked) ++tps.collisions;
+        // A wall moves the camera in at once; it glides back out once the wall is gone.
+        const float allowed = camera_blocked ? std::max(0.f, reach * (1.f + padding) - padding) * length : length;
+        if (tps.glides_reset || tps.first_person || allowed <= tps.arm) tps.arm = allowed;
+        else tps.arm += (allowed - tps.arm) * glide(tp.wall_return);
+        if (tps.arm < length - 0.01f) eye = add(anchor, arm, tps.arm / std::max(length, 1.f));
+        tps.glides_reset = false;
 
         const float sx = axis(pad.left_x), sy = -axis(pad.left_y);  // sy > 0: forward
         // Move relative to the camera with a knee-height wall test (body radius).
@@ -826,6 +864,11 @@ public:
                          tps.pitch / degrees, eye.x, eye.y, eye.z, sx, sy, head.x, head.y, head.z,
                          target_y, reach, int(tps.first_person));
 
+        if (tp.frames_log)
+            std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-TPS-FRAME] f=%llu step=%u pos=%.2f,%.2f,%.2f pivot=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.3f reach=%.3f blocked=%d aim=%d first=%d\n",
+                         (unsigned long long)tps.frames, unsigned(g.get<std::uint8_t>(game_step_at)), position.x, position.y, position.z,
+                         tps.pivot.x, tps.pivot.y, tps.pivot.z, eye.x, eye.y, eye.z, tps.yaw / degrees, reach,
+                         int(camera_blocked), int(aiming), int(tps.first_person));
         parameters.pose.eye = eye;
         parameters.pose.aim = add(eye, forward, 400.f);
         parameters.pose.roll = 0;
