@@ -11,7 +11,7 @@ public partial class MainWindow {
             foreach (var size in new[] { (1320, 920), (980, 690) }) {
                 Width = size.Item1;
                 Height = size.Item2;
-                foreach (string page in new[] { "Play", "Graphics", "Audio", "Controller", "Saves",
+                foreach (string page in new[] { "Play", "Graphics", "Audio", "GameOptions", "Controller", "Saves",
                                                 "Coop", "Mods", "Cheats", "Setup", "Launcher",
                                                 "Logs", "Developer" }) {
                     ShowPage(page);

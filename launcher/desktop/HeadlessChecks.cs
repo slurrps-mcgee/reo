@@ -140,12 +140,22 @@ internal static class HeadlessChecks {
         Check(!Control<Control>("LogEmpty").IsVisible&&Control<TextBox>("DebugLog").Text!.Contains("log fixture"),"Session debug log is not displayed.");
         Control<ComboBox>("LogStreamPicker").SelectedIndex=1;
         Check(Control<TextBox>("DebugLog").Text!.Contains("output fixture"),"Session output selector does not switch logs.");
-        foreach(string page in new[]{"Play","Graphics","Audio","Controller","Saves","Coop","Mods","Cheats","Setup","Launcher","Logs","Developer"}) {
+        foreach(string page in new[]{"Play","Graphics","Audio","GameOptions","Controller","Saves","Coop","Mods","Cheats","Setup","Launcher","Logs","Developer"}) {
             window.ShowPage(page);Dispatcher.UIThread.RunJobs();
             Check(Control<Control>("Page"+page).IsVisible,"Page is hidden: "+page);
             Check(window.GetVisualDescendants().OfType<Avalonia.Controls.Control>().All(c=>double.IsFinite(c.Bounds.Width)&&double.IsFinite(c.Bounds.Height)),"Invalid control bounds: "+page);
             using var bitmap=window.CaptureRenderedFrame();Check(bitmap!=null,"Page did not render: "+page);bitmap!.Save(Path.Combine(output,page+".png"));
         }
+        // Game options (below Audio) owns "Start at the main menu"; switching it off keeps the intros.
+        window.ShowPage("GameOptions");Dispatcher.UIThread.RunJobs();
+        var skipIntro=Control<CheckBox>("SkipIntro");
+        Check(skipIntro.IsVisible&&skipIntro.GetVisualAncestors().Contains(Control<Control>("PageGameOptions")),"Start at the main menu is not on Game options.");
+        bool skipBefore=window.settings.SkipIntro;
+        skipIntro.IsChecked=false;Dispatcher.UIThread.RunJobs();
+        Check(!window.settings.SkipIntro&&IntroSkip.Environment("file1",window.settings.SkipIntro).Count==0,"Turning off Start at the main menu still skips the intros.");
+        skipIntro.IsChecked=true;Dispatcher.UIThread.RunJobs();
+        Check(window.settings.SkipIntro&&IntroSkip.Environment("file1",window.settings.SkipIntro)["REO_SKIP_INTRO"]=="1","Start at the main menu does not skip the intros.");
+        skipIntro.IsChecked=skipBefore;Dispatcher.UIThread.RunJobs();
         window.ShowPage("Coop");Control<RadioButton>("ModeHost").IsChecked=true;Dispatcher.UIThread.RunJobs();
         Check(window.settings.ResolvedCoopMode=="host"&&Control<Control>("HostOptions").IsVisible&&!Control<Control>("JoinOptions").IsVisible,"Host mode did not reveal its RC1 controls.");
         using(var bitmap=window.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Coop-host.png"));
@@ -253,7 +263,7 @@ internal static class HeadlessChecks {
             }
         }
         window.Close();
-        File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,pages=12,checks,mediaChecked}));
+        File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,pages=13,checks,mediaChecked}));
         return 0;
     }
 }

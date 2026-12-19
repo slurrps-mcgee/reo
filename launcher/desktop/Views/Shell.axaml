@@ -77,6 +77,9 @@
             <Button x:Name="NavAudio" Click="Navigate" Tag="Audio" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
               <compat:Rc1TextBlock Text="Audio" Foreground="{Binding $parent[Button].Foreground}" />
             </Button>
+            <Button x:Name="NavGameOptions" Click="Navigate" Tag="GameOptions" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
+              <compat:Rc1TextBlock Text="Game options" Foreground="{Binding $parent[Button].Foreground}" />
+            </Button>
             <Button x:Name="NavController" Click="Navigate" Tag="Controller" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
               <compat:Rc1TextBlock Text="Controls" Foreground="{Binding $parent[Button].Foreground}" />
             </Button>
@@ -508,6 +511,19 @@
                 <Button x:Name="ResetAudioButton" Click="ResetAudio" Grid.Column="1" Content="Reset volumes" />
               </Grid>
             </StackPanel>
+            <StackPanel x:Name="PageGameOptions" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
+              <compat:Rc1TextBlock Text="Game options" FontSize="24" Margin="0,3,0,28" />
+              <compat:Rc1TextBlock Text="STARTUP" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,0,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="SkipIntroLabel" Text="Start at the main menu" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="SkipIntro" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Start at the main menu" AutomationProperties.LabeledBy="{Binding ElementName=SkipIntroLabel}" Classes="ToggleSwitch" ToolTip.Tip="Skips the startup logos and the title screen." />
+              </Grid>
+              <compat:Rc1TextBlock Text="On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+            </StackPanel>
             <StackPanel x:Name="PageController" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
               <Grid Margin="0,3,0,14">
                 <Grid.ColumnDefinitions>
@@ -935,15 +951,6 @@
                     </Grid.ColumnDefinitions>
                     <compat:Rc1TextBlock x:Name="LauncherMoviesLabel" Text="Background movies" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <CheckBox x:Name="LauncherBackgroundMovies" IsCheckedChanged="LauncherBackgroundMoviesChanged" Grid.Column="1" AutomationProperties.Name="Launcher background movies" AutomationProperties.LabeledBy="{Binding ElementName=LauncherMoviesLabel}" Classes="ToggleSwitch" />
-                  </Grid>
-                  <compat:Rc1TextBlock Text="STARTUP" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,26,0,18" />
-                  <Grid MinHeight="48">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <compat:Rc1TextBlock x:Name="SkipIntroLabel" Text="Start at the main menu" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <CheckBox x:Name="SkipIntro" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Start at the main menu" AutomationProperties.LabeledBy="{Binding ElementName=SkipIntroLabel}" Classes="ToggleSwitch" ToolTip.Tip="Skips the startup logos and the title screen." />
                   </Grid>
                 </StackPanel>
               </Grid>

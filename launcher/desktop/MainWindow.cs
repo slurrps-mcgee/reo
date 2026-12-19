@@ -150,7 +150,7 @@ public partial class MainWindow : Window {
             return;
         RefreshBackgroundVideos();
         UpdateArtworkVisibility();
-        foreach (string page in new[] { "Play", "Graphics", "Audio", "Controller", "Saves", "Coop", "Mods",
+        foreach (string page in new[] { "Play", "Graphics", "Audio", "GameOptions", "Controller", "Saves", "Coop", "Mods",
                                         "Cheats", "Setup", "Launcher", "Logs", "Developer" }) {
             ((Control)FindName("Page" + page)).Visibility =
                 page == name ? Visibility.Visible : Visibility.Collapsed;
@@ -516,7 +516,7 @@ public partial class MainWindow : Window {
         int screenshot = Array.IndexOf(args, "--screenshot");
         int page = Array.IndexOf(args, "--page");
         if (page >= 0 && page + 1 < args.Length &&
-            new[] { "Play", "Graphics", "Audio", "Controller", "Saves", "Coop", "Mods", "Cheats", "Setup",
+            new[] { "Play", "Graphics", "Audio", "GameOptions", "Controller", "Saves", "Coop", "Mods", "Cheats", "Setup",
                     "Launcher", "Logs", "Developer" }
                 .Contains(args[page + 1]))
             ShowPage(args[page + 1]);

@@ -8,6 +8,7 @@
     "NavPlay",
     "NavGraphics",
     "NavAudio",
+    "NavGameOptions",
     "NavController",
     "NavSaves",
     "NavCoop",
@@ -339,6 +340,7 @@
     "NavController",
     "NavCoop",
     "NavDeveloper",
+    "NavGameOptions",
     "NavGraphics",
     "NavLauncher",
     "NavLogs",
@@ -373,6 +375,7 @@
     "PageController",
     "PageCoop",
     "PageDeveloper",
+    "PageGameOptions",
     "PageGraphics",
     "PageLauncher",
     "PageLogs",
@@ -502,6 +505,12 @@
       "Interface",
       "100%"
     ],
+    "PageGameOptions": [
+      "Game options",
+      "STARTUP",
+      "Start at the main menu",
+      "On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch."
+    ],
     "PageController": [
       "Control configuration",
       "Input device",
@@ -571,9 +580,7 @@
       "APPEARANCE",
       "Install either game to use the Outbreak font.",
       "BACKGROUND",
-      "Background movies",
-      "STARTUP",
-      "Start at the main menu"
+      "Background movies"
     ],
     "PageDeveloper": [
       "Developer",
