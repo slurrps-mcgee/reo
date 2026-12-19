@@ -53,6 +53,9 @@ public sealed class ModernCameraOptions {
     public bool Follow { get; set; } = true;
     // Walk slowly with the weapon raised (the original game stands still while aiming).
     public bool MoveWhileAiming { get; set; } = true;
+    // Auto aim (Game options): LT aims at the enemy the game targets, LB switches enemy; the
+    // crosshair then aims freely.
+    public bool AutoAim { get; set; } = true;
 
     public ModernCameraOptions Clamped() => new() {
         Enabled = Enabled,
@@ -71,7 +74,8 @@ public sealed class ModernCameraOptions {
         Fov = Fov == 0 ? 50 : Math.Clamp(Fov, 30, 90),
         AimFov = AimFov == 0 ? 40 : Math.Clamp(AimFov, 25, 90),
         Follow = Follow,
-        MoveWhileAiming = MoveWhileAiming
+        MoveWhileAiming = MoveWhileAiming,
+        AutoAim = AutoAim
     };
 }
 
@@ -94,7 +98,8 @@ public static class ModernCamera {
             ["REO_CAMERA_TPS"] = $"distance={o.Distance},side={(left ? -o.Shoulder : o.Shoulder)},mouse_sens={F(mouse)}," +
                                  $"yaw_speed={F(4 * stick)},pitch_speed={F(3 * stick)},invert_y={(o.InvertY ? 1 : 0)}," +
                                  $"crosshair={(o.Crosshair ? 1 : 0)},r3=0,pivot={o.Height},aim_pivot={o.Height + 5}," +
-                                 $"fov={o.Fov},aim_fov={o.AimFov},follow={(o.Follow ? 1 : 0)},strafe={(o.MoveWhileAiming ? 1 : 0)}" +
+                                 $"fov={o.Fov},aim_fov={o.AimFov},follow={(o.Follow ? 1 : 0)},strafe={(o.MoveWhileAiming ? 1 : 0)}," +
+                                 $"auto_aim={(o.AutoAim ? 1 : 0)}" +
                                  // The aiming position (aim_side, 50 in the game) follows the shoulder.
                                  (left ? ",aim_side=-50" : "")
         };

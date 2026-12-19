@@ -456,7 +456,8 @@
     "ModernCameraFov",
     "ModernCameraAimFov",
     "ModernCameraFollow",
-    "ModernCameraMoveAiming"
+    "ModernCameraMoveAiming",
+    "AutoAim"
   ],
   "pageCopy": {
     "PagePlay": [
@@ -517,7 +518,10 @@
       "Game options",
       "STARTUP",
       "Start at the main menu",
-      "On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch."
+      "On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch.",
+      "AIMING",
+      "Auto aim",
+      "Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. Also in game: PAUSE (Back), then RB for Modern settings."
     ],
     "PageController": [
       "Control configuration",

@@ -64,8 +64,10 @@ class ResidentSmaa {
         for (unsigned i = 0; i < textures; ++i)
             fs.sets[0].meta[i].array_size = 1;
         if (storage) {
-            fs.sets[0].storage_buffer_mask = 1u << textures;
-            fs.sets[0].meta[textures].array_size = 1;
+            // Presentation warp depth after the textures; Modern settings panel text at
+            // binding 3 (present_menu.glsl).
+            fs.sets[0].storage_buffer_mask = (1u << textures) | 8u;
+            fs.sets[0].meta[textures].array_size = fs.sets[0].meta[3].array_size = 1;
         }
         fs.output_mask = 1;
         fs.push_constant_size = pushSize;

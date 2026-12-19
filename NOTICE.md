@@ -7,6 +7,7 @@ This fork's original contributions are provided under **GPL-3.0-only**; see [LIC
 | REO upstream | MIT, copyright 2026 sp00nz. Full notice: [LICENSES/REO-upstream-MIT.txt](LICENSES/REO-upstream-MIT.txt). Source: https://github.com/sp00nznet/reo |
 | PS2Recomp | GPLv3; retain its `LICENSE` and the local patch sources. Source: the URL and revision in `.gitmodules` / Git's submodule entry |
 | paraLLEl-GS-derived files | LGPL-3.0-or-later; [license](LICENSES/LGPL-3.0-or-later.txt), with original Arntzen Software AS and contributor notices retained in `tools/parallel_gs_backend/resident_gs/` |
+| Noto Sans Mono glyphs in `tools/parallel_gs_backend/present_menu.glsl` | SIL Open Font License 1.1, copyright 2022 The Noto Project Authors; [license](LICENSES/Noto-Sans-Mono-OFL-1.1.txt). An 8 x 16 bitmap of ASCII rasterised from Noto Sans Mono Regular for the in-game Modern settings panel. Source: https://github.com/notofonts/latin-greek-cyrillic |
 | `runtime/gs/stb_image_write.h` | Dual public-domain/MIT terms; the full notice is inside the header |
 | openSNAP server component and patch | Separately executed AGPL-3.0 service; [patch and provenance](network/server/README.md). Packages include server source/licence; Python and pip dependencies are installed separately. Account databases are not distributed |
 

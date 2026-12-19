@@ -29,6 +29,9 @@ public partial class MainWindow : Window {
         if (staticCapture) SystemParameters.ClientAreaAnimation = false;
         root = PlatformPaths.FindRoot(AppContext.BaseDirectory);
         settings = Settings.Load(root);
+        // Choices made in the game's Modern settings panel while the launcher was closed.
+        if (LiveSettings.ApplyPending(settings)) settings.Save();
+        GameSession.LiveSettingsWritten += () => Avalonia.Threading.Dispatcher.UIThread.Post(KeepLiveSettings);
         if (staticCapture) settings.LauncherBackgroundMovies = false;
         if (!OperatingSystem.IsWindows() && PlatformPaths.NativeRecord(root) is { } record) {
             if (!File.Exists(settings.Exe) && record.TryGetValue("executable", out var exe)) settings.Exe = exe;
@@ -65,6 +68,7 @@ public partial class MainWindow : Window {
         UpdateScreenFitHint();
         Fullscreen.IsChecked = settings.Fullscreen;
         SkipIntro.IsChecked = settings.SkipIntro;
+        AutoAim.IsChecked = settings.ModernCamera.AutoAim;
         PerformanceOverlay.IsChecked = settings.PerformanceOverlay;
         AsyncVif.IsChecked = settings.AsyncVif;
         GpuMovies.IsChecked = settings.GpuMoviesChoice ?? false;
@@ -183,6 +187,14 @@ public partial class MainWindow : Window {
         GameCase2.RefreshVisibility();
     }
     void SettingChanged(object? sender, SelectionChangedEventArgs e) => SaveSettings(sender, e);
+    // The game exited after its Modern settings panel changed choices: keep and show them.
+    void KeepLiveSettings() {
+        if (!LiveSettings.ApplyPending(settings)) return;
+        settings.Save();
+        InitializeModernCamera();
+        InitializeControlLayout();
+        AutoAim.IsChecked = settings.ModernCamera.AutoAim;
+    }
     void SaveSettings(object? sender, RoutedEventArgs e) {
         if (!initialized)
             return;
@@ -206,6 +218,7 @@ public partial class MainWindow : Window {
         UpdateScreenFitHint();
         settings.Fullscreen = Fullscreen.IsChecked == true;
         settings.SkipIntro = SkipIntro.IsChecked == true;
+        settings.ModernCamera.AutoAim = AutoAim.IsChecked == true;
         settings.PerformanceOverlay = PerformanceOverlay.IsChecked == true;
         settings.AsyncVif = AsyncVif.IsChecked == true;
         if (ReferenceEquals(sender, GpuMovies)) {

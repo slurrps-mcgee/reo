@@ -1,6 +1,8 @@
 #pragma once
 #include "device.hpp"
 #include "command_buffer.hpp"
+#include "runtime/input/modern_settings.h"
+#include <array>
 #include "wsi_dxgi.hpp"
 #include <memory>
 #include <cstdlib>
@@ -309,6 +311,37 @@ class ResidentDxgiPresenter {
     uint32_t depthBase_ = 0, depthStride_ = 0, depthPsm_ = 0, depthSourceWidth_ = 0, depthSourceHeight_ = 0;
     uint32_t depthWidth_ = 0, depthHeight_ = 0;  // dimensions of the current snapshot (0: none)
     Vulkan::BufferHandle depthBuffer_;
+    // Modern settings panel (runtime/input/modern_settings.h): present_menu.glsl reads its
+    // text grid at binding 3. Rebuilt only when the text changes or the panel hides.
+    // Three host buffers in turn (frames in flight may still read the last one); one is
+    // written only when the text changes.
+    std::array<Vulkan::BufferHandle, 3> menuBuffers_;
+    unsigned menuCurrent_ = 0;
+    uint32_t menuKey_ = 0xffffffffu;
+    void bindMenu(Vulkan::CommandBuffer& cmd) {
+        std::array<uint32_t, reo::modern_settings::overlay_word_count> words{};
+        reo::modern_settings::overlay_words(words.data());
+        const uint32_t key = words[0] ? reo::modern_settings::overlay_version.load(std::memory_order_relaxed) | 1u : 0u;
+        if (!menuBuffers_[0]) {
+            Vulkan::BufferCreateInfo info{};
+            info.domain = Vulkan::BufferDomain::Host;
+            info.size = sizeof(words);
+            info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+            for (auto& buffer : menuBuffers_) buffer = device_.create_buffer(info);
+            if (!menuBuffers_[0] || !menuBuffers_[1] || !menuBuffers_[2]) { menuBuffers_ = {}; return; }
+            menuKey_ = 0xffffffffu;
+        }
+        if (key != menuKey_) {
+            menuCurrent_ = (menuCurrent_ + 1) % menuBuffers_.size();
+            auto& buffer = *menuBuffers_[menuCurrent_];
+            if (void* mapped = device_.map_host_buffer(buffer, Vulkan::MEMORY_ACCESS_WRITE_BIT)) {
+                std::memcpy(mapped, words.data(), sizeof(words));
+                device_.unmap_host_buffer(buffer, Vulkan::MEMORY_ACCESS_WRITE_BIT);
+                menuKey_ = key;
+            }
+        }
+        cmd.set_storage_buffer(0, 3, *menuBuffers_[menuCurrent_]);
+    }
     Vulkan::Program* depthProgram_ = nullptr;
     static constexpr uint32_t depthCapacity = 1024u * 1024u;  // pixels
     // REO_CAMERA_WARP_PROBE=1: an 8x8 grid of each snapshot's depth is copied to the host
@@ -617,8 +650,9 @@ private:
         f.sets[0].sampled_image_mask = 1;
         f.sets[0].fp_mask = 1;
         f.sets[0].meta[0].array_size = 1;
-        f.sets[0].storage_buffer_mask = 2u;  // presentation warp depth (binding 1)
-        f.sets[0].meta[1].array_size = 1;
+        // Presentation warp depth (binding 1), Modern settings panel text (binding 3).
+        f.sets[0].storage_buffer_mask = 2u | 8u;
+        f.sets[0].meta[1].array_size = f.sets[0].meta[3].array_size = 1;
         f.output_mask = 1;
         f.push_constant_size = sizeof(Parameters);
         program_ = device_.request_program(vertex.data(), vertex.size() * 4, fragment.data(),
@@ -788,6 +822,7 @@ private:
                             (linear || fxaa) ? Vulkan::StockSampler::LinearClamp
                                              : Vulkan::StockSampler::NearestClamp);
         }
+        bindMenu(cmd);
         static const uint32_t color = (colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f) << 8u) |
                                       (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{source.width, source.height, width_, height_,

@@ -97,16 +97,43 @@ into walls).
 
 ## First-person aiming
 
-The eye is at the character's head (`eye_ahead`, 8 units in front of the head joint). The
-character's own body and arms are left out of the frame's scene draw (`hide_body`, File #1):
-the actor's render byte is cleared only while the game's scene draw (submain 0x371BA0) runs and
-restored right after, so the game's logic never sees it. Without this the head, the raised arms
-and the gun covered most of the view. The game's near-camera hide test (0x5C0870, radii at
-0x70A6D0) does not apply to the player's own character (checked: a 300-unit radius still drew
-it).
+The eye is at the character's head (`eye_ahead`, 8 units in front of the head joint, and
+`eye_height` 150 above the feet). The character's own body stays drawn and the first-person near
+plane is moved out to 25 units (`fp_near`), so the head, the arms and the gun around the eye are
+clipped and nothing floats in view, aiming or looking down included (checked in runtime check
+screenshots). The game's near-camera hide test (0x5C0870, radii at 0x70A6D0) does not apply to
+the player's own character (checked: a 300-unit radius still drew it).
+
+`hide_body=1` instead leaves the body out of the frame's scene draw (File #1): the actor's render
+byte is cleared only while the game's scene draw (submain 0x371BA0) runs and restored right
+after, so the game's logic never sees it. The weapon is a separate model and stays drawn, so it
+floats in front of the camera; this is why the near plane is the default.
 
 The view controls the aim: while aiming, the character and gun turn to the crosshair and the
-shot lands on it (the game's auto-aim turn is replaced every frame).
+shot lands on it (the game's auto-aim turn is replaced every frame). Small crosshair changes
+(under `steady_aim`, 0.6°, with the sticks still) keep the last aim, so an idle camera does not
+make the character re-aim.
+
+## Auto aim
+
+With `auto_aim=1` (Game options > Auto aim, default on), an aim that starts with LT, and each LB
+target switch, glide the camera onto the enemy the game targets (character `+0x24`, set when
+the aim stance `+0x8` is entered; enemy records from 0x42EB00, 0xD90 apart, position at
+`+0x38`) in `lock_time` (0.06), aiming `lock_height` (110) units above its feet. While the right
+stick, the mouse and the left stick stay still, the game's own aim keeps the character on the
+target (as with RB) and the camera follows it. A look or a move returns to free aim until the
+next target. Each aim writes a `[NATIVE-ROOM-CAMERA-AIM]` line (frames, frames the game held the
+aim, locks, target, the character substates seen) when `REO_CAMERA_TPS_LOG` is set. File #2's
+enemy records are not mapped yet, so it has no auto aim.
+
+## In-game settings
+
+The PAUSE screen's **RB Modern settings** panel (see
+[CONTROL_LAYOUT.md](CONTROL_LAYOUT.md#in-game-modern-settings)) changes the camera while
+playing: `runtime/input/modern_settings.h` bumps a generation number, and the camera maps the
+values onto its parameters at the next update (distance, shoulder side and offset, height,
+fields of view, follow, move while aiming, crosshair, invert, stick and mouse speeds, auto aim
+and the view).
 
 ## Modern TPS facing
 
@@ -149,11 +176,13 @@ Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
 (also `crosshair`, `r3`, `pivot`, `pitch`, `aim_distance`, `aim_side`, `aim_pivot`, `gun_height`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
-`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`).
+`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`,
+`hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`).
 `REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
 update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
 check sets it and fails if the eye moves 40 units or more away from the character in one
-update.
+update. Updates logged with `snap=1` start the camera again where the game left it (after a
+scene or a view switch) and are not counted.
 
 ## Limits
 

@@ -523,6 +523,16 @@
                 <CheckBox x:Name="SkipIntro" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Start at the main menu" AutomationProperties.LabeledBy="{Binding ElementName=SkipIntroLabel}" Classes="ToggleSwitch" ToolTip.Tip="Skips the startup logos and the title screen." />
               </Grid>
               <compat:Rc1TextBlock Text="On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="AIMING" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="AutoAimLabel" Text="Auto aim" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="AutoAim" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Auto aim" AutomationProperties.LabeledBy="{Binding ElementName=AutoAimLabel}" Classes="ToggleSwitch" ToolTip.Tip="Aiming turns the camera onto the nearest enemy; LB switches enemy." />
+              </Grid>
+              <compat:Rc1TextBlock Text="Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. Also in game: PAUSE (Back), then RB for Modern settings." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
             </StackPanel>
             <StackPanel x:Name="PageController" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
               <Grid Margin="0,3,0,14">

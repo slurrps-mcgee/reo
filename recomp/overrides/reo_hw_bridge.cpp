@@ -51,6 +51,7 @@
 #include "reo_trace_logger.h"
 #include "reo_pad_tap.h"
 #include "runtime/input/modern_layout.h"
+#include "runtime/input/modern_settings.h"
 #include "runtime/gs/performance.h"
 #include "runtime/gs/gs_renderer.h"
 #include "runtime/vu/vu_interpreter.h"
@@ -2601,9 +2602,27 @@ struct Pad2Layout {
     uint16_t game = 0, camera = 0;  // the host's buttons for the game and for the camera
     uint8_t right_x = 0x80, right_y = 0x80;  // right stick for the camera
 };
-bool pad2ModernLayout() {
-    static const bool enabled = reo::modern_layout::Options::from_environment().enabled;
-    return enabled;
+// Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
+// layout and the sprint mode during play.
+reo::modern_layout::Options pad2LayoutOptions() {
+    const auto live = reo::modern_settings::get();
+    reo::modern_layout::Options o;
+    o.enabled = live.modern;
+    o.sprint_hold = live.sprint_hold;
+    return o;
+}
+bool pad2ModernLayout() { return pad2LayoutOptions().enabled; }
+// The game's PAUSE screen (Select / Back): gameplay UI type 4 with the UI gate set. File #2's is
+// not mapped yet.
+bool pad2PauseOpen(uint8_t* rd) {
+#if defined(REO_GAME_FILE2)
+    (void)rd;
+    return false;
+#else
+    if (!rd) return false;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    return byte(0x755ec4) == 4 && byte(0x4badee) != 0;
+#endif
 }
 // Modern applies only while the player controls the character: the title, the menus, the
 // in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
@@ -2625,7 +2644,7 @@ bool pad2InPlay(uint8_t* rd) {
 // controller: the controllers alone; merged: controllers and keyboard (the pad the game reads
 // with Original). Both active-low. Returns the game's pad in merged.
 Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShock2State& merged, uint8_t* rd) {
-    static const auto options = reo::modern_layout::Options::from_environment();
+    const auto options = pad2LayoutOptions();
     static reo::modern_layout::State state;
     // Play / menu switch: after 3 samples (48 ms) the same, so a one-frame flicker of the game's
     // flags never drops a held aim. Controller buttons held across the switch are ignored until
@@ -2775,6 +2794,14 @@ void pad2FeederLoop() {
                 const unsigned held = mouseButtons();
                 if (held & 2u) pressed |= reo_pad_tap::R1;
                 if (held & 1u) pressed |= reo_pad_tap::CROSS;
+            }
+            // Modern settings panel on the PAUSE screen: RB opens it; while open it takes the
+            // controller (and the keyboard) from the game.
+            {
+                bool blockSticks = false;
+                pressed = reo::modern_settings::tick(pad2PauseOpen(routeRam), pressed, hostPad.left_x, hostPad.left_y,
+                                                     blockSticks);
+                if (blockSticks) hostPad.left_x = hostPad.left_y = hostPad.right_x = hostPad.right_y = 0x80;
             }
             g_pad2.lastPressed = pressed;
             const uint16_t data = (uint16_t)~pressed; // active-low

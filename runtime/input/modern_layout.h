@@ -6,10 +6,12 @@
 // the original game's buttons:
 //
 //   A        Cross     interact            Start    Triangle  map
-//   B        Circle    cancel / put down   Back     Square    ad-lib line
-//   X        L1        reload              Y        Start     status (items)
+//   B        Circle    cancel / put down   Back     Select    tap: options (pauses)
+//   X        L1        reload                       Square    hold: ad-lib line
+//   Y        Start     status (items)
 //   LT       R1        aim (the camera aims: free aim)
-//   RT       Cross     fire while aiming; alone, a quick attack (R1, then Cross)
+//   RT       Cross     fire while aiming; alone, one quick attack or shot at the nearest enemy
+//                      per press (R1, then Cross, then the weapon goes down)
 //   RB       R1        aim at the nearest enemy (the game's own targeting)
 //   LB       L1 while aiming (switch target), L2 otherwise (change call set)
 //   L3       Circle    sprint: click to toggle (until the left stick centres) or hold
@@ -48,6 +50,9 @@ struct Pad {
 struct State {
     bool sprinting = false, previous_l3 = false, sprint_moved = false;
     unsigned quick_attack_samples = 0;  // samples RT has been held without an aim button
+    unsigned back_samples = 0;          // samples Back has been held
+    bool back_used = false;             // this hold already played the ad-lib line
+    unsigned select_pulse = 0, adlib_pulse = 0;  // samples left of a Select / Square press
     unsigned r3_samples = 0;            // samples R3 has been held
     bool r3_used = false;               // this hold already switched the view
     unsigned recentre_pulse = 0, view_pulse = 0;  // samples left of a camera button press
@@ -62,6 +67,9 @@ struct Result {
 // Samples (16 ms apart) RT holds R1 before a quick attack's Cross: the game needs the aim
 // stance before it accepts the attack.
 constexpr unsigned quick_attack_delay = 6;
+// Then Cross for quick_attack_fire samples, and R1 stays until quick_attack_total so the shot or
+// swing plays out; holding RT longer does nothing more (one quick attack per press).
+constexpr unsigned quick_attack_fire = 6, quick_attack_total = 36;
 // Samples R3 is held before it switches the view (about 0.45 s), and how long a camera button
 // press lasts, so a camera running at 30 frames a second sees it.
 constexpr unsigned r3_hold_samples = 28, camera_pulse_samples = 4;
@@ -90,7 +98,6 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     if (held(SQUARE)) out |= L1;
     if (held(TRIANGLE)) out |= START;
     if (held(START)) out |= TRIANGLE;
-    if (held(SELECT)) out |= SQUARE;
     if (aiming) out |= R1;
     if (lb) out |= aiming ? L1 : L2;
     bool quick_attack = false;
@@ -98,9 +105,14 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
         out |= CROSS;
         s.quick_attack_samples = 0;
     } else if (rt) {
-        quick_attack = true;
-        out |= R1;
-        if (++s.quick_attack_samples > quick_attack_delay) out |= CROSS;
+        const unsigned n = ++s.quick_attack_samples;
+        if (n <= quick_attack_total) {
+            quick_attack = true;
+            out |= R1;
+            if (n > quick_attack_delay && n <= quick_attack_delay + quick_attack_fire) out |= CROSS;
+        } else {
+            s.quick_attack_samples = quick_attack_total + 1;
+        }
     } else {
         s.quick_attack_samples = 0;
     }
@@ -123,6 +135,16 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     if (!camera_owns_right && aiming && !moving && deflected(in.right_x, in.right_y)) {
         g.left_x = in.right_x; g.left_y = in.right_y;
     }
+    // Back: a tap opens the options screen (Select) when let go; held, it plays an ad-lib line
+    // (Square) once.
+    if (held(SELECT)) {
+        if (++s.back_samples >= r3_hold_samples && !s.back_used) { s.back_used = true; s.adlib_pulse = camera_pulse_samples; }
+    } else {
+        if (s.back_samples && !s.back_used) s.select_pulse = camera_pulse_samples;
+        s.back_samples = 0; s.back_used = false;
+    }
+    if (s.select_pulse) { --s.select_pulse; out |= SELECT; }
+    if (s.adlib_pulse) { --s.adlib_pulse; out |= SQUARE; }
     g.pressed = out;
     // R3: a tap recentres the camera behind the character; held, it switches the view once.
     if (held(R3)) {
