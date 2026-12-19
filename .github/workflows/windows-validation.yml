@@ -46,6 +46,10 @@ jobs:
           dotnet-version: '10.0.400'
       - name: Test keyboard D-pad and right-stick bindings
         run: dotnet run --project tools/keyboard_input_check | tee build-ninja/ci/source-reports/keyboard-input.log
+      - name: Test the Modern controller layout
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/reo-modern-layout-check
+          /tmp/reo-modern-layout-check | tee build-ninja/ci/source-reports/modern-layout.log
       - name: Test local build tools
         run: python -m unittest discover -s tools/local_build -p 'test_*.py' -v 2>&1 | tee build-ninja/ci/source-reports/local-build.log
       - name: Test release options and publication guards

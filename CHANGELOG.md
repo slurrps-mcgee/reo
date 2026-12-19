@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New **Control layout** choice in Controls: Original or Modern. Modern (controllers): LT aims, RT fires (alone, a quick attack), A interacts, B cancels, X reloads, Y opens the status screen, Start the map, Back plays an ad-lib, RB aims at the nearest enemy, LB switches target or changes the call set, L3 sprints (click to toggle, or hold), R3 switches third / first person and the D-pad makes calls. With the Fixed camera the right stick turns the aim. See [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
 - Third person shows the crosshair all the time, not only while aiming. First-person aiming moves the view up and back behind the gun, and the gun and shot follow the crosshair.
 - Smoother third- and first-person camera: aiming glides in and out instead of cutting, the camera glides back out after a wall pushes it in, and first person no longer shakes with the walk and aim animations.
 - New **Game options** page below Audio. **Start at the main menu** moved there from the Launcher page; it is now off by default, so the startup logos, intro movie and title screen play (saved settings keep their choice). With it off, Network Game also no longer jumps straight to the server list.

@@ -28,6 +28,7 @@ public partial class MainWindow {
         RumbleSwitch.IsChecked = settings.RumbleEnabled;
         inputUiUpdating = false;
         InitializeModernCamera();
+        InitializeControlLayout();
         controller.Poll();
         UpdateInputUi();
         ShowBindings(this, new());
@@ -40,6 +41,7 @@ public partial class MainWindow {
     }
     void UpdateInputUi() {
         var device = controller.SelectedDevice;
+        UpdateControlLayoutHint();
         var devices = controller.AvailableDevices.ToList();
         if (!device.Available)
             devices.Add(device);

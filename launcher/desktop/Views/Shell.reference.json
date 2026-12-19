@@ -448,7 +448,10 @@
     "VideoVignette",
     "VoiceVolume",
     "VoiceVolumeValue",
-    "WindowSize"
+    "WindowSize",
+    "ControlLayoutPicker",
+    "SprintPicker",
+    "ControlLayoutHint"
   ],
   "pageCopy": {
     "PagePlay": [
@@ -515,6 +518,8 @@
       "Control configuration",
       "Input device",
       "Rumble",
+      "Control layout",
+      "Sprint (L3)",
       "Select a binding to change it. Right-click a binding to clear it.",
       "Import the game to display its original controller artwork. Bindings remain available below.",
       "RIGHT STICK / VOICE COMMANDS",

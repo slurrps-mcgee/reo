@@ -50,6 +50,7 @@
 #include "network/native/game_addresses.h"
 #include "reo_trace_logger.h"
 #include "reo_pad_tap.h"
+#include "runtime/input/modern_layout.h"
 #include "runtime/gs/performance.h"
 #include "runtime/gs/gs_renderer.h"
 #include "runtime/vu/vu_interpreter.h"
@@ -2592,6 +2593,35 @@ reo::native::ram_capture::v2::CpuWriter pad2BeginRamWrite(uint8_t* ram,std::size
     throw std::logic_error("Pad RAM writer lacks a valid independent backing/pin");
 }
 #endif
+// Controls > Control layout (runtime/input/modern_layout.h): translates the live controller
+// sample. The game gets the translated pad; the camera gets its own buttons and the physical
+// right stick. Original leaves the sample unchanged.
+struct Pad2Layout {
+    uint16_t game = 0, camera = 0;  // the host's buttons for the game and for the camera
+    uint8_t right_x = 0x80, right_y = 0x80;  // physical right stick (camera)
+};
+bool pad2ModernLayout() {
+    static const bool enabled = reo::modern_layout::Options::from_environment().enabled;
+    return enabled;
+}
+Pad2Layout pad2ApplyLayout(reo::DualShock2State& pad) {
+    static const auto options = reo::modern_layout::Options::from_environment();
+    static reo::modern_layout::State state;
+    Pad2Layout out;
+    const auto host = (uint16_t)~pad.buttons;
+    out.right_x = pad.right_x; out.right_y = pad.right_y;
+    if (!options.enabled) { out.game = out.camera = host; return out; }
+    const reo::modern_layout::Pad in{host, pad.right_x, pad.right_y, pad.left_x, pad.left_y};
+    const auto result = reo::modern_layout::translate(
+        in, state, options, reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed));
+    pad.buttons = (uint16_t)~result.game.pressed;
+    pad.right_x = result.game.right_x; pad.right_y = result.game.right_y;
+    pad.left_x = result.game.left_x; pad.left_y = result.game.left_y;
+    reo_pad_tap::game_aim.store(result.game_aim, std::memory_order_relaxed);
+    out.game = result.game.pressed;
+    out.camera = result.camera;
+    return out;
+}
 void pad2FeederLoop() {
     try {
         uint32_t frame = 0;
@@ -2599,12 +2629,28 @@ void pad2FeederLoop() {
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
             const double now =
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - g_pad2.t0).count();
-            uint16_t pressed = 0;
+            uint16_t pressed = 0, scripted = 0;
             for (const auto& pr : g_pad2.script)
                 if (now >= pr.t && now < pr.t + pr.hold)
-                    pressed |= pr.mask;
+                    scripted |= pr.mask;
+            // REO_PAD_SCRIPT_AS_CONTROLLER=1 (runtime checks): the script presses controller
+            // buttons, so they pass through the control layout like a real controller.
+            static const bool scriptAsController = [] {
+                const char* v = std::getenv("REO_PAD_SCRIPT_AS_CONTROLLER");
+                return v && !strcmp(v, "1");
+            }();
+            if (!scriptAsController) pressed |= scripted;
             reo::DualShock2State hostPad;
             hostPad.reset();
+            Pad2Layout layout;
+            bool hostRead = false;
+            const auto readHost = [&](reo::DualShock2State pad) {
+                if (scriptAsController) pad.buttons = uint16_t(pad.buttons & ~scripted);
+                hostPad = pad;
+                layout = pad2ApplyLayout(hostPad);
+                pressed |= layout.game;
+                hostRead = true;
+            };
             uint8_t* routeRam = nullptr;
             {
                 std::lock_guard<std::mutex> l(g_pad2.m);
@@ -2627,19 +2673,24 @@ void pad2FeederLoop() {
 #endif
                     if (focused) {
                         in->update();
-                        hostPad = in->get_pad(0);
-                        pressed |= (uint16_t)~hostPad.buttons;
+                        readHost(in->get_pad(0));
                     } else {
                         const char* testInput = std::getenv("REO_COOP_TEST_INPUT");
                         const char* privateMap = std::getenv("REO_LAUNCHER_PAD_MAP");
                         if (testInput && !strcmp(testInput, "1") && privateMap && *privateMap) {
                             in->update_controllers_only();
-                            hostPad = in->get_pad(0);
-                            pressed |= (uint16_t)~hostPad.buttons;
+                            readHost(in->get_pad(0));
                         }
                     }
                 }
             }
+            if (scriptAsController && !hostRead && scripted) {
+                reo::DualShock2State idle;
+                idle.reset();
+                readHost(idle);
+            }
+            // No controller sample (window not focused): RB or a quick attack is not held.
+            if (!hostRead) reo_pad_tap::game_aim.store(false, std::memory_order_relaxed);
             // Manual or timed-script input takes precedence over automatic steering.
             const bool manualStick = std::abs(int(hostPad.left_x) - 128) > 32 ||
                                      std::abs(int(hostPad.left_y) - 128) > 32;
@@ -2720,8 +2771,14 @@ void pad2FeederLoop() {
                 reo_source_instrumentation::bankCell(rd, rec + 0x1D) = sb1;
                 // Native camera mods read the host sample; while one owns the right
                 // stick, the game sees it centred (see reo_pad_tap.h).
-                reo_pad_tap::publish(hostPad.right_x, hostPad.right_y, hostPad.left_x, hostPad.left_y, pressed);
-                const bool cameraOwnsRight = reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed);
+                // Modern layout: the camera sees its own buttons and the physical right stick; the
+                // game's right stick carries the D-pad calls even while the camera owns the stick.
+                const bool modernLayout = pad2ModernLayout();
+                const uint16_t cameraPressed = modernLayout ? uint16_t((pressed & ~layout.game) | layout.camera) : pressed;
+                reo_pad_tap::publish(modernLayout ? layout.right_x : hostPad.right_x,
+                                     modernLayout ? layout.right_y : hostPad.right_y,
+                                     hostPad.left_x, hostPad.left_y, cameraPressed);
+                const bool cameraOwnsRight = !modernLayout && reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed);
                 reo_source_instrumentation::bankCell(rd, rec + 0x1E) = cameraOwnsRight ? uint8_t(0x80) : hostPad.right_x;
                 reo_source_instrumentation::bankCell(rd, rec + 0x1F) = cameraOwnsRight ? uint8_t(0x80) : hostPad.right_y;
                 const int aimLeftY = reo_pad_tap::active_aim_left();

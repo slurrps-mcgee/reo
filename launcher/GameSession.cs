@@ -310,7 +310,8 @@ public sealed class GameSession {
             if (modernCamera) Set("REO_CAMERA_TPS_LOG", "frames");
             // Runtime check opt-ins, passed through from the check's own environment: scripted
             // presses ("seconds:BUTTON:hold,...") and final-image captures every N seconds.
-            foreach (var name in new[] { "REO_PAD_SCRIPT", "REO_GPU_SHOT_EVERY_SECONDS" })
+            foreach (var name in new[] { "REO_PAD_SCRIPT", "REO_GPU_SHOT_EVERY_SECONDS", "REO_PAD_SCRIPT_AS_CONTROLLER",
+                                         "REO_CONTROL_LAYOUT", "REO_SPRINT" })
                 if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) Set(name, value);
             if (diagnosticRoute == "gameplay-pickup") Set("REO_TEST_WEAPON_PICKUP", "1");
         }
@@ -342,6 +343,8 @@ public sealed class GameSession {
         controller.SessionEnabled = true;
         controller.Publish();
         Set("REO_LAUNCHER_PAD_MAP", controller.MapName);
+        foreach (var pair in ControlLayout.Environment(settings, controller.SelectedDevice.Kind))
+            Set(pair.Key, pair.Value);
         string cardFolder = settings.CardFolder(root);
         start.Environment["REO_MC0_ROOT"] = cardFolder;
         start.Environment["REO_MC1_ROOT"] = ":none:";

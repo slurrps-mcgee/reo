@@ -546,6 +546,27 @@
                   <CheckBox x:Name="RumbleSwitch" IsCheckedChanged="RumbleChanged" VerticalAlignment="Center" AutomationProperties.Name="Controller rumble" AutomationProperties.LabeledBy="{Binding ElementName=RumbleLabel}" Classes="ToggleSwitch" ToolTip.Tip="Controller vibration." />
                 </StackPanel>
               </Grid>
+              <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="140" />
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="20" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="ControlLayoutLabel" Text="Control layout" FontSize="18" VerticalAlignment="Center" />
+                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern uses LT to aim, RT to fire, L3 to sprint and R3 to switch camera view.">
+                  <ComboBoxItem Content="Original" />
+                  <ComboBoxItem Content="Modern" />
+                </ComboBox>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                  <compat:Rc1TextBlock x:Name="SprintLabel" Text="Sprint (L3)" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <ComboBox x:Name="SprintPicker" SelectionChanged="ControlLayoutChanged" Width="150" AutomationProperties.Name="Sprint" AutomationProperties.LabeledBy="{Binding ElementName=SprintLabel}" ToolTip.Tip="Click L3 once to run until the left stick returns to centre, or run only while L3 is held.">
+                    <ComboBoxItem Content="Click to toggle" />
+                    <ComboBoxItem Content="Hold" />
+                  </ComboBox>
+                </StackPanel>
+              </Grid>
+              <compat:Rc1TextBlock x:Name="ControlLayoutHint" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,10" Classes="Hint" />
               <compat:Rc1TextBlock x:Name="ControllerDetail" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,10" Classes="Hint" />
               <WrapPanel Margin="0,2,0,12">
                 <Button x:Name="BindingsTab" Click="ShowBindings" Content="Button map" Margin="0,0,8,0" />
