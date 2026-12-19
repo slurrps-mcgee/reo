@@ -30,7 +30,7 @@ so settings written by older launchers keep their choice.
 | Stick look speed | 10–400 % of 4°/3° per frame (horizontal/vertical) at full tilt |
 | Distance | Camera distance behind the character (60–600, default 170) |
 | Shoulder offset | Starting sideways offset (default 45); negative values start on the other shoulder |
-| Show crosshair | Crosshair while aiming and in first person (default on) |
+| Show crosshair | Crosshair at the screen centre whenever the modern camera is on, in third and first person (default on) |
 | R3 switches shoulder | R3 moves the camera to the other shoulder; off: R3 recentres the camera behind the character |
 
 ## Controls
@@ -39,7 +39,7 @@ so settings written by older launchers keep their choice.
 |---|---|---|
 | Look | Right stick | Mouse |
 | Walk forward / sideways / back relative to the camera | Left stick | Movement keys (WASD by default) |
-| Aim: the camera moves closer, a crosshair appears, the character and gun turn to it | Hold R1 | Hold right mouse button (or the R1 key) |
+| Aim: the camera moves closer (first person: up and back, behind the gun), the character and gun turn to the crosshair | Hold R1 | Hold right mouse button (or the R1 key) |
 | Move while aiming (no walk animation) | Left stick | Movement keys |
 | Fire / action | Cross | Left mouse button (or the Cross key) |
 | Switch third / first person | L3 | L3 key (Z by default) |
@@ -72,6 +72,15 @@ at 30 and 60 FPS:
 Measured with the launcher's gameplay runtime check at 60 FPS: the largest one-frame jump
 away from the character went from 72.9 to 5.8 units (27.9 with a 500-unit camera pushed
 into walls).
+
+## First-person aiming
+
+The view controls the aim: while aiming, the character and gun turn to the crosshair and the
+shot lands on it (the game's auto-aim turn is replaced every frame). The eye glides up
+`fp_aim_up` (14) and back `fp_aim_back` (10) units with the aim glide, so the raised gun sits
+lower in view. Further back puts the eye behind the head (checked: 45 units shows the back of
+the hair). The gun model still uses the nearest of the game's three aim poses (up, level,
+down), so at steep angles it can point a little away from the crosshair; the shot does not.
 
 ## Modern TPS facing
 
@@ -114,7 +123,7 @@ Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
 (also `crosshair`, `r3`, `pivot`, `pitch`, `aim_distance`, `aim_side`, `aim_pivot`, `gun_height`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
-`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`).
+`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`).
 `REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
 update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
 check sets it and fails if the eye moves 40 units or more away from the character in one

@@ -40,7 +40,7 @@ public sealed class ModernCameraOptions {
     public int Distance { get; set; } = 170;
     public int Shoulder { get; set; } = 45;
     public string ShoulderSide { get; set; } = "right";
-    // Crosshair while aiming and in first person.
+    // Crosshair whenever the modern camera is on (third and first person).
     public bool Crosshair { get; set; } = true;
 
     public ModernCameraOptions Clamped() => new() {

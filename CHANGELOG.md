@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Third person shows the crosshair all the time, not only while aiming. First-person aiming moves the view up and back behind the gun, and the gun and shot follow the crosshair.
 - Smoother third- and first-person camera: aiming glides in and out instead of cutting, the camera glides back out after a wall pushes it in, and first person no longer shakes with the walk and aim animations.
 - New **Game options** page below Audio. **Start at the main menu** moved there from the Launcher page; it is now off by default, so the startup logos, intro movie and title screen play (saved settings keep their choice). With it off, Network Game also no longer jumps straight to the server list.
 - Camera mode choice (Controls > Camera): Fixed (original angles), Third person or First person in one selector, replacing the modern camera on/off switch and starting-view box. Existing settings keep their choice.
