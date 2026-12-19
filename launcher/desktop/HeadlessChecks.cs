@@ -47,14 +47,25 @@ internal static class HeadlessChecks {
         Check(InputMapping.Keyboard(window.settings.Keyboard,k=>k==38)==new Pad(1),
               "Keyboard movement must send only the digital D-pad after remapping.");
         Control<Button>("ResetBindingsButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        // Controls > Modern camera: tab, switch, sliders reach settings and the game environment.
+        // Controls > Camera: tab, mode, sliders reach settings and the game environment.
         Control<Button>("ModernCameraTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Check(Control<StackPanel>("ModernCameraPanel").IsVisible && !Control<StackPanel>("InputBindingsPanel").IsVisible,
               "Modern camera tab does not show its panel.");
-        Check(!window.settings.ModernCamera.Enabled && !Control<Slider>("ModernCameraDistance").IsEnabled,
-              "Modern camera must start off with its options disabled.");
-        Control<CheckBox>("ModernCameraSwitch").IsChecked=true;
+        Check(!window.settings.ModernCamera.Enabled && Control<ComboBox>("ModernCameraMode").SelectedIndex==0 &&
+              !Control<Slider>("ModernCameraDistance").IsEnabled,
+              "The camera must start Fixed with its options disabled.");
+        Control<ComboBox>("ModernCameraMode").SelectedIndex=2;
+        Dispatcher.UIThread.RunJobs();
+        Check(window.settings.ModernCamera is {Enabled:true,View:"first",Mode:"first"} &&
+              ModernCamera.Environment(window.settings.ModernCamera)["REO_CAMERA_VIEW"]=="first",
+              "Choosing First person does not reach saved settings and the game environment.");
+        Control<ComboBox>("ModernCameraMode").SelectedIndex=0;
+        Dispatcher.UIThread.RunJobs();
+        Check(window.settings.ModernCamera is {Enabled:false,View:"first"} && ModernCamera.Environment(window.settings.ModernCamera).Count==0 &&
+              !Control<Slider>("ModernCameraDistance").IsEnabled,
+              "Choosing Fixed must use the original camera and keep the last modern view.");
+        Control<ComboBox>("ModernCameraMode").SelectedIndex=1;
         Dispatcher.UIThread.RunJobs();
         Control<Slider>("ModernCameraDistance").Value=420;
         Control<Slider>("ModernCameraShoulder").Value=50;
@@ -70,9 +81,9 @@ internal static class HeadlessChecks {
               "Modern camera settings do not reach the game environment or labels.");
         Control<Button>("ModernCameraResetButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        Check(window.settings.ModernCamera is {Enabled:true,Distance:170,Shoulder:45,InvertY:false},
-              "Resetting camera settings must keep the switch and restore defaults.");
-        Control<CheckBox>("ModernCameraSwitch").IsChecked=false;
+        Check(window.settings.ModernCamera is {Mode:"third",Distance:170,Shoulder:45,InvertY:false},
+              "Resetting camera settings must keep the camera mode and restore defaults.");
+        Control<ComboBox>("ModernCameraMode").SelectedIndex=0;
         Control<Button>("BindingsTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Check(!Control<StackPanel>("ModernCameraPanel").IsVisible && Control<StackPanel>("InputBindingsPanel").IsVisible,
@@ -189,6 +200,45 @@ internal static class HeadlessChecks {
         File.WriteAllText(Path.Combine(output,"visual-brushes.txt"),string.Join("\n",window.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Select(c=>$"{c.GetType().Name} {c.Name} {c.Bounds} bg={c.GetValue(TemplatedControl.BackgroundProperty)}")));
         if(OperatingSystem.IsWindows()&&Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")
             Console.WriteLine("::notice title=GDI metrics Segoe UI (size:height/ascent/descent)::"+Compatibility.GdiText.Metrics("Segoe UI"));
+        // --play from a shortcut (#132): refusals never start a game and leave the window up with the reason.
+        string selectedGame=window.settings.SelectedGame;
+        var play=window.PlayFromCommandLine("file3");
+        while(!play.IsCompleted){Dispatcher.UIThread.RunJobs();Thread.Sleep(1);}
+        Check(play.IsCompletedSuccessfully&&window.Status.Text!.Contains("unknown game")&&window.settings.SelectedGame==selectedGame&&
+              window.WindowState!=WindowState.Minimized&&!window.game.Running,"--play accepted an unknown game.");
+        play=window.PlayFromCommandLine("file2");
+        while(!play.IsCompleted){Dispatcher.UIThread.RunJobs();Thread.Sleep(1);}
+        Check(play.IsCompletedSuccessfully&&window.Status.Text!.StartsWith("Set up Outbreak: File #2")&&
+              window.WindowState!=WindowState.Minimized&&!window.game.Running,"--play without game files did not explain the missing setup: "+window.Status.Text);
+        // Linux checkouts compile File #1 from the player's ISO (tools/linux/build.py), so a missing
+        // game build means "choose your ISO, then Build game", never "No game build found".
+        string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);
+        if(LinuxGameBuild.Available(root,"file1")) {
+            window.settings.SelectedGame="file1";
+            window.settings.Exe=Path.Combine(Path.GetFullPath(output),"not-built","reo_recomp");
+            window.settings.Iso="";
+            window.ShowPage("Play");window.RefreshGameUi();Dispatcher.UIThread.RunJobs();
+            Check(Control<TextBlock>("NextStepTitle").Text!="No game build found",
+                  "Linux checkout without a game build must offer the ISO build, not 'No game build found'.");
+            // Opt-in end to end: choose a real disc, see Build game, press it and wait for the game.
+            if(Environment.GetEnvironmentVariable("REO_CHECK_ISO_FILE1") is {Length:>0} iso&&File.Exists(iso)) {
+                window.settings.Iso=iso;window.RefreshGameUi();
+                var button=Control<Button>("NextStepButton");
+                var wait=Stopwatch.StartNew();
+                while(wait.Elapsed.TotalSeconds<120&&button.Content as string!="Build game"){Dispatcher.UIThread.RunJobs();Thread.Sleep(50);window.RefreshGameUi();}
+                Check(button.IsVisible&&button.Content as string=="Build game"&&Control<TextBlock>("NextStepTitle").Text=="Build the game",
+                      "Choosing a valid ISO did not offer Build game: "+Control<TextBlock>("NextStepTitle").Text);
+                Console.WriteLine("[linux-build-check] Build game offered; building...");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                wait.Restart();
+                while(wait.Elapsed.TotalMinutes<60&&(window.Launching||!File.Exists(window.settings.GetExe()))&&!window.Status.Text!.StartsWith("Could not")){Dispatcher.UIThread.RunJobs();Thread.Sleep(50);}
+                window.RefreshGameUi();Dispatcher.UIThread.RunJobs();
+                Check(File.Exists(window.settings.GetExe())&&!window.Launching,"The Build game button did not produce a game: "+window.Status.Text);
+                Check(!Control<Border>("NextStep").IsVisible||Control<TextBlock>("NextStepTitle").Text!="Build the game",
+                      "After building, the Play tab still asks to build: "+Control<TextBlock>("NextStepTitle").Text);
+                Console.WriteLine("[linux-build-check] built "+window.settings.GetExe()+" — "+window.Status.Text);
+            }
+        }
         window.Close();
         File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,pages=12,checks,mediaChecked}));
         return 0;

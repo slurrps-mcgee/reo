@@ -40,10 +40,21 @@ internal static class KeyboardInputTests {
         bool unknown=false;try{InputMapping.BindKeyboard(bindings,"not-an-action",65);}catch(ArgumentException){unknown=true;}
         check(unknown&&JsonSerializer.Serialize(bindings)==before,"unknown action cannot change saved bindings");
         ModernCameraKeyboard(check);
+        LinuxKeyMapping(check);
         ModernCameraEnvironment(check);
     }
 
     // Modern camera: movement keys drive the left stick (camera-relative) instead of the D-pad.
+    static void LinuxKeyMapping(Action<bool,string> check) {
+        // The native Linux game reads raylib/GLFW key codes; every default binding must translate.
+        check(InputMapping.KeyboardDefaults().Values.All(key=>PlatformRuntime.LinuxKey(key)>0),"every default key has a Linux key code");
+        check(PlatformRuntime.LinuxKey('W')=='W'&&PlatformRuntime.LinuxKey('7')=='7',"Linux letters and digits keep their ASCII codes");
+        check(PlatformRuntime.LinuxKey(13)==257&&PlatformRuntime.LinuxKey(8)==259&&PlatformRuntime.LinuxKey(32)==32,"Linux Enter, Backspace and Space use GLFW codes");
+        check(PlatformRuntime.LinuxKey(38)==265&&PlatformRuntime.LinuxKey(40)==264&&PlatformRuntime.LinuxKey(37)==263&&PlatformRuntime.LinuxKey(39)==262,"Linux arrows use GLFW codes");
+        check(PlatformRuntime.LinuxKey(0)==0&&PlatformRuntime.LinuxKey(112)==290&&PlatformRuntime.LinuxKey(105)==329,"Linux unbound, F1 and keypad keys translate");
+        bool rejected=false;try{PlatformRuntime.LinuxKey(255);}catch(IOException){rejected=true;}
+        check(rejected,"an unmapped key is refused before launch");
+    }
     static void ModernCameraKeyboard(Action<bool,string> check) {
         var bindings=InputMapping.KeyboardDefaults();
         Pad Analog(params int[] keys)=>InputMapping.Keyboard(bindings,keys.Contains,analogMovement:true);
@@ -71,5 +82,13 @@ internal static class KeyboardInputTests {
         check(skip["REO_SKIP_INTRO"]=="1"&&skip.Count==1&&IntroSkip.Environment("file2",true).Count==1,"start at the main menu skips the boot screens in the game, without fast-forwarding");
         check(IntroSkip.Environment("file1",false).Count==0&&JsonSerializer.Deserialize<Settings>("{}")!.SkipIntro,"skipping the intro is on by default and off sets nothing");
         check(JsonSerializer.Deserialize<Settings>("{}")!.ModernCamera is {Enabled:false,MouseLook:true,Crosshair:true,ShoulderSide:"right"},"older settings default to the original camera with mouse look ready");
+        check(JsonSerializer.Deserialize<Settings>("{}")!.ModernCamera.Mode=="fixed","older settings default to the Fixed camera mode");
+        check(JsonSerializer.Deserialize<Settings>("{\"ModernCamera\":{\"Enabled\":true,\"View\":\"first\"}}")!.ModernCamera.Mode=="first","settings from the on/off switch read as the matching camera mode");
+        foreach (var mode in ModernCameraOptions.Modes) {
+            var chosen=new ModernCameraOptions{Mode=mode};
+            var back=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings{ModernCamera=chosen}))!.ModernCamera;
+            check(back.Mode==mode && (ModernCamera.Environment(back).Count==0)==(mode=="fixed"),$"camera mode {mode} round-trips and sets the game environment");
+        }
+        check(!JsonSerializer.Serialize(new ModernCameraOptions()).Contains("\"Mode\""),"the camera mode is stored as Enabled and View only");
     }
 }

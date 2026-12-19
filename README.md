@@ -1,112 +1,117 @@
+<div align="center">
+
 # RE: Outbreak
 
-[![Latest release](https://img.shields.io/github/v/release/Ninjacornix/reo?label=release&color=b33a3a)](https://github.com/Ninjacornix/reo/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Ninjacornix/reo/total?label=downloads&color=2ea44f)](https://github.com/Ninjacornix/reo/releases)
-[![License](https://img.shields.io/badge/license-GPL--3.0-f2c94c)](LICENSE)
+**Camera modes, a native Linux build and smoother online co-op, for File #1 and File #2**
 
-A native Windows port of Resident Evil Outbreak (PS2). The game code is statically
-recompiled from your own disc and runs on a PS2 compatibility runtime, so there is no
-emulator involved. Both Outbreak File #1 and File #2 are supported, including online
-co-op.
+A modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), the PC port
+of Resident Evil Outbreak (PS2). It includes the online improvements from
+[igorgum/reo](https://github.com/igorgum/reo).
 
-**[Download the latest release](https://github.com/Ninjacornix/reo/releases/latest)** ·
-[Requirements](REQUIREMENTS.md) · [Report a problem](https://github.com/Ninjacornix/reo/issues)
+</div>
 
-This is an unofficial fan project. You need your own copy of the game; no game files or
-game code are included in the download.
+---
 
-![The Play page with both games](docs/launcher-screenshots/launcher-play.png)
+# What's new
 
-## What you get
+## Choose your camera
 
-- **File #1**, playable start to finish: menus, scenarios, cutscenes, movies, audio and saves.
-- **File #2**, with its own import, build and saves.
-- **Online co-op** for up to four players. One player hosts from the launcher and the
-  others join by address or on the local network. No accounts or registration.
-- **Graphics options**: up to 4× internal resolution, 16:9, 21:9 and 32:9 display modes,
-  FXAA/SMAA, texture filtering, brightness and gamma.
-- **Audio**: separate master, music, effects, voice and interface volume, plus optional
-  spoken subtitles.
-- **Controllers**: DualSense, DualShock 4, Xbox controllers and keyboard, all remappable.
-- **Mods and cheats**: a seeded Randomizer for both games, asset replacement packs and
-  built-in cheats. See [making mods](docs/MODDING.md).
+> **Controls > Camera > Camera mode** has three choices:
+>
+> | Mode | What you get |
+> | --- | --- |
+> | **Fixed (original angles)** | The game's own fixed cameras (default) |
+> | **Third person** | An over-the-shoulder camera with mouse or right-stick look |
+> | **First person** | The camera at the character's eyes |
+>
+> In game, **L3** still switches between third and first person. The distance, shoulder
+> side and offset, mouse and stick sensitivity, invert and crosshair options apply when a
+> modern view is chosen. Details:
+> [docs/MODERN_CAMERA.md](docs/MODERN_CAMERA.md).
 
-## Getting started
+## Native Linux build (File #1)
 
-1. Download `RE-Outbreak-<version>-Windows-x64.zip` from the
-   [latest release](https://github.com/Ninjacornix/reo/releases/latest), extract it to a
-   new folder and run `Outbreak.Launcher.exe`. Nothing else needs to be installed.
-2. Click **Choose ISO** and pick your disc image. Supported discs:
-   - File #1: NTSC-U v2.00 (SLUS-20765)
-   - File #2: NTSC-U v1.05 (SLUS-20984)
-3. Click **Build game**. The launcher imports the disc, downloads a compiler and builds
-   the game on your PC. This happens once, needs an internet connection and about 10 GB
-   of free space, and can take an hour or more.
-4. Click **Play**.
+> Build and play File #1 natively on Linux x86-64, with the same Vulkan renderer as on
+> Windows (X11, or XWayland on Wayland desktops). Choose your ISO in the launcher, then
+> press **Build game** on the Play tab, as in the Windows release. The launcher compiles
+> the game from your disc with `tools/linux/build.py`. Keyboard and gamepads use the
+> launcher's bindings. Requirements, verified results and known limits:
+> [docs/LINUX.md](docs/LINUX.md).
 
-Later launches start straight away. Keep the ISO where it is, since the game reads from
-it. Your graphics driver needs OpenGL 3.3; Vulkan is used for GPU rendering when
-available. PAL and Japanese discs are not supported.
+## Manual releases
 
-![Graphics settings](docs/launcher-screenshots/launcher-graphics.png)
+> Maintainers can publish a release from **Actions > Prepare Windows release > Run
+> workflow** by ticking *publish*, instead of pushing a tag. The sealed game build kits
+> can be reused from another repository's release through *inputs_repository*. See
+> [docs/CI.md](docs/CI.md#windows-releases).
 
-## Co-op
+## Online and quality-of-life improvements (from igorgum/reo)
 
-Open **Co-op** and choose **Host a game** or **Join a game**. The host shares an address
-with friends, who either paste it in or pick the game from the local network list. The
-first time you host, the launcher sets up a small server (it downloads Python if needed);
-after that it starts immediately.
+### Enemies no longer teleport/desync
 
-![Co-op page](docs/launcher-screenshots/launcher-coop.png)
+> Zombies don't teleport all over the place on the client's screen anymore (refactored the netcode to compensate).
 
-Over the internet the host has to be reachable. A VPN like Tailscale or ZeroTier is the
-easiest option. Otherwise forward these ports to the host; the launcher can try to do this
-for you with UPnP.
+### Instantaneous room transitions
 
-| Port | Used for |
-| --- | --- |
-| UDP 9090 | Login |
-| TCP 10127 | Game app server |
-| UDP 9091 | Game server (changeable) |
-| TCP 10128 | Player sign-up (changeable) |
-| UDP 10129 | Finding the host and sharing session settings (changeable) |
+> Walk through a door and you are in the next room, with no fade to black and no loading
+> screen.
 
-Players who join can see the host's IP address. Connections behind carrier-grade NAT
-usually need a VPN. More detail is in the [server setup](network/server/SETUP.md) and
-[networking notes](docs/NETWORKING.md).
+<img src="docs/readme/room-transition.gif" alt="Walking through a door straight into the next room" width="50%">
 
-## Where your data lives
+### Faster online menus
 
-Settings, imported discs, builds, memory cards, mods and logs are kept in a `data`
-folder next to the launcher, so the whole thing can be moved or backed up as one
-folder. To keep them somewhere else, use **Game files → Storage → Change folder**.
-Updates keep your data.
+> No more long waits on the connection and sign-in screens.
 
-## Status
+### No more delay when picking up items
 
-File #1 and File #2 are both supported on Windows. Some rooms are CPU-heavy, and
-performance there depends on your processor. A macOS build exists in the
-source tree ([notes](docs/MACOS.md)) but there is no Mac download yet. Linux support is in
-progress.
+> Characters don't hang while trying to pick up items because it is waiting for the server to respond.
+> It's as fast as in single player.
 
-## Building from source
+### Better synchronized player animations
 
-See [building on Windows](docs/BUILDING.md), [developer tools](tools/README.md) and
-[contributing](CONTRIBUTING.md). The repository is laid out as follows:
+> Other players move smoothly on your screen, and their animations, like walking and
+> aiming, match what they are really doing.
 
-| Directory | Contents |
-| --- | --- |
-| `launcher/` | The launcher (Avalonia/.NET) and input adapter |
-| `recomp/` | Recompilation configuration and game-specific overrides |
-| `runtime/` | PS2 compatibility runtime pieces |
-| `tools/` | Build, extraction, graphics backend and test tools |
-| `network/` | Co-op networking and the bundled openSNAP server |
-| `third_party/` | The pinned PS2Recomp submodule and its patches |
+### Skip votes are shown
 
-## License
+> When someone presses Start during a cutscene, everyone sees **"X/Y players voted to skip"**.
 
-This fork's own code is GPL-3.0-only. Upstream and third-party components keep their
-licenses; see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+<img src="docs/readme/skip-vote.png" alt="A cutscene showing &quot;1/2 players voted to skip&quot;" width="50%">
 
-Resident Evil and Outbreak are trademarks of their respective owners. This project is not
-affiliated with or endorsed by Capcom or Sony.
+### Skip the intro
+
+> Press Start to skip the logos and the opening movie.
+
+### Faster memory card
+
+> Saving and loading no longer take several seconds.
+
+### Streamlined Character Selection
+
+> No need to check the wiki for stats or character type.
+
+<img src="docs/readme/character-select.png" alt="Character select showing a character's type and stats" width="50%">
+
+---
+
+# Getting started
+
+## Windows
+
+Setting up the game works the same way as in the original project, so follow
+[its instructions](https://github.com/Ninjacornix/reo). As there, you need your own copy
+of the game.
+
+## Linux
+
+Install the build tools, build the launcher, choose your File #1 ISO and press
+**Build game**. The full steps are in [docs/LINUX.md](docs/LINUX.md). You need your own
+copy of the game (NTSC-U v2.00).
+
+The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+<sub>All credit for the port goes to the [original project](https://github.com/Ninjacornix/reo)
+and its contributors, and for the online improvements to [igorgum/reo](https://github.com/igorgum/reo).
+This version adds the camera mode choice, the Linux build and manual releases.</sub>

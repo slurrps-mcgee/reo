@@ -9,8 +9,11 @@
     <Compile Include="../Cheats.cs" Link="Shared/Cheats.cs" />
     <Compile Include="../GameScenePreviewRenderer.cs" Link="Shared/GameScenePreviewRenderer.cs" />
     <Compile Include="../GlobalItemCatalogue.cs" Link="Shared/GlobalItemCatalogue.cs" />
+    <Compile Include="../RandomizerArchive.cs" Link="Shared/RandomizerArchive.cs" />
     <Compile Include="../DeveloperOptions.cs" Link="Shared/DeveloperOptions.cs" />
     <Compile Include="../LogTail.cs" Link="Shared/LogTail.cs" />
+    <Compile Include="../VulkanProbe.cs" Link="Shared/VulkanProbe.cs" />
+    <Compile Include="../DiagnosticCapture.cs" Link="Shared/DiagnosticCapture.cs" />
     <Compile Include="../GameRemoval.cs" Link="Shared/GameRemoval.cs" />
     <Compile Include="../AssetExports.cs" Link="Shared/AssetExports.cs" />
     <Compile Include="../RandomizerSeeds.cs" Link="Shared/RandomizerSeeds.cs" />
@@ -44,6 +47,7 @@
     <Compile Include="../HostNetworking.cs" Link="Shared/HostNetworking.cs" />
     <Compile Include="../BuildPathLinks.cs" Link="Shared/BuildPathLinks.cs" />
     <Compile Include="../LocalGameBuild.cs" Link="Shared/LocalGameBuild.cs" />
+    <Compile Include="../LinuxGameBuild.cs" Link="Shared/LinuxGameBuild.cs" />
     <Compile Include="../PortableCompilerSetup.cs" Link="Shared/PortableCompilerSetup.cs" />
     <Compile Include="../ServerPythonSetup.cs" Link="Shared/ServerPythonSetup.cs" />
     <Compile Include="../BuildResources.cs" Link="Shared/BuildResources.cs" />
