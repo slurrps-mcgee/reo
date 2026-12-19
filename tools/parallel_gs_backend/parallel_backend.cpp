@@ -1913,8 +1913,12 @@ class ParallelBackend final : public Backend, private SignalInterface {
             if (visible && config_.diagnosticOutputRequested && config_.diagnosticOutput &&
                 config_.diagnosticOutputRequested(capture.tick)) {
                 auto bytes = presenter_->diagnosticShaderOutput();
-                ++outputReadbacks_;
-                config_.diagnosticOutput(capture.tick, bytes, target.width, target.height);
+                // Linux copies the image at its next present: empty until then; a window resized
+                // in between gives another size, and that capture is dropped.
+                if (bytes.size() == size_t(target.width) * target.height * 4) {
+                    ++outputReadbacks_;
+                    config_.diagnosticOutput(capture.tick, bytes, target.width, target.height);
+                }
             }
             if (!capture.forceHostReadback) {
                 const auto& image = scanout.image->get_create_info();

@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <utility>
+#include <vector>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -36,6 +38,9 @@ class ResidentXlibPresenter {
     std::vector<Vulkan::ImageViewHandle> views_;
     std::vector<Vulkan::Semaphore> presented_;
     Vulkan::ImageHandle heldSource_;
+    // Diagnostic capture (REO_GPU_SHOT_EVERY_SECONDS): the next present copies its final image.
+    bool captureUsage_ = false, captureNext_ = false;
+    std::vector<uint8_t> captured_;
     struct Parameters {
         uint32_t sourceWidth, sourceHeight, destinationWidth, destinationHeight, flags;
         // Match the shared final-pass shader ABI. No performance readings on Linux;
@@ -214,7 +219,8 @@ class ResidentXlibPresenter {
         info.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
         info.imageExtent = extent;
         info.imageArrayLayers = 1;
-        info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        captureUsage_ = (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+        info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (captureUsage_ ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0u);
         info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
         info.preTransform = capabilities.currentTransform;
         info.compositeAlpha = static_cast<VkCompositeAlphaFlagBitsKHR>(
@@ -346,10 +352,35 @@ class ResidentXlibPresenter {
         command->push_constants(&parameters, 0, sizeof(parameters));
         command->draw(3);
         command->end_render_pass();
-        command->image_barrier(
-            *image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-            VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+        Vulkan::BufferHandle capture;
+        if (captureNext_ && captureUsage_) {
+            Vulkan::BufferCreateInfo info{};
+            info.domain = Vulkan::BufferDomain::CachedHost;
+            info.size = size_t(width_) * height_ * 4;
+            info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            capture = device_.create_buffer(info);
+        }
+        if (capture) {
+            command->image_barrier(
+                *image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+            VkBufferImageCopy copy{};
+            copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            copy.imageExtent = {width_, height_, 1};
+            command->copy_image_to_buffer(*capture, *image, 1, &copy);
+            command->buffer_barrier(*capture, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                    VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+            command->image_barrier(
+                *image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT,
+                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+        } else {
+            command->image_barrier(
+                *image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+        }
         device_.submit(command);
         auto release = device_.request_legacy_semaphore();
         Vulkan::Fence complete;
@@ -368,6 +399,15 @@ class ResidentXlibPresenter {
             outdated_ = true;
         else
             require(result, "Linux queue presentation");
+        if (capture) {
+            complete->wait();
+            if (const auto* bytes = static_cast<const uint8_t*>(
+                    device_.map_host_buffer(*capture, Vulkan::MEMORY_ACCESS_READ_BIT))) {
+                captured_.assign(bytes, bytes + size_t(width_) * height_ * 4);
+                device_.unmap_host_buffer(*capture, Vulkan::MEMORY_ACCESS_READ_BIT);
+            }
+            captureNext_ = false;
+        }
         heldSource_ = source;
         ++submitted_;
         return complete;
@@ -378,8 +418,13 @@ class ResidentXlibPresenter {
     uint64_t submittedFrames() const {
         return submitted_;
     }
+    // The image of an earlier present, once captured; empty (asks the next present to copy its
+    // image) until then. Callers skip empty results.
     std::vector<uint8_t> diagnosticShaderOutput() {
-        throw std::runtime_error("Linux swapchain diagnostic capture is not implemented");
+        if (!captureUsage_) throw std::runtime_error("Linux swapchain does not allow diagnostic capture");
+        if (!captured_.empty()) return std::exchange(captured_, {});
+        captureNext_ = true;
+        return {};
     }
 };
 } // namespace reo_gpu_present

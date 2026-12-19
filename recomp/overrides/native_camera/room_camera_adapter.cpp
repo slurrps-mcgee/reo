@@ -158,6 +158,9 @@ struct ThirdPerson {
     float mouse_sens{0.06f}, zoom_step{20.f};
     // First person: eye height above the actor's feet and how far ahead of the face.
     float eye_height{standing_head_height}, eye_ahead{28.f};  // first person: just in front of the face
+    // First person while aiming: the eye rises and moves back (behind the raised gun, so the gun
+    // sits low in view and points at the crosshair instead of filling the screen).
+    float fp_aim_up{14.f}, fp_aim_back{10.f};
     // Aim height from camera pitch: above +down degrees aims low, below -up aims high.
     float aim_up{-12.f}, aim_down{16.f};
     // Moving while aiming (the original game stands still): units per second,
@@ -206,7 +209,7 @@ struct ThirdPerson {
                 {"aim_down", &t.aim_down}, {"strafe", &t.strafe}, {"strafe_speed", &t.strafe_speed},
                 {"gun_height", &t.gun_height}, {"crosshair", &t.crosshair}, {"r3", &t.r3}, {"face", &t.face}, {"turn_rate", &t.turn_rate}, {"yield_delay", &t.yield_delay},
                 {"body_radius", &t.body_radius}, {"aim_blend", &t.aim_blend}, {"wall_return", &t.wall_return},
-                {"head_smoothing", &t.head_smoothing}};
+                {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back}};
             const char* at = tune;
             while (*at) {
                 const char* end = std::strchr(at, ',');
@@ -722,7 +725,8 @@ public:
         tps.aim_blend += ((aiming ? 1.f : 0.f) - tps.aim_blend) * glide(tp.aim_blend);
         if (std::fabs((aiming ? 1.f : 0.f) - tps.aim_blend) < 0.002f) tps.aim_blend = aiming ? 1.f : 0.f;
         const auto mix = [&](float walking, float aimed) { return walking + (aimed - walking) * tps.aim_blend; };
-        reo::performance::request_crosshair(tp.crosshair != 0.f && (aiming || tps.first_person));
+        // The crosshair shows whenever the modern camera is active (third and first person).
+        reo::performance::request_crosshair(tp.crosshair != 0.f);
         const float cp = std::cos(tps.pitch), sp = std::sin(tps.pitch);
         const t::Vector forward{std::sin(tps.yaw) * cp, -sp, std::cos(tps.yaw) * cp};
         const t::Vector flat{std::sin(tps.yaw), 0.f, std::cos(tps.yaw)};
@@ -743,12 +747,13 @@ public:
                                     position.y, position.z + (head.z - position.z) * horizontal_follow};
         const float bottom = position.y + tp.floor;
         const float top = std::max(bottom, position.y + tp.ceiling);
-        const float lift = tps.first_person ? tp.eye_height : mix(tp.pivot, tp.aim_pivot);
+        const float lift = tps.first_person ? tp.eye_height + mix(0.f, tp.fp_aim_up) : mix(tp.pivot, tp.aim_pivot);
         const float target_y = std::clamp(position.y + lift - pose_drop, bottom, top);
         const t::Vector anchor{position.x, target_y, position.z};
         t::Vector eye{};
         if (tps.first_person) {
-            eye = {head.x + flat.x * tp.eye_ahead, target_y, head.z + flat.z * tp.eye_ahead};
+            const float ahead = tp.eye_ahead - mix(0.f, tp.fp_aim_back);
+            eye = {head.x + flat.x * ahead, target_y, head.z + flat.z * ahead};
             tps.smoothed = false;
             ++tps.first_person_frames;
         } else {

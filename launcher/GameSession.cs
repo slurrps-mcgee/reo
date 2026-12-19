@@ -308,6 +308,10 @@ public sealed class GameSession {
             Set(diagnosticRoute == "gameplay-pickup" ? "REO_TEST_INTERACT_QUIT" : "REO_TEST_ROOM_SOAK", "1");
             // One line per modern-camera update, for the runtime check's smoothness measurement.
             if (modernCamera) Set("REO_CAMERA_TPS_LOG", "frames");
+            // Runtime check opt-ins, passed through from the check's own environment: scripted
+            // presses ("seconds:BUTTON:hold,...") and final-image captures every N seconds.
+            foreach (var name in new[] { "REO_PAD_SCRIPT", "REO_GPU_SHOT_EVERY_SECONDS" })
+                if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) Set(name, value);
             if (diagnosticRoute == "gameplay-pickup") Set("REO_TEST_WEAPON_PICKUP", "1");
         }
         if (diagnosticRoute is "gameplay" or "gameplay-pickup" or "gameplay-enemies" or "gameplay-enemy-combat") {
