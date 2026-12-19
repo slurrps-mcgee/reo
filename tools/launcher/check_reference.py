@@ -3,7 +3,8 @@
 from pathlib import Path
 import json,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[2]
-reference=json.loads((root/'launcher/desktop/Views/Shell.reference.json').read_text())
+# UTF-8 explicitly: the page copy has non-ASCII text (× …) and Windows defaults to cp1252.
+reference=json.loads((root/'launcher/desktop/Views/Shell.reference.json').read_text(encoding='utf-8'))
 x='{http://schemas.microsoft.com/winfx/2006/xaml}'
 common=ET.parse(root/'launcher/desktop/Views/Shell.axaml')
 controls={n.get(x+'Name'):n for n in common.iter() if n.get(x+'Name')}
@@ -18,5 +19,5 @@ for page,copy in reference['pageCopy'].items():
 assert not list((root/'launcher').glob('*.xaml')),'Retired WPF views are present'
 assert not (root/'launcher/Reo.Launcher.csproj').exists(),'Retired WPF project is present'
 for name in ['launcher/build.ps1','launcher/package-local.ps1','launcher/package-slim.ps1','tools/ci/windows.ps1']:
-    assert 'desktop/Reo.Launcher.Desktop.csproj' in (root/name).read_text(),f'Wrong launcher build entry point: {name}'
+    assert 'desktop/Reo.Launcher.Desktop.csproj' in (root/name).read_text(encoding='utf-8'),f'Wrong launcher build entry point: {name}'
 print(json.dumps(dict(passed=True,reference=reference['reference'],namedControls=len(controls),pages=12,actionSources=len(reference['actions']),singleFrontend=True)))
