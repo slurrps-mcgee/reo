@@ -63,6 +63,8 @@ void o2_00586AA0_0x586aa0(std::uint8_t*, R5900Context*, PS2Runtime*);
 #define original_renderer sub_001AF780_0x1af780
 #define original_segment o2_005795E0_0x5795e0
 #define original_aim_update o2_00586AA0_0x586aa0
+void o0_00371BA0_0x371ba0(std::uint8_t*, R5900Context*, PS2Runtime*);
+#define original_scene_draw o0_00371BA0_0x371ba0
 #endif
 // SDK patch 0132 (Win32ModalRender): mouse look capture on the game window.
 void ps2HostSetMouseLook(bool enabled);
@@ -94,6 +96,7 @@ constexpr std::uint32_t overlay_base = 0x58d000, overlay_magic = 0x336F574D, ove
 constexpr std::uint32_t camera_entry = 0x5df720, import_entry = 0x5dee30, renderer_command = 0x13add0;
 constexpr std::uint32_t segment_entry = 0x593780, aim_update_entry = 0x5a2020, actor_aim_elevation = 0xbe0;
 constexpr bool selection_word = true;  // header +0x2C <- record +0x194 >> 16
+constexpr std::uint32_t scene_draw_entry = 0;  // not located in File #2: first person keeps the body
 #else
 // Room camera header (5BE3E0 clears 0x34 bytes + 32 records of 0x198).
 constexpr std::uint32_t header_at = 0x3dddb0, header_fixed = 0x34;
@@ -117,6 +120,10 @@ constexpr std::uint32_t camera_entry = 0x5bed30, import_entry = 0x5be3e0, render
 // clamps it to +/-0x2000; the weapon code (o2 0x5F5D20, 0x5F62D0, ...) reads it.
 constexpr std::uint32_t segment_entry = 0x5795e0, aim_update_entry = 0x586aa0, actor_aim_elevation = 0xbc8;
 constexpr bool selection_word = false;
+// submain (overlay 1 at 0x370000) 0x371BA0: the scene draw (actors, effects, deferred work and
+// UI; docs/SYMBOLS_OVERLAY_MATH.md). Its actor draws skip a record whose byte 1 (render) is 0;
+// the game's near-camera hide test (0x5C0870) does not apply to the player's own character.
+constexpr std::uint32_t submain_base = 0x370000, submain_id = 1, scene_draw_entry = 0x371ba0;
 #endif
 constexpr std::uint32_t stride = 0x198, record_count = 32;
 constexpr std::uint32_t records_at = header_at + header_fixed, header_bytes = header_fixed + record_count * stride;
@@ -132,6 +139,10 @@ std::atomic<int> free_aim_units{0};
 std::atomic<std::int64_t> free_aim_ms{0};
 std::atomic<std::uint32_t> free_aim_actor{0};
 std::atomic<int> free_aim_yaw{0};  // actor yaw units toward the crosshair point
+// First person: the actor record the scene draw skips, and the steady-clock ms the camera last
+// asked (stale after 100 ms, so cutscenes and menus always draw everyone).
+std::atomic<std::uint32_t> hide_actor{0};
+std::atomic<std::int64_t> hide_actor_ms{0};
 
 // Third-person camera mod on the native room camera (native mode only).
 //
@@ -157,15 +168,24 @@ struct ThirdPerson {
     bool enabled{}, log{}, frames_log{}, mouse{true}, first_person{};
     float mouse_sens{0.06f}, zoom_step{20.f};
     // First person: eye height above the actor's feet and how far ahead of the face.
-    float eye_height{standing_head_height}, eye_ahead{28.f};  // first person: just in front of the face
+    float eye_height{standing_head_height}, eye_ahead{8.f};  // first person: at the eyes
     // First person while aiming: the eye rises and moves back (behind the raised gun, so the gun
     // sits low in view and points at the crosshair instead of filling the screen).
-    float fp_aim_up{14.f}, fp_aim_back{10.f};
+    float fp_aim_up{0.f}, fp_aim_back{0.f};
     // Aim height from camera pitch: above +down degrees aims low, below -up aims high.
     float aim_up{-12.f}, aim_down{16.f};
     // Moving while aiming (the original game stands still): units per second,
     // body radius kept from walls; strafe=0 turns it off.
-    float strafe{1.f}, strafe_speed{75.f}, body_radius{28.f};
+    float strafe{1.f}, strafe_speed{45.f}, body_radius{28.f};
+    // Follow camera: while the character moves (and the right stick or mouse has not looked
+    // for look_hold seconds) the camera swings behind her with the follow_time glide. Walking
+    // toward the camera does not spin it round. recentre_time: R3's "camera behind you".
+    float follow{1.f}, follow_time{0.45f}, look_hold{1.2f}, recentre_time{0.08f};
+    // Field of view in degrees (vertical), walking and aiming; 0 keeps each room's own lens.
+    float fov{0.f}, aim_fov{0.f};
+    // First person: 1 hides the character's own body and arms (drawn around the eye, they
+    // would cover the view); 0 draws them.
+    float hide_body{1.f};
     float distance{170.f}, pivot{155.f}, pitch{5.f}, side{45.f};
     float yaw_speed{4.f}, pitch_speed{3.f}, invert_y{0.f}, turn_sign{1.f};
     float aim_distance{90.f}, aim_side{50.f}, aim_pivot{160.f};
@@ -209,7 +229,9 @@ struct ThirdPerson {
                 {"aim_down", &t.aim_down}, {"strafe", &t.strafe}, {"strafe_speed", &t.strafe_speed},
                 {"gun_height", &t.gun_height}, {"crosshair", &t.crosshair}, {"r3", &t.r3}, {"face", &t.face}, {"turn_rate", &t.turn_rate}, {"yield_delay", &t.yield_delay},
                 {"body_radius", &t.body_radius}, {"aim_blend", &t.aim_blend}, {"wall_return", &t.wall_return},
-                {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back}};
+                {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back},
+                {"follow", &t.follow}, {"follow_time", &t.follow_time}, {"look_hold", &t.look_hold},
+                {"recentre_time", &t.recentre_time}, {"fov", &t.fov}, {"aim_fov", &t.aim_fov}, {"hide_body", &t.hide_body}};
             const char* at = tune;
             while (*at) {
                 const char* end = std::strchr(at, ',');
@@ -241,6 +263,11 @@ struct ThirdPersonState {
     bool first_person{}, view_initialised{};
     std::uint64_t view_switches{}, first_person_frames{}, strafe_frames{}, strafe_blocked{};
     std::uint64_t free_aim_frames{};
+    // Follow camera and recentre.
+    std::int64_t look_ms{};       // steady-clock ms of the last right-stick or mouse look
+    bool recentring{}, have_last{};
+    t::Vector last_position{};
+    std::uint64_t follow_frames{};
     std::uint64_t frames{}, yielded{}, collisions{}, recentres{}, aim_frames{}, mouse_frames{};
 };
 constexpr float yaw_turn = 6.28318530718f / 65536.f;  // actor yaw units (measured)
@@ -673,6 +700,7 @@ public:
         }
         if (state.selection != 0 && float(tps.selection_frames) >= tp.yield_delay) {
             tps.active = false; tps.smoothed = false; ++tps.yielded;
+            hide_actor.store(0);
             reo::performance::request_crosshair(false); reo_pad_tap::set_aim_left(-1);
             reo::performance::warp::clear();
             return;
@@ -688,7 +716,7 @@ public:
         }
         if (pressed_now & reo_pad_tap::R3) {
             if (tp.r3 != 0.f) { tps.shoulder = -tps.shoulder; ++tps.shoulder_switches; }
-            else { tps.yaw = actor_angle; tps.pitch = tp.pitch * degrees; ++tps.recentres; }
+            else { tps.recentring = true; ++tps.recentres; }  // camera behind you (glides, recentre_time)
         }
         // The camera glides to the other shoulder over a few frames.
         tps.shoulder_blend += (tps.shoulder - tps.shoulder_blend) * 0.35f;
@@ -711,6 +739,11 @@ public:
             tps.zoom = std::clamp(tps.zoom - float(wheel) / 120.f * tp.zoom_step, -150.f, 250.f);
             if (mouse_dx || mouse_dy) ++tps.mouse_frames;
         }
+        // A look with the right stick (or camera keys) or the mouse holds the follow camera
+        // off for look_hold seconds and cancels a recentre.
+        const bool looking = axis(pad.right_x) != 0.f || axis(pad.right_y) != 0.f ||
+                             (mouse_captured && (mouse_dx || mouse_dy));
+        if (looking) { tps.look_ms = reo_pad_tap::steady_ms(); tps.recentring = false; }
         tps.pitch = std::clamp(tps.pitch, tp.pitch_min * degrees, tp.pitch_max * degrees);
         if (tps.yaw > 3.14159265f) tps.yaw -= 6.28318531f;
         if (tps.yaw < -3.14159265f) tps.yaw += 6.28318531f;
@@ -725,6 +758,32 @@ public:
         tps.aim_blend += ((aiming ? 1.f : 0.f) - tps.aim_blend) * glide(tp.aim_blend);
         if (std::fabs((aiming ? 1.f : 0.f) - tps.aim_blend) < 0.002f) tps.aim_blend = aiming ? 1.f : 0.f;
         const auto mix = [&](float walking, float aimed) { return walking + (aimed - walking) * tps.aim_blend; };
+        constexpr float full_turn = 6.28318530718f;
+        if (tps.recentring) {
+            const float k = glide(tp.recentre_time);
+            const float yaw_gap = std::remainder(actor_angle - tps.yaw, full_turn);
+            const float pitch_gap = tp.pitch * degrees - tps.pitch;
+            tps.yaw += yaw_gap * k; tps.pitch += pitch_gap * k;
+            if (std::fabs(yaw_gap) < 0.5f * degrees && std::fabs(pitch_gap) < 0.5f * degrees) {
+                tps.yaw = actor_angle; tps.pitch = tp.pitch * degrees; tps.recentring = false;
+            }
+        }
+        // Follow: moving the character (left stick or D-pad) swings the camera behind her.
+        // Knockbacks and other moves without input do not; nor does walking toward the camera
+        // (more than 135 degrees from its view), which would spin it round.
+        bool moved = false;
+        if (tps.have_last) {
+            const float step = std::hypot(position.x - tps.last_position.x, position.z - tps.last_position.z);
+            moved = step >= 0.3f && step < 800.f;
+        }
+        tps.last_position = position; tps.have_last = true;
+        const bool steering = axis(pad.left_x) != 0.f || axis(pad.left_y) != 0.f ||
+                              (pad.pressed & 0x00f0u) != 0;  // D-pad bits (pad2ButtonBit order)
+        if (tp.follow != 0.f && moved && steering && !aiming && !tps.first_person && !tps.recentring &&
+            float(reo_pad_tap::steady_ms() - tps.look_ms) > tp.look_hold * 1000.f) {
+            const float gap = std::remainder(actor_angle - tps.yaw, full_turn);
+            if (std::fabs(gap) < 135.f * degrees) { tps.yaw += gap * glide(tp.follow_time); ++tps.follow_frames; }
+        }
         // The crosshair shows whenever the modern camera is active (third and first person).
         reo::performance::request_crosshair(tp.crosshair != 0.f);
         const float cp = std::cos(tps.pitch), sp = std::sin(tps.pitch);
@@ -873,10 +932,17 @@ public:
                          target_y, reach, int(tps.first_person));
 
         if (tp.frames_log)
-            std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-TPS-FRAME] f=%llu step=%u pos=%.2f,%.2f,%.2f pivot=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.3f reach=%.3f blocked=%d aim=%d first=%d\n",
+            std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-TPS-FRAME] f=%llu step=%u pos=%.2f,%.2f,%.2f pivot=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.3f reach=%.3f blocked=%d aim=%d first=%d lens=%.1f follow=%llu\n",
                          (unsigned long long)tps.frames, unsigned(g.get<std::uint8_t>(game_step_at)), position.x, position.y, position.z,
                          tps.pivot.x, tps.pivot.y, tps.pivot.z, eye.x, eye.y, eye.z, tps.yaw / degrees, reach,
-                         int(camera_blocked), int(aiming), int(tps.first_person));
+                         int(camera_blocked), int(aiming), int(tps.first_person), parameters.lens,
+                         (unsigned long long)tps.follow_frames);
+        // Field of view: walking and aiming, glided with the aim rig (otherwise each room cut's
+        // own lens, which changes at every cut).
+        if (tp.fov > 0.f) parameters.lens = mix(tp.fov, tp.aim_fov > 0.f ? tp.aim_fov : tp.fov);
+        // First person: the scene draw skips the character's own body (scene_draw_hook).
+        if (tps.first_person && tp.hide_body != 0.f) { hide_actor.store(base); hide_actor_ms.store(reo_pad_tap::steady_ms()); }
+        else hide_actor.store(0);
         parameters.pose.eye = eye;
         parameters.pose.aim = add(eye, forward, 400.f);
         parameters.pose.roll = 0;
@@ -1043,6 +1109,31 @@ void aim_update_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
     } catch (...) {}
 }
 
+#if !defined(REO_GAME_FILE2)
+// First person: the player's own body is left out of this frame's scene draw. Byte 1 (render)
+// is cleared only while the draw runs and put back right after, so game logic never sees it.
+void scene_draw_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
+    const auto actor = hide_actor.load();
+    const bool fresh = actor && reo_pad_tap::steady_ms() - hide_actor_ms.load() < 100;
+    bool cleared = false;
+    if (fresh) {
+        try {
+            reo_source_instrumentation::EntryScope scope(rt, ctx);
+            Guest guest(ram);
+            if (guest.get<std::uint8_t>(actor + 1) == 1) { guest.put<std::uint8_t>(actor + 1, 0); cleared = true; }
+        } catch (...) {}
+    }
+    original_scene_draw(ram, ctx, rt);
+    if (cleared) {
+        try {
+            reo_source_instrumentation::EntryScope scope(rt, ctx);
+            Guest guest(ram);
+            if (guest.get<std::uint8_t>(actor + 1) == 0) guest.put<std::uint8_t>(actor + 1, 1);
+        } catch (...) {}
+    }
+}
+#endif
+
 void import_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
     auto* b = binding;
     std::vector<std::byte> raw;
@@ -1196,6 +1287,11 @@ bool install_before_run(PS2Runtime& rt, Mode mode) noexcept {
             reo_pad_tap::consume_right_stick.store(true);
             rt.registerOverlayFunction(overlay_base, overlay_magic, overlay_id_offset, overlay_o2, aim_update_entry,
                                        aim_update_hook);
+#if !defined(REO_GAME_FILE2)
+            if (owned->third_person.hide_body != 0.f)
+                rt.registerOverlayFunction(submain_base, overlay_magic, overlay_id_offset, submain_id, scene_draw_entry,
+                                           scene_draw_hook);
+#endif
             if (owned->third_person.mouse) {
                 ps2HostSetMouseLook(true);
                 reo_pad_tap::mouse_buttons_source.store(&ps2HostMouseButtons);

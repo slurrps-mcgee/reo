@@ -451,7 +451,12 @@
     "WindowSize",
     "ControlLayoutPicker",
     "SprintPicker",
-    "ControlLayoutHint"
+    "ControlLayoutHint",
+    "ModernCameraHeight",
+    "ModernCameraFov",
+    "ModernCameraAimFov",
+    "ModernCameraFollow",
+    "ModernCameraMoveAiming"
   ],
   "pageCopy": {
     "PagePlay": [
@@ -532,7 +537,10 @@
       "Stick look speed: 100%",
       "Distance: 170",
       "Camera shoulder",
-      "Shoulder offset: 45"
+      "Shoulder offset: 45",
+      "Height: 155",
+      "Field of view: 50°",
+      "Aiming field of view: 40°"
     ],
     "PageSaves": [
       "Memory cards",

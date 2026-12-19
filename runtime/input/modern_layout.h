@@ -13,7 +13,7 @@
 //   RB       R1        aim at the nearest enemy (the game's own targeting)
 //   LB       L1 while aiming (switch target), L2 otherwise (change call set)
 //   L3       Circle    sprint: click to toggle (until the left stick centres) or hold
-//   R3       -         camera: third / first person
+//   R3       -         camera: tap = camera behind you, hold = third / first person
 //   D-pad    right stick  calls (the game's right-stick commands)
 //   Right stick: the modern camera; with the fixed camera, it turns the aim while aiming.
 //
@@ -48,17 +48,23 @@ struct Pad {
 struct State {
     bool sprinting = false, previous_l3 = false, sprint_moved = false;
     unsigned quick_attack_samples = 0;  // samples RT has been held without an aim button
+    unsigned r3_samples = 0;            // samples R3 has been held
+    bool r3_used = false;               // this hold already switched the view
+    unsigned recentre_pulse = 0, view_pulse = 0;  // samples left of a camera button press
 };
 struct Result {
     Pad game;                   // what the game reads
     std::uint16_t camera = 0;   // the modern camera's buttons, in its original meaning
-                                // (R1 aims with the camera, L3 switches the view)
+                                // (R1 aims with the camera, R3 recentres, L3 switches the view)
     bool game_aim = false;      // the game aims on its own (RB, quick attack): the camera leaves
                                 // the character's facing alone
 };
 // Samples (16 ms apart) RT holds R1 before a quick attack's Cross: the game needs the aim
 // stance before it accepts the attack.
 constexpr unsigned quick_attack_delay = 6;
+// Samples R3 is held before it switches the view (about 0.45 s), and how long a camera button
+// press lasts, so a camera running at 30 frames a second sees it.
+constexpr unsigned r3_hold_samples = 28, camera_pulse_samples = 4;
 constexpr int stick_dead_zone = 32;
 
 inline bool deflected(std::uint8_t x, std::uint8_t y) {
@@ -118,7 +124,17 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
         g.left_x = in.right_x; g.left_y = in.right_y;
     }
     g.pressed = out;
-    r.camera = std::uint16_t((lt ? R1 : 0) | (held(R3) ? L3 : 0));
+    // R3: a tap recentres the camera behind the character; held, it switches the view once.
+    if (held(R3)) {
+        if (++s.r3_samples >= r3_hold_samples && !s.r3_used) { s.r3_used = true; s.view_pulse = camera_pulse_samples; }
+    } else {
+        if (s.r3_samples && !s.r3_used) s.recentre_pulse = camera_pulse_samples;
+        s.r3_samples = 0; s.r3_used = false;
+    }
+    std::uint16_t camera = lt ? R1 : 0;
+    if (s.recentre_pulse) { --s.recentre_pulse; camera |= R3; }
+    if (s.view_pulse) { --s.view_pulse; camera |= L3; }
+    r.camera = camera;
     r.game_aim = (rb && !lt) || quick_attack;
     return r;
 }

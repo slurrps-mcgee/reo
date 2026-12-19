@@ -5,8 +5,10 @@
 - **Original** (default): the PS2 buttons, as mapped on the Button map tab.
 - **Modern**: a modern shooter layout, in the style of the Resident Evil 2 remake.
 
-Modern applies to game controllers (Xbox, PlayStation and other pads). The keyboard keeps
-its own bindings. Buttons are named by position on an Xbox controller; on a PlayStation
+Modern applies to game controllers (Xbox, PlayStation and other pads), whichever input device
+is selected: on Linux the keyboard and controllers work together, so Modern applies even with
+Keyboard selected. Keyboard keys keep their own bindings. The game must be built from this
+version (**Rebuild game** in Game files after updating). Buttons are named by position on an Xbox controller; on a PlayStation
 controller A is Cross, B is Circle, X is Square, Y is Triangle, LB/RB are L1/R1 and LT/RT are
 L2/R2.
 
@@ -25,7 +27,7 @@ L2/R2.
 | Start | Map | Triangle |
 | Back | Ad-lib line | Square |
 | L3 | Sprint (see below) | Circle while moving |
-| R3 | Switch third / first person (Third or First person camera) | none |
+| R3 | Tap: camera behind you. Hold (about half a second): switch third / first person | none |
 | D-pad | Calls (the original game's right-stick commands) | Right stick |
 | Left stick | Move | Left stick |
 | Right stick | Look (Third or First person). With the Fixed camera: turns the aim while aiming | Left stick while aiming |
@@ -43,9 +45,10 @@ L2/R2.
 The game reads the original PS2 buttons. With Modern, the game's input bridge
 (`recomp/overrides/reo_hw_bridge.cpp`) translates each controller sample through
 `runtime/input/modern_layout.h` before the game sees it. The launcher turns it on with
-`REO_CONTROL_LAYOUT=modern` and `REO_SPRINT=toggle|hold`, and only when the input device is a
-controller. The modern camera gets its own buttons: LT aims it and R3 switches the view. While
-RB or a quick attack aims, the game's own targeting turns the character.
+`REO_CONTROL_LAYOUT=modern` and `REO_SPRINT=toggle|hold`. The bridge reads the controllers on
+their own and translates only them; keys pressed on the keyboard are added unchanged. The
+modern camera gets its own buttons: LT aims it, an R3 tap recentres it and an R3 hold switches
+the view. While RB or a quick attack aims, the game's own targeting turns the character.
 
 `tools/input_layout_check/modern_layout_check.cpp` checks every button, sprint, the quick
 attack, the D-pad calls and the fixed-camera aim. It runs in the Source checks CI job:

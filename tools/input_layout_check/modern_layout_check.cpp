@@ -44,9 +44,31 @@ int main() {
         r = once(L1 | L2);
         check(r.game.pressed == (L1 | R1), "LB switches target while aiming");
         r = once(R3);
-        check(r.game.pressed == 0 && r.camera == L3, "R3 switches the camera view only");
-        r = once(L2 | R3);
-        check(r.camera == (R1 | L3), "camera sees aim and view switch together");
+        check(r.game.pressed == 0 && r.camera == 0, "R3 is never sent to the game");
+    }
+    {   // R3: a tap recentres the camera; holding it switches the view once.
+        State s; Options o; o.enabled = true;
+        Pad down; down.pressed = R3; Pad up;
+        auto r = translate(down, s, o, true);
+        check(r.camera == 0, "R3 press waits to see whether it is a tap");
+        r = translate(up, s, o, true);
+        check(r.camera == R3 && r.game.pressed == 0, "R3 tap recentres the camera");
+        for (unsigned i = 1; i < camera_pulse_samples; ++i) r = translate(up, s, o, true);
+        check(r.camera == R3, "the recentre press lasts long enough for the camera to see it");
+        r = translate(up, s, o, true);
+        check(r.camera == 0, "the recentre press ends");
+        unsigned views = 0, recentres = 0;
+        for (unsigned i = 0; i < r3_hold_samples + 40; ++i) {
+            r = translate(down, s, o, true);
+            if (r.camera & L3) ++views;
+        }
+        for (unsigned i = 0; i < 10; ++i) { r = translate(up, s, o, true); if (r.camera & R3) ++recentres; }
+        check(views == camera_pulse_samples && recentres == 0, "holding R3 switches the view once and does not recentre");
+        Pad aim_tap; aim_tap.pressed = L2 | R3;
+        translate(aim_tap, s, o, true);
+        Pad aim; aim.pressed = L2;
+        r = translate(aim, s, o, true);
+        check(r.camera == (R1 | R3), "camera sees aim and recentre together");
     }
     {   // Quick attack: R1 at once, Cross after the delay, released with RT.
         State s; Options o; o.enabled = true;

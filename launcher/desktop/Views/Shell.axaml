@@ -659,6 +659,20 @@
                   <compat:Rc1TextBlock x:Name="ModernCameraShoulderLabel" Text="Shoulder offset: 45" VerticalAlignment="Center" />
                   <Slider x:Name="ModernCameraShoulder" ValueChanged="ModernCameraSliderChanged" Minimum="0" Maximum="120" Value="45" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Shoulder offset" Classes="AudioSlider" />
                 </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraHeightLabel" Text="Height: 155" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraHeight" ValueChanged="ModernCameraSliderChanged" Minimum="100" Maximum="220" Value="155" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Camera height" Classes="AudioSlider" />
+                </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraFovLabel" Text="Field of view: 50°" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraFov" ValueChanged="ModernCameraSliderChanged" Minimum="30" Maximum="90" Value="50" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Field of view" Classes="AudioSlider" />
+                </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraAimFovLabel" Text="Aiming field of view: 40°" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraAimFov" ValueChanged="ModernCameraSliderChanged" Minimum="25" Maximum="90" Value="40" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Aiming field of view" Classes="AudioSlider" />
+                </Grid>
+                <CheckBox x:Name="ModernCameraFollow" IsCheckedChanged="ModernCameraChanged" Content="Camera follows the character" Margin="0,0,0,6" ToolTip.Tip="Moving swings the camera behind the character. The right stick or mouse looks around freely; R3 (X) puts the camera behind the character." />
+                <CheckBox x:Name="ModernCameraMoveAiming" IsCheckedChanged="ModernCameraChanged" Content="Move while aiming" Margin="0,0,0,12" ToolTip.Tip="Walk slowly with the weapon raised instead of standing still." />
                 <Button x:Name="ModernCameraResetButton" Click="ResetModernCamera" Content="Reset camera settings" HorizontalAlignment="Left" Margin="0,6,0,0" />
               </StackPanel>
             </StackPanel>
