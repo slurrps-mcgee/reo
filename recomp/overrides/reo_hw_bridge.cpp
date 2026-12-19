@@ -2605,15 +2605,56 @@ bool pad2ModernLayout() {
     static const bool enabled = reo::modern_layout::Options::from_environment().enabled;
     return enabled;
 }
+// Modern applies only while the player controls the character: the title, the menus, the
+// in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
+// (Start to begin, the D-pad to move a cursor). File #1: game phase 2 (in a room), no gameplay
+// UI (0x4BADEE, pause, inventory, map, pickup), no dialogue (0x755EC4), no alternative actor
+// mode (0x4BADF8) and a valid selected character (0x4BADED); the test route's ready check.
+// File #2's are not mapped yet: there Modern stays off.
+bool pad2InPlay(uint8_t* rd) {
+#if defined(REO_GAME_FILE2)
+    (void)rd;
+    return false;
+#else
+    if (!rd) return false;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    return byte(0x4badd0) == 2 && !byte(0x4badee) && !byte(0x755ec4) && !byte(0x4badf8) &&
+           byte(0x4baded) < 4;
+#endif
+}
 // controller: the controllers alone; merged: controllers and keyboard (the pad the game reads
 // with Original). Both active-low. Returns the game's pad in merged.
-Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShock2State& merged) {
+Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShock2State& merged, uint8_t* rd) {
     static const auto options = reo::modern_layout::Options::from_environment();
     static reo::modern_layout::State state;
+    // Play / menu switch: after 3 samples (48 ms) the same, so a one-frame flicker of the game's
+    // flags never drops a held aim. Controller buttons held across the switch are ignored until
+    // let go: Y opens the status screen as Start and must not then press Triangle there.
+    static bool inPlay = false;
+    static unsigned streak = 0;
+    static uint16_t latched = 0;
     Pad2Layout out;
     out.right_x = merged.right_x; out.right_y = merged.right_y;
     if (!options.enabled) { out.game = out.camera = (uint16_t)~merged.buttons; return out; }
-    const auto pad = (uint16_t)~controller.buttons;
+    const auto held = (uint16_t)~controller.buttons;
+    const bool play = pad2InPlay(rd);
+    if (play != inPlay) {
+        if (++streak >= 3) {
+            inPlay = play; streak = 0; latched = held;
+            if (play) state = {};
+            std::fprintf(stderr, "[PAD2-LAYOUT] %s\n", play ? "modern (in play)" : "original (menu or scene)");
+        }
+    } else {
+        streak = 0;
+    }
+    latched &= held;
+    if (!inPlay) {
+        merged.buttons = uint16_t(merged.buttons | latched);
+        out.game = out.camera = (uint16_t)~merged.buttons;
+        reo_pad_tap::game_aim.store(false, std::memory_order_relaxed);
+        return out;
+    }
+    const auto pad = uint16_t(held & ~latched);
     const auto keys = uint16_t((uint16_t)~merged.buttons & ~pad);  // pressed on the keyboard only
     const bool key_look = merged.right_x != controller.right_x || merged.right_y != controller.right_y;
     const reo::modern_layout::Pad in{pad, controller.right_x, controller.right_y, controller.left_x, controller.left_y};
@@ -2652,6 +2693,11 @@ void pad2FeederLoop() {
                 return v && !strcmp(v, "1");
             }();
             if (!scriptAsController) pressed |= scripted;
+            uint8_t* routeRam = nullptr;
+            {
+                std::lock_guard<std::mutex> l(g_pad2.m);
+                routeRam = g_pad2.rdram;
+            }
             reo::DualShock2State hostPad;
             hostPad.reset();
             Pad2Layout layout;
@@ -2664,7 +2710,7 @@ void pad2FeederLoop() {
                     merged.buttons = uint16_t(merged.buttons & ~scripted);
                 }
                 hostPad = merged;
-                layout = pad2ApplyLayout(controller, hostPad);
+                layout = pad2ApplyLayout(controller, hostPad, routeRam);
                 pressed |= layout.game;
                 hostRead = true;
             };
@@ -2675,11 +2721,6 @@ void pad2FeederLoop() {
                 in->update_controllers_only();
                 return in->get_pad(0);
             };
-            uint8_t* routeRam = nullptr;
-            {
-                std::lock_guard<std::mutex> l(g_pad2.m);
-                routeRam = g_pad2.rdram;
-            }
             pressed |= pad2TestRoute(routeRam, now);
             pressed |= pad2SkipIntro(routeRam, now);
             pressed |= pad2NetworkVeil(routeRam, now);

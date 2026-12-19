@@ -8,7 +8,13 @@
 Modern applies to game controllers (Xbox, PlayStation and other pads), whichever input device
 is selected: on Linux the keyboard and controllers work together, so Modern applies even with
 Keyboard selected. Keyboard keys keep their own bindings. The game must be built from this
-version (**Rebuild game** in Game files after updating). Buttons are named by position on an Xbox controller; on a PlayStation
+version (**Rebuild game** in Game files after updating).
+
+Modern applies only while you control the character in File #1. The title screen, the menus,
+the in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
+(Start, the D-pad cursor). A button held while the game switches between the two is ignored until
+you let go, so Y opening the status screen does not also press Triangle there. File #2 keeps the
+Original layout for now. Buttons are named by position on an Xbox controller; on a PlayStation
 controller A is Cross, B is Circle, X is Square, Y is Triangle, LB/RB are L1/R1 and LT/RT are
 L2/R2.
 
