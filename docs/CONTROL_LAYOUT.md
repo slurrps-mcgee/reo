@@ -1,0 +1,59 @@
+# Control layout
+
+**Controls > Control layout** picks how a controller drives the game:
+
+- **Original** (default): the PS2 buttons, as mapped on the Button map tab.
+- **Modern**: a modern shooter layout, in the style of the Resident Evil 2 remake.
+
+Modern applies to game controllers (Xbox, PlayStation and other pads). The keyboard keeps
+its own bindings. Buttons are named by position on an Xbox controller; on a PlayStation
+controller A is Cross, B is Circle, X is Square, Y is Triangle, LB/RB are L1/R1 and LT/RT are
+L2/R2.
+
+## Modern layout
+
+| Button | Action | Original button sent to the game |
+|---|---|---|
+| LT (hold) | Aim. With the Third or First person camera the aim follows the camera and crosshair | R1 |
+| RT | Fire or swing while aiming. Without LT or RB: quick attack (raises the weapon, then attacks) | Cross while aiming; R1, then Cross |
+| RB (hold) | Aim at the nearest enemy (the game's own targeting) | R1 |
+| LB | While aiming: switch target. Otherwise: change the call set | L1 / L2 |
+| A | Interact, confirm | Cross |
+| B | Cancel, stop a special action, put down a carried partner | Circle |
+| X | Reload | L1 |
+| Y | Status screen (items) | Start |
+| Start | Map | Triangle |
+| Back | Ad-lib line | Square |
+| L3 | Sprint (see below) | Circle while moving |
+| R3 | Switch third / first person (Third or First person camera) | none |
+| D-pad | Calls (the original game's right-stick commands) | Right stick |
+| Left stick | Move | Left stick |
+| Right stick | Look (Third or First person). With the Fixed camera: turns the aim while aiming | Left stick while aiming |
+
+### Sprint
+
+**Sprint (L3)** beside the layout picker:
+
+- **Click to toggle** (default): click L3 and the character runs until the left stick returns
+  to centre. Click again to walk. Clicking while standing still starts running at the next move.
+- **Hold**: run only while L3 is held.
+
+### How it works
+
+The game reads the original PS2 buttons. With Modern, the game's input bridge
+(`recomp/overrides/reo_hw_bridge.cpp`) translates each controller sample through
+`runtime/input/modern_layout.h` before the game sees it. The launcher turns it on with
+`REO_CONTROL_LAYOUT=modern` and `REO_SPRINT=toggle|hold`, and only when the input device is a
+controller. The modern camera gets its own buttons: LT aims it and R3 switches the view. While
+RB or a quick attack aims, the game's own targeting turns the character.
+
+`tools/input_layout_check/modern_layout_check.cpp` checks every button, sprint, the quick
+attack, the D-pad calls and the fixed-camera aim. It runs in the Source checks CI job:
+
+```bash
+c++ -std=c++17 -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/modern-layout-check && /tmp/modern-layout-check
+```
+
+Runtime checks can press controller buttons through the layout with
+`REO_CONTROL_LAYOUT=modern REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT=...`, where the script
+names the original buttons in their controller positions (for example `L2` is LT).

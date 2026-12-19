@@ -1,0 +1,125 @@
+#pragma once
+// Modern controller layout (launcher Controls > Control layout > Modern; REO_CONTROL_LAYOUT=modern).
+//
+// Translates one controller sample, by button position (Xbox names; the launcher's default map
+// puts A on Cross, B on Circle, X on Square, Y on Triangle, LB/RB on L1/R1, LT/RT on L2/R2), into
+// the original game's buttons:
+//
+//   A        Cross     interact            Start    Triangle  map
+//   B        Circle    cancel / put down   Back     Square    ad-lib line
+//   X        L1        reload              Y        Start     status (items)
+//   LT       R1        aim (the camera aims: free aim)
+//   RT       Cross     fire while aiming; alone, a quick attack (R1, then Cross)
+//   RB       R1        aim at the nearest enemy (the game's own targeting)
+//   LB       L1 while aiming (switch target), L2 otherwise (change call set)
+//   L3       Circle    sprint: click to toggle (until the left stick centres) or hold
+//   R3       -         camera: third / first person
+//   D-pad    right stick  calls (the game's right-stick commands)
+//   Right stick: the modern camera; with the fixed camera, it turns the aim while aiming.
+//
+// Original (or no REO_CONTROL_LAYOUT) leaves every sample unchanged.
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+namespace reo::modern_layout {
+// Button bits, active-high, in pad2ButtonBit order (reo_hw_bridge.cpp).
+enum : std::uint16_t {
+    SELECT = 1u << 0, L3 = 1u << 1, R3 = 1u << 2, START = 1u << 3, UP = 1u << 4, RIGHT = 1u << 5,
+    DOWN = 1u << 6, LEFT = 1u << 7, L2 = 1u << 8, R2 = 1u << 9, L1 = 1u << 10, R1 = 1u << 11,
+    TRIANGLE = 1u << 12, CIRCLE = 1u << 13, CROSS = 1u << 14, SQUARE = 1u << 15
+};
+struct Options {
+    bool enabled = false;
+    bool sprint_hold = false;  // REO_SPRINT=hold; toggle otherwise
+    static Options from_environment() {
+        Options o;
+        const char* layout = std::getenv("REO_CONTROL_LAYOUT");
+        o.enabled = layout && !std::strcmp(layout, "modern");
+        const char* sprint = std::getenv("REO_SPRINT");
+        o.sprint_hold = sprint && !std::strcmp(sprint, "hold");
+        return o;
+    }
+};
+struct Pad {
+    std::uint16_t pressed = 0;  // active-high
+    std::uint8_t right_x = 0x80, right_y = 0x80, left_x = 0x80, left_y = 0x80;
+};
+struct State {
+    bool sprinting = false, previous_l3 = false, sprint_moved = false;
+    unsigned quick_attack_samples = 0;  // samples RT has been held without an aim button
+};
+struct Result {
+    Pad game;                   // what the game reads
+    std::uint16_t camera = 0;   // the modern camera's buttons, in its original meaning
+                                // (R1 aims with the camera, L3 switches the view)
+    bool game_aim = false;      // the game aims on its own (RB, quick attack): the camera leaves
+                                // the character's facing alone
+};
+// Samples (16 ms apart) RT holds R1 before a quick attack's Cross: the game needs the aim
+// stance before it accepts the attack.
+constexpr unsigned quick_attack_delay = 6;
+constexpr int stick_dead_zone = 32;
+
+inline bool deflected(std::uint8_t x, std::uint8_t y) {
+    return std::abs(int(x) - 0x80) > stick_dead_zone || std::abs(int(y) - 0x80) > stick_dead_zone;
+}
+
+// camera_owns_right: the modern camera (third or first person) uses the right stick.
+inline Result translate(const Pad& in, State& s, const Options& o, bool camera_owns_right) {
+    Result r;
+    if (!o.enabled) {
+        r.game = in;
+        r.camera = in.pressed;
+        return r;
+    }
+    const auto held = [&](std::uint16_t bit) { return (in.pressed & bit) != 0; };
+    const bool lt = held(L2), rt = held(R2), lb = held(L1), rb = held(R1);
+    const bool aiming = lt || rb;
+    Pad& g = r.game;
+    g.left_x = in.left_x; g.left_y = in.left_y;
+    std::uint16_t out = 0;
+    if (held(CROSS)) out |= CROSS;
+    if (held(CIRCLE)) out |= CIRCLE;
+    if (held(SQUARE)) out |= L1;
+    if (held(TRIANGLE)) out |= START;
+    if (held(START)) out |= TRIANGLE;
+    if (held(SELECT)) out |= SQUARE;
+    if (aiming) out |= R1;
+    if (lb) out |= aiming ? L1 : L2;
+    bool quick_attack = false;
+    if (rt && aiming) {
+        out |= CROSS;
+        s.quick_attack_samples = 0;
+    } else if (rt) {
+        quick_attack = true;
+        out |= R1;
+        if (++s.quick_attack_samples > quick_attack_delay) out |= CROSS;
+    } else {
+        s.quick_attack_samples = 0;
+    }
+    // Sprint: Circle while the left stick moves the character.
+    const bool l3 = held(L3), moving = deflected(in.left_x, in.left_y);
+    if (o.sprint_hold) s.sprinting = l3;
+    else {
+        // A click starts (or stops) sprinting; it ends when the stick centres after moving.
+        if (l3 && !s.previous_l3) { s.sprinting = !s.sprinting; s.sprint_moved = false; }
+        if (s.sprinting && moving) s.sprint_moved = true;
+        if (s.sprinting && s.sprint_moved && !moving) s.sprinting = false;
+    }
+    s.previous_l3 = l3;
+    if (s.sprinting && moving) out |= CIRCLE;
+    // Calls: the D-pad drives the game's right stick.
+    g.right_x = held(LEFT) ? 0x00 : held(RIGHT) ? 0xff : 0x80;
+    g.right_y = held(UP) ? 0x00 : held(DOWN) ? 0xff : 0x80;
+    // Fixed camera: while aiming, the right stick turns the aim (the left stick does in the
+    // original game) unless the left stick already does.
+    if (!camera_owns_right && aiming && !moving && deflected(in.right_x, in.right_y)) {
+        g.left_x = in.right_x; g.left_y = in.right_y;
+    }
+    g.pressed = out;
+    r.camera = std::uint16_t((lt ? R1 : 0) | (held(R3) ? L3 : 0));
+    r.game_aim = (rb && !lt) || quick_attack;
+    return r;
+}
+}  // namespace reo::modern_layout

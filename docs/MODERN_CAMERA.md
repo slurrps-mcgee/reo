@@ -50,6 +50,10 @@ so settings written by older launchers keep their choice.
 Arrow keys still turn the camera like the right stick. While the camera runs, the
 game does not see the right stick, so right-stick ad-libs are off.
 
+With the **Modern** control layout ([CONTROL_LAYOUT.md](CONTROL_LAYOUT.md)), a controller aims
+with LT, fires with RT, switches third / first person with R3 and makes calls with the D-pad,
+so calls work while the camera runs.
+
 ## Smooth camera motion (60 fps)
 
 The game updates 30 times per second. Camera motion is also shown on the in-between

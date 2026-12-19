@@ -29,8 +29,8 @@ public partial class MainWindow {
         string mode = SelectedCameraMode();
         bool enabled = mode != ModernCameraOptions.Fixed;
         ModernCameraModeHint.Text = mode switch {
-            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera. L3 (Z) switches to first person during play.",
-            ModernCameraOptions.FirstPerson => "View from the character's eyes. L3 (Z) switches to third person during play.",
+            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera. L3 (Z) switches to first person during play (R3 with the Modern control layout).",
+            ModernCameraOptions.FirstPerson => "View from the character's eyes. L3 (Z) switches to third person during play (R3 with the Modern control layout).",
             _ => "The game's original fixed camera angles."
         };
         foreach (var control in new Avalonia.Controls.Control[] {

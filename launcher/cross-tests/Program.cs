@@ -39,6 +39,7 @@ if(args.Contains("--windows-services-check"))try{await WindowsServiceChecks.Run(
 try{await PlatformServicesTests.Run(Check);}catch(Exception e){failures.Add("PlatformServices: "+e);}
 if(OperatingSystem.IsWindows())try{UpdateTests.Run(Check);}catch(Exception e){failures.Add("Updates: "+e);}
 try{KeyboardInputTests.Run(Check);}catch(Exception e){failures.Add("KeyboardInput: "+e);}
+try{ControlLayoutTests.Run(Check);}catch(Exception e){failures.Add("ControlLayout: "+e);}
 try{await OnlineUnlockTests.Run(Check);}catch(Exception e){failures.Add("OnlineUnlocks: "+e);}
 try{GraphicsOptionsTests.Run(Check);}catch(Exception e){failures.Add("GraphicsOptions: "+e);}
 try{ModsTests.Run(Check);}catch(Exception e){failures.Add("Mods: "+e);}

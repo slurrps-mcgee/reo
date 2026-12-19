@@ -842,6 +842,9 @@ public:
             reo_pad_tap::set_aim_left(elevation_degrees > -tp.aim_up ? 0x00 : elevation_degrees < -tp.aim_down ? 0xff : 0x80);
             ++tps.aim_frames;
             camera_move(sx, sy);
+        } else if (reo_pad_tap::game_aim.load(std::memory_order_relaxed)) {
+            // Modern layout RB / quick attack: the game's own targeting turns the character.
+            reo_pad_tap::set_aim_left(-1); free_aim_ms.store(0);
         } else if (tp.face != 0.f) {
             free_aim_ms.store(0);
             const float magnitude = std::min(1.f, std::sqrt(sx * sx + sy * sy));
