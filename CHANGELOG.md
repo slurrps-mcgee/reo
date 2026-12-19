@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Smoother third- and first-person camera: aiming glides in and out instead of cutting, the camera glides back out after a wall pushes it in, and first person no longer shakes with the walk and aim animations.
 - New **Game options** page below Audio. **Start at the main menu** moved there from the Launcher page; it is now off by default, so the startup logos, intro movie and title screen play (saved settings keep their choice). With it off, Network Game also no longer jumps straight to the server list.
 - Camera mode choice (Controls > Camera): Fixed (original angles), Third person or First person in one selector, replacing the modern camera on/off switch and starting-view box. Existing settings keep their choice.
 - Online improvements from igorgum/reo: full character select in online rooms, enemies drawn and animated like the room owner's, instantaneous door transitions, faster network menus, item pickup, memory card and intro skip.

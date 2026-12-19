@@ -58,6 +58,21 @@ the camera halfway to the next update, in first and third person
 ([native-gameplay/FRAME_DECOUPLING.md](native-gameplay/FRAME_DECOUPLING.md)).
 Characters still move at 30 Hz. `REO_CAMERA_WARP=0` turns it off.
 
+## Smooth transitions
+
+Changes glide over a fraction of a second instead of cutting, at the same real-time speed
+at 30 and 60 FPS:
+
+| Change | Before | Now | Tuning key (seconds, 0 = instant) |
+|---|---|---|---|
+| Aim (R1) on or off | the eye cut about 80 units in one frame | glides, about 0.2 s | `aim_blend` (0.06) |
+| Wall behind the camera | pushed in, then jumped back out | still moves in at once (never shows through a wall), glides back out | `wall_return` (0.12) |
+| First-person walk and aim animations | eye followed the head bone (up to 11 units of shake per frame) | follows a smoothed head (3 units at most) | `head_smoothing` (0.08) |
+
+Measured with the launcher's gameplay runtime check at 60 FPS: the largest one-frame jump
+away from the character went from 72.9 to 5.8 units (27.9 with a 500-unit camera pushed
+into walls).
+
 ## Modern TPS facing
 
 Forward input turns the character toward the camera heading at up to `turn_rate`
@@ -99,7 +114,11 @@ Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
 (also `crosshair`, `r3`, `pivot`, `pitch`, `aim_distance`, `aim_side`, `aim_pivot`, `gun_height`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
-`yield_delay`).
+`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`).
+`REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
+update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
+check sets it and fails if the eye moves 40 units or more away from the character in one
+update.
 
 ## Limits
 
