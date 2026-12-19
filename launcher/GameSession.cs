@@ -345,6 +345,10 @@ public sealed class GameSession {
         Set("REO_LAUNCHER_PAD_MAP", controller.MapName);
         foreach (var pair in ControlLayout.Environment(settings, controller.SelectedDevice.Kind))
             Set(pair.Key, pair.Value);
+        // In-game Modern settings (PAUSE > RB): the current choices, and where the game saves changes.
+        try { File.Delete(LiveSettings.FilePath); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        foreach (var pair in LiveSettings.Environment(settings, modernCamera))
+            Set(pair.Key, pair.Value);
         string cardFolder = settings.CardFolder(root);
         start.Environment["REO_MC0_ROOT"] = cardFolder;
         start.Environment["REO_MC1_ROOT"] = ":none:";
@@ -499,7 +503,10 @@ public sealed class GameSession {
         await File.WriteAllTextAsync(Path.Combine(logs, "exit.json"), JsonSerializer.Serialize(new {
             pid = process.Id, exitCode = process.ExitCode, utc = DateTime.UtcNow
         }));
+        if (File.Exists(LiveSettings.FilePath)) LiveSettingsWritten?.Invoke();
     }
+    // The game saved choices from its in-game Modern settings panel (LiveSettings.FilePath).
+    public static event Action? LiveSettingsWritten;
     // Drain pipes independently of the UI: native window messages can wait on the game.
     internal const string PointsCheatCapability = "[CHEATS-POINTS-1] maximum results points";
     internal const string ExamineMessagesCapability = "[MOD-EXAMINE-TIME-1] multiplier";

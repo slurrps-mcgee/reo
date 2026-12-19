@@ -17,6 +17,11 @@ public partial class MainWindow {
         ModernCameraDistance.Value = o.Distance;
         ModernCameraShoulder.Value = o.Shoulder;
         ModernCameraSide.SelectedIndex = o.ShoulderSide == "left" ? 1 : 0;
+        ModernCameraHeight.Value = o.Height;
+        ModernCameraFov.Value = o.Fov;
+        ModernCameraAimFov.Value = o.AimFov;
+        ModernCameraFollow.IsChecked = o.Follow;
+        ModernCameraMoveAiming.IsChecked = o.MoveWhileAiming;
         modernCameraUpdating = false;
         UpdateModernCameraLabels();
     }
@@ -26,16 +31,20 @@ public partial class MainWindow {
         ModernCameraStickLabel.Text = $"Stick look speed: {(int)ModernCameraStickSpeed.Value}%";
         ModernCameraDistanceLabel.Text = $"Distance: {(int)ModernCameraDistance.Value}";
         ModernCameraShoulderLabel.Text = $"Shoulder offset: {(int)ModernCameraShoulder.Value}";
+        ModernCameraHeightLabel.Text = $"Height: {(int)ModernCameraHeight.Value}";
+        ModernCameraFovLabel.Text = $"Field of view: {(int)ModernCameraFov.Value}°";
+        ModernCameraAimFovLabel.Text = $"Aiming field of view: {(int)ModernCameraAimFov.Value}°";
         string mode = SelectedCameraMode();
         bool enabled = mode != ModernCameraOptions.Fixed;
         ModernCameraModeHint.Text = mode switch {
-            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera. L3 (Z) switches to first person during play (R3 with the Modern control layout).",
-            ModernCameraOptions.FirstPerson => "View from the character's eyes. L3 (Z) switches to third person during play (R3 with the Modern control layout).",
+            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character. R3 (X) puts it behind her; L3 (Z), or holding R3 with the Modern control layout, switches to first person.",
+            ModernCameraOptions.FirstPerson => "View from the character's eyes. L3 (Z), or holding R3 with the Modern control layout, switches to third person.",
             _ => "The game's original fixed camera angles."
         };
         foreach (var control in new Avalonia.Controls.Control[] {
                      ModernCameraMouse, ModernCameraInvert, ModernCameraCrosshair, ModernCameraMouseSensitivity,
-                     ModernCameraStickSpeed, ModernCameraDistance, ModernCameraShoulder, ModernCameraSide })
+                     ModernCameraStickSpeed, ModernCameraDistance, ModernCameraShoulder, ModernCameraSide,
+                     ModernCameraHeight, ModernCameraFov, ModernCameraAimFov, ModernCameraFollow, ModernCameraMoveAiming })
             control.IsEnabled = enabled;
         ModernCameraMouseSensitivity.IsEnabled = enabled && ModernCameraMouse.IsChecked == true;
         // Packaged launchers run the game from the local build cache; source layouts use Exe.
@@ -66,7 +75,12 @@ public partial class MainWindow {
             StickSpeed = (int)Math.Round(ModernCameraStickSpeed.Value),
             Distance = (int)Math.Round(ModernCameraDistance.Value),
             Shoulder = (int)Math.Round(ModernCameraShoulder.Value),
-            ShoulderSide = ModernCameraSide.SelectedIndex == 1 ? "left" : "right"
+            ShoulderSide = ModernCameraSide.SelectedIndex == 1 ? "left" : "right",
+            Height = (int)Math.Round(ModernCameraHeight.Value),
+            Fov = (int)Math.Round(ModernCameraFov.Value),
+            AimFov = (int)Math.Round(ModernCameraAimFov.Value),
+            Follow = ModernCameraFollow.IsChecked == true,
+            MoveWhileAiming = ModernCameraMoveAiming.IsChecked == true
         }.Clamped();
         SaveInputPreferences();
     }

@@ -51,6 +51,7 @@
 #include "reo_trace_logger.h"
 #include "reo_pad_tap.h"
 #include "runtime/input/modern_layout.h"
+#include "runtime/input/modern_settings.h"
 #include "runtime/gs/performance.h"
 #include "runtime/gs/gs_renderer.h"
 #include "runtime/vu/vu_interpreter.h"
@@ -2595,31 +2596,102 @@ reo::native::ram_capture::v2::CpuWriter pad2BeginRamWrite(uint8_t* ram,std::size
 #endif
 // Controls > Control layout (runtime/input/modern_layout.h): translates the live controller
 // sample. The game gets the translated pad; the camera gets its own buttons and the physical
-// right stick. Original leaves the sample unchanged.
+// right stick. Original leaves the sample unchanged. Modern translates the controllers only:
+// keyboard keys (on Linux and Windows merged into the same pad) keep their own bindings.
 struct Pad2Layout {
     uint16_t game = 0, camera = 0;  // the host's buttons for the game and for the camera
-    uint8_t right_x = 0x80, right_y = 0x80;  // physical right stick (camera)
+    uint8_t right_x = 0x80, right_y = 0x80;  // right stick for the camera
 };
-bool pad2ModernLayout() {
-    static const bool enabled = reo::modern_layout::Options::from_environment().enabled;
-    return enabled;
+// Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
+// layout and the sprint mode during play.
+reo::modern_layout::Options pad2LayoutOptions() {
+    const auto live = reo::modern_settings::get();
+    reo::modern_layout::Options o;
+    o.enabled = live.modern;
+    o.sprint_hold = live.sprint_hold;
+    return o;
 }
-Pad2Layout pad2ApplyLayout(reo::DualShock2State& pad) {
-    static const auto options = reo::modern_layout::Options::from_environment();
+bool pad2ModernLayout() { return pad2LayoutOptions().enabled; }
+// The game's PAUSE screen (Select / Back): gameplay UI type 4 with the UI gate set. File #2's is
+// not mapped yet.
+bool pad2PauseOpen(uint8_t* rd) {
+#if defined(REO_GAME_FILE2)
+    (void)rd;
+    return false;
+#else
+    if (!rd) return false;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    return byte(0x755ec4) == 4 && byte(0x4badee) != 0;
+#endif
+}
+// Modern applies only while the player controls the character: the title, the menus, the
+// in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
+// (Start to begin, the D-pad to move a cursor). File #1: game phase 2 (in a room), no gameplay
+// UI (0x4BADEE, pause, inventory, map, pickup), no dialogue (0x755EC4), no alternative actor
+// mode (0x4BADF8) and a valid selected character (0x4BADED); the test route's ready check.
+// File #2's are not mapped yet: there Modern stays off.
+bool pad2InPlay(uint8_t* rd) {
+#if defined(REO_GAME_FILE2)
+    (void)rd;
+    return false;
+#else
+    if (!rd) return false;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    return byte(0x4badd0) == 2 && !byte(0x4badee) && !byte(0x755ec4) && !byte(0x4badf8) &&
+           byte(0x4baded) < 4;
+#endif
+}
+// controller: the controllers alone; merged: controllers and keyboard (the pad the game reads
+// with Original). Both active-low. Returns the game's pad in merged.
+Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShock2State& merged, uint8_t* rd) {
+    const auto options = pad2LayoutOptions();
     static reo::modern_layout::State state;
+    // Play / menu switch: after 3 samples (48 ms) the same, so a one-frame flicker of the game's
+    // flags never drops a held aim. Controller buttons held across the switch are ignored until
+    // let go: Y opens the status screen as Start and must not then press Triangle there.
+    static bool inPlay = false;
+    static unsigned streak = 0;
+    static uint16_t latched = 0;
     Pad2Layout out;
-    const auto host = (uint16_t)~pad.buttons;
-    out.right_x = pad.right_x; out.right_y = pad.right_y;
-    if (!options.enabled) { out.game = out.camera = host; return out; }
-    const reo::modern_layout::Pad in{host, pad.right_x, pad.right_y, pad.left_x, pad.left_y};
-    const auto result = reo::modern_layout::translate(
-        in, state, options, reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed));
-    pad.buttons = (uint16_t)~result.game.pressed;
-    pad.right_x = result.game.right_x; pad.right_y = result.game.right_y;
-    pad.left_x = result.game.left_x; pad.left_y = result.game.left_y;
+    out.right_x = merged.right_x; out.right_y = merged.right_y;
+    if (!options.enabled) { out.game = out.camera = (uint16_t)~merged.buttons; return out; }
+    const auto held = (uint16_t)~controller.buttons;
+    const bool play = pad2InPlay(rd);
+    if (play != inPlay) {
+        if (++streak >= 3) {
+            inPlay = play; streak = 0; latched = held;
+            if (play) state = {};
+            std::fprintf(stderr, "[PAD2-LAYOUT] %s\n", play ? "modern (in play)" : "original (menu or scene)");
+        }
+    } else {
+        streak = 0;
+    }
+    latched &= held;
+    if (!inPlay) {
+        merged.buttons = uint16_t(merged.buttons | latched);
+        out.game = out.camera = (uint16_t)~merged.buttons;
+        reo_pad_tap::game_aim.store(false, std::memory_order_relaxed);
+        return out;
+    }
+    const auto pad = uint16_t(held & ~latched);
+    const auto keys = uint16_t((uint16_t)~merged.buttons & ~pad);  // pressed on the keyboard only
+    const bool key_look = merged.right_x != controller.right_x || merged.right_y != controller.right_y;
+    const reo::modern_layout::Pad in{pad, controller.right_x, controller.right_y, controller.left_x, controller.left_y};
+    const bool camera_right = reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed);
+    const auto result = reo::modern_layout::translate(in, state, options, camera_right);
+    out.game = uint16_t(result.game.pressed | keys);
+    out.camera = uint16_t(result.camera | keys);
+    // Camera keys (arrows) look like the right stick; with the fixed camera they make calls.
+    out.right_x = key_look ? merged.right_x : controller.right_x;
+    out.right_y = key_look ? merged.right_y : controller.right_y;
+    const bool calls = result.game.right_x != 0x80 || result.game.right_y != 0x80;
+    merged.buttons = (uint16_t)~out.game;
+    merged.right_x = calls || camera_right || !key_look ? result.game.right_x : merged.right_x;
+    merged.right_y = calls || camera_right || !key_look ? result.game.right_y : merged.right_y;
+    if (merged.left_x == controller.left_x && merged.left_y == controller.left_y) {
+        merged.left_x = result.game.left_x; merged.left_y = result.game.left_y;
+    }
     reo_pad_tap::game_aim.store(result.game_aim, std::memory_order_relaxed);
-    out.game = result.game.pressed;
-    out.camera = result.camera;
     return out;
 }
 void pad2FeederLoop() {
@@ -2640,22 +2712,34 @@ void pad2FeederLoop() {
                 return v && !strcmp(v, "1");
             }();
             if (!scriptAsController) pressed |= scripted;
-            reo::DualShock2State hostPad;
-            hostPad.reset();
-            Pad2Layout layout;
-            bool hostRead = false;
-            const auto readHost = [&](reo::DualShock2State pad) {
-                if (scriptAsController) pad.buttons = uint16_t(pad.buttons & ~scripted);
-                hostPad = pad;
-                layout = pad2ApplyLayout(hostPad);
-                pressed |= layout.game;
-                hostRead = true;
-            };
             uint8_t* routeRam = nullptr;
             {
                 std::lock_guard<std::mutex> l(g_pad2.m);
                 routeRam = g_pad2.rdram;
             }
+            reo::DualShock2State hostPad;
+            hostPad.reset();
+            Pad2Layout layout;
+            bool hostRead = false;
+            // controller: the controllers alone (Modern translates only them); merged: the pad
+            // the game reads, keyboard included.
+            const auto readHost = [&](reo::DualShock2State controller, reo::DualShock2State merged) {
+                if (scriptAsController) {
+                    controller.buttons = uint16_t(controller.buttons & ~scripted);
+                    merged.buttons = uint16_t(merged.buttons & ~scripted);
+                }
+                hostPad = merged;
+                layout = pad2ApplyLayout(controller, hostPad, routeRam);
+                pressed |= layout.game;
+                hostRead = true;
+            };
+            const auto controllersAlone = [&](reo::Input* in) {
+                reo::DualShock2State none;
+                none.reset();
+                if (!pad2ModernLayout()) return none;
+                in->update_controllers_only();
+                return in->get_pad(0);
+            };
             pressed |= pad2TestRoute(routeRam, now);
             pressed |= pad2SkipIntro(routeRam, now);
             pressed |= pad2NetworkVeil(routeRam, now);
@@ -2672,14 +2756,16 @@ void pad2FeederLoop() {
                     focused = (pid == GetCurrentProcessId());
 #endif
                     if (focused) {
+                        const auto controller = controllersAlone(in);
                         in->update();
-                        readHost(in->get_pad(0));
+                        const auto merged = in->get_pad(0);
+                        readHost(pad2ModernLayout() ? controller : merged, merged);
                     } else {
                         const char* testInput = std::getenv("REO_COOP_TEST_INPUT");
                         const char* privateMap = std::getenv("REO_LAUNCHER_PAD_MAP");
                         if (testInput && !strcmp(testInput, "1") && privateMap && *privateMap) {
                             in->update_controllers_only();
-                            readHost(in->get_pad(0));
+                            readHost(in->get_pad(0), in->get_pad(0));
                         }
                     }
                 }
@@ -2687,7 +2773,7 @@ void pad2FeederLoop() {
             if (scriptAsController && !hostRead && scripted) {
                 reo::DualShock2State idle;
                 idle.reset();
-                readHost(idle);
+                readHost(idle, idle);
             }
             // No controller sample (window not focused): RB or a quick attack is not held.
             if (!hostRead) reo_pad_tap::game_aim.store(false, std::memory_order_relaxed);
@@ -2708,6 +2794,14 @@ void pad2FeederLoop() {
                 const unsigned held = mouseButtons();
                 if (held & 2u) pressed |= reo_pad_tap::R1;
                 if (held & 1u) pressed |= reo_pad_tap::CROSS;
+            }
+            // Modern settings panel on the PAUSE screen: RB opens it; while open it takes the
+            // controller (and the keyboard) from the game.
+            {
+                bool blockSticks = false;
+                pressed = reo::modern_settings::tick(pad2PauseOpen(routeRam), pressed, hostPad.left_x, hostPad.left_y,
+                                                     blockSticks);
+                if (blockSticks) hostPad.left_x = hostPad.left_y = hostPad.right_x = hostPad.right_y = 0x80;
             }
             g_pad2.lastPressed = pressed;
             const uint16_t data = (uint16_t)~pressed; // active-low

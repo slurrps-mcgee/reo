@@ -40,8 +40,10 @@ internal static class IntegrationChecks {
                     if(log.Contains("[TEST-ROUTE] reached gameplay")){reached=true;break;}
                 }
                 if(reached&&camera!=null) {
-                    // Keep playing a little: the camera runs every gameplay frame.
-                    await Task.Delay(10000,deadline.Token);
+                    // Keep playing a little: the camera runs every gameplay frame. REO_CHECK_PLAY_SECONDS
+                    // (10-120) plays longer, for scripted input past the opening scene.
+                    int play=int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_PLAY_SECONDS"),out int seconds)?Math.Clamp(seconds,10,120):10;
+                    await Task.Delay(play*1000,deadline.Token);
                     string log=File.ReadAllText(Path.Combine(game.Logs!,"stderr.log"))+File.ReadAllText(Path.Combine(game.Logs!,"stdout.log"));
                     if(!log.Contains("[NATIVE-ROOM-CAMERA] installed mode=1"))throw new IOException("Modern camera was not installed. Inspect "+game.Logs);
                     if(!game.Running)throw new IOException("Game stopped during gameplay with the modern camera. Inspect "+game.Logs);
@@ -67,7 +69,8 @@ internal static class IntegrationChecks {
             double[] e=eye.Split(',').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
                      p=pivot.Split(',').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             double length=Math.Sqrt((e[0]-p[0])*(e[0]-p[0])+(e[1]-p[1])*(e[1]-p[1])+(e[2]-p[2])*(e[2]-p[2]));
-            if(frame==last+1&&previous>=0&&!line.Contains(" first=1",StringComparison.Ordinal))outward=Math.Max(outward,length-previous);
+            // snap=1: the camera starts again after a scene (or a view switch) where the game left it.
+            if(frame==last+1&&previous>=0&&!line.Contains(" first=1",StringComparison.Ordinal)&&!line.Contains(" snap=1",StringComparison.Ordinal))outward=Math.Max(outward,length-previous);
             previous=length;last=frame;frames++;
         }
         return (frames,outward);

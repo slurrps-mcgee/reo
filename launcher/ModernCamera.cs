@@ -9,8 +9,9 @@ namespace Outbreak.Launcher;
 // (right stick looks, left stick walks relative to the camera) and with keyboard
 // and mouse (mouse looks, WASD walks relative to the camera, right button aims,
 // left button is cross, wheel zooms, C frees the cursor). L3 (Z) switches
-// between third and first person; R3 (X) recentres the camera (the shoulder is chosen here); aiming shows a crosshair and picks the game's
-// aim height from where the camera looks.
+// between third and first person (Modern control layout: hold R3); R3 (X) puts the camera
+// behind the character (the shoulder is chosen here). Moving swings the camera behind her
+// (Follow); aiming shows a crosshair and the gun follows where the camera looks.
 public sealed class ModernCameraOptions {
     // The three launcher choices. Fixed is the game's original camera angles.
     public const string Fixed = "fixed", ThirdPerson = "third", FirstPerson = "first";
@@ -42,6 +43,19 @@ public sealed class ModernCameraOptions {
     public string ShoulderSide { get; set; } = "right";
     // Crosshair whenever the modern camera is on (third and first person).
     public bool Crosshair { get; set; } = true;
+    // Camera height above the character's feet (third person; first person is at the head).
+    public int Height { get; set; } = 155;
+    // Vertical field of view in degrees, walking and aiming (the rooms' own is about 40).
+    public int Fov { get; set; } = 50;
+    public int AimFov { get; set; } = 40;
+    // Follow camera: moving the character swings the camera behind her; a look with the right
+    // stick or mouse holds it off for a moment. R3 (X) puts it straight behind her.
+    public bool Follow { get; set; } = true;
+    // Walk slowly with the weapon raised (the original game stands still while aiming).
+    public bool MoveWhileAiming { get; set; } = true;
+    // Auto aim (Game options): LT aims at the enemy the game targets, LB switches enemy; the
+    // crosshair then aims freely.
+    public bool AutoAim { get; set; } = true;
 
     public ModernCameraOptions Clamped() => new() {
         Enabled = Enabled,
@@ -54,7 +68,14 @@ public sealed class ModernCameraOptions {
         // Older settings stored the left shoulder as a negative offset.
         Shoulder = Math.Clamp(Math.Abs(Shoulder), 0, 120),
         ShoulderSide = ShoulderSide == "left" || Shoulder < 0 ? "left" : "right",
-        Crosshair = Crosshair
+        Crosshair = Crosshair,
+        // Settings saved before these options existed read 0: use the defaults.
+        Height = Height == 0 ? 155 : Math.Clamp(Height, 100, 220),
+        Fov = Fov == 0 ? 50 : Math.Clamp(Fov, 30, 90),
+        AimFov = AimFov == 0 ? 40 : Math.Clamp(AimFov, 25, 90),
+        Follow = Follow,
+        MoveWhileAiming = MoveWhileAiming,
+        AutoAim = AutoAim
     };
 }
 
@@ -76,7 +97,9 @@ public static class ModernCamera {
             ["REO_CAMERA_VIEW"] = o.View,
             ["REO_CAMERA_TPS"] = $"distance={o.Distance},side={(left ? -o.Shoulder : o.Shoulder)},mouse_sens={F(mouse)}," +
                                  $"yaw_speed={F(4 * stick)},pitch_speed={F(3 * stick)},invert_y={(o.InvertY ? 1 : 0)}," +
-                                 $"crosshair={(o.Crosshair ? 1 : 0)},r3=0" +
+                                 $"crosshair={(o.Crosshair ? 1 : 0)},r3=0,pivot={o.Height},aim_pivot={o.Height + 5}," +
+                                 $"fov={o.Fov},aim_fov={o.AimFov},follow={(o.Follow ? 1 : 0)},strafe={(o.MoveWhileAiming ? 1 : 0)}," +
+                                 $"auto_aim={(o.AutoAim ? 1 : 0)}" +
                                  // The aiming position (aim_side, 50 in the game) follows the shoulder.
                                  (left ? ",aim_side=-50" : "")
         };

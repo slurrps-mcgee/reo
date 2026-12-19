@@ -13,8 +13,8 @@ Launcher: **Controls > Camera**, choose the **Camera mode**:
 | Camera mode | Effect |
 |---|---|
 | Fixed (original angles) | The game's own fixed camera angles (default) |
-| Third person | Over-the-shoulder camera; L3 (Z) switches to first person during play |
-| First person | View from the character's eyes; L3 (Z) switches to third person during play |
+| Third person | Over-the-shoulder camera that follows the character; L3 (Z), or holding R3 with the Modern control layout, switches to first person |
+| First person | View from the character's eyes; L3 (Z), or holding R3 with the Modern control layout, switches to third person |
 
 Third and first person apply to the selected game when its installed build contains
 the native camera (otherwise a line in the tab says so and the original camera is
@@ -29,9 +29,27 @@ so settings written by older launchers keep their choice.
 | Mouse sensitivity | 10–400 % of 0.06° per mouse count |
 | Stick look speed | 10–400 % of 4°/3° per frame (horizontal/vertical) at full tilt |
 | Distance | Camera distance behind the character (60–600, default 170) |
-| Shoulder offset | Starting sideways offset (default 45); negative values start on the other shoulder |
+| Camera shoulder | Right or left shoulder |
+| Shoulder offset | Sideways offset from the shoulder (0–120, default 45) |
+| Height | Camera height above the character's feet (100–220, default 155; first person is at the head) |
+| Field of view | Vertical field of view in degrees (30–90, default 50; the rooms' own cameras use about 40) |
+| Aiming field of view | Field of view while aiming (25–90, default 40); it glides in and out with the aim |
+| Camera follows the character | Moving swings the camera behind the character (default on, see below) |
+| Move while aiming | Walk slowly (45 units a second) with the weapon raised; off: stand still as in the original |
 | Show crosshair | Crosshair at the screen centre whenever the modern camera is on, in third and first person (default on) |
-| R3 switches shoulder | R3 moves the camera to the other shoulder; off: R3 recentres the camera behind the character |
+
+## Follow camera and free look
+
+Moving the character (left stick, or the D-pad keys) swings the camera behind her, as in the
+Resident Evil 2 and 4 remakes; the right stick or the mouse orbits and tilts the camera on its
+own. After a look, the camera stays where you put it for `look_hold` (1.2) seconds of moving
+before it starts following again. Walking toward the camera (more than 135 degrees from its
+view) does not spin it round, and knockbacks or other moves without input do not turn it.
+**R3** (X on the keyboard) is "camera behind you": the camera glides straight behind the
+character in `recentre_time` (0.08) seconds. The follow uses the glide `follow_time` (0.45 s)
+and is off while aiming and in first person. Ideas from
+[REO-ModernCam](https://github.com/RaccoonRecomp/REO-ModernCam) (MIT), a recreation of Snippy's
+Outbreak ModernCam.
 
 ## Controls
 
@@ -79,12 +97,43 @@ into walls).
 
 ## First-person aiming
 
+The eye is at the character's head (`eye_ahead`, 8 units in front of the head joint, and
+`eye_height` 150 above the feet). The character's own body stays drawn and the first-person near
+plane is moved out to 25 units (`fp_near`), so the head, the arms and the gun around the eye are
+clipped and nothing floats in view, aiming or looking down included (checked in runtime check
+screenshots). The game's near-camera hide test (0x5C0870, radii at 0x70A6D0) does not apply to
+the player's own character (checked: a 300-unit radius still drew it).
+
+`hide_body=1` instead leaves the body out of the frame's scene draw (File #1): the actor's render
+byte is cleared only while the game's scene draw (submain 0x371BA0) runs and restored right
+after, so the game's logic never sees it. The weapon is a separate model and stays drawn, so it
+floats in front of the camera; this is why the near plane is the default.
+
 The view controls the aim: while aiming, the character and gun turn to the crosshair and the
-shot lands on it (the game's auto-aim turn is replaced every frame). The eye glides up
-`fp_aim_up` (14) and back `fp_aim_back` (10) units with the aim glide, so the raised gun sits
-lower in view. Further back puts the eye behind the head (checked: 45 units shows the back of
-the hair). The gun model still uses the nearest of the game's three aim poses (up, level,
-down), so at steep angles it can point a little away from the crosshair; the shot does not.
+shot lands on it (the game's auto-aim turn is replaced every frame). Small crosshair changes
+(under `steady_aim`, 0.6°, with the sticks still) keep the last aim, so an idle camera does not
+make the character re-aim.
+
+## Auto aim
+
+With `auto_aim=1` (Game options > Auto aim, default on), an aim that starts with LT, and each LB
+target switch, glide the camera onto the enemy the game targets (character `+0x24`, set when
+the aim stance `+0x8` is entered; enemy records from 0x42EB00, 0xD90 apart, position at
+`+0x38`) in `lock_time` (0.06), aiming `lock_height` (110) units above its feet. While the right
+stick, the mouse and the left stick stay still, the game's own aim keeps the character on the
+target (as with RB) and the camera follows it. A look or a move returns to free aim until the
+next target. Each aim writes a `[NATIVE-ROOM-CAMERA-AIM]` line (frames, frames the game held the
+aim, locks, target, the character substates seen) when `REO_CAMERA_TPS_LOG` is set. File #2's
+enemy records are not mapped yet, so it has no auto aim.
+
+## In-game settings
+
+The PAUSE screen's **RB Modern settings** panel (see
+[CONTROL_LAYOUT.md](CONTROL_LAYOUT.md#in-game-modern-settings)) changes the camera while
+playing: `runtime/input/modern_settings.h` bumps a generation number, and the camera maps the
+values onto its parameters at the next update (distance, shoulder side and offset, height,
+fields of view, follow, move while aiming, crosshair, invert, stick and mouse speeds, auto aim
+and the view).
 
 ## Modern TPS facing
 
@@ -127,11 +176,13 @@ Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
 (also `crosshair`, `r3`, `pivot`, `pitch`, `aim_distance`, `aim_side`, `aim_pivot`, `gun_height`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
-`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`).
+`yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`,
+`hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`).
 `REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
 update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
 check sets it and fails if the eye moves 40 units or more away from the character in one
-update.
+update. Updates logged with `snap=1` start the camera again where the game left it (after a
+scene or a view switch) and are not counted.
 
 ## Limits
 

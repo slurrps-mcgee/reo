@@ -12,6 +12,7 @@ layout(set=0,binding=0) uniform sampler2D colorTexture;
 layout(set=0,binding=1) uniform sampler2D weightTexture;
 layout(set=0,binding=2,std430) readonly buffer DepthValues { uint values[]; } depthValues;
 #include "present_warp.glsl"
+#include "present_menu.glsl"
 layout(location=0) out vec4 hostColor;
 void main() {
     if ((extent.fps & 0x20000000u) != 0u) { hostColor = connectingSpinner(gl_FragCoord.xy, extent.destination, extent.fps); return; }  // intro skip / network connect
@@ -29,4 +30,5 @@ void main() {
     }
     hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
     hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
+    hostColor = menuOverlay(hostColor, extent.destination);
 }

@@ -523,6 +523,16 @@
                 <CheckBox x:Name="SkipIntro" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Start at the main menu" AutomationProperties.LabeledBy="{Binding ElementName=SkipIntroLabel}" Classes="ToggleSwitch" ToolTip.Tip="Skips the startup logos and the title screen." />
               </Grid>
               <compat:Rc1TextBlock Text="On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="AIMING" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="AutoAimLabel" Text="Auto aim" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="AutoAim" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Auto aim" AutomationProperties.LabeledBy="{Binding ElementName=AutoAimLabel}" Classes="ToggleSwitch" ToolTip.Tip="Aiming turns the camera onto the nearest enemy; LB switches enemy." />
+              </Grid>
+              <compat:Rc1TextBlock Text="Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. Also in game: PAUSE (Back), then RB for Modern settings." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
             </StackPanel>
             <StackPanel x:Name="PageController" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
               <Grid Margin="0,3,0,14">
@@ -659,6 +669,20 @@
                   <compat:Rc1TextBlock x:Name="ModernCameraShoulderLabel" Text="Shoulder offset: 45" VerticalAlignment="Center" />
                   <Slider x:Name="ModernCameraShoulder" ValueChanged="ModernCameraSliderChanged" Minimum="0" Maximum="120" Value="45" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Shoulder offset" Classes="AudioSlider" />
                 </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraHeightLabel" Text="Height: 155" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraHeight" ValueChanged="ModernCameraSliderChanged" Minimum="100" Maximum="220" Value="155" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Camera height" Classes="AudioSlider" />
+                </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraFovLabel" Text="Field of view: 50°" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraFov" ValueChanged="ModernCameraSliderChanged" Minimum="30" Maximum="90" Value="50" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Field of view" Classes="AudioSlider" />
+                </Grid>
+                <Grid Margin="0,5,0,12">
+                  <compat:Rc1TextBlock x:Name="ModernCameraAimFovLabel" Text="Aiming field of view: 40°" VerticalAlignment="Center" />
+                  <Slider x:Name="ModernCameraAimFov" ValueChanged="ModernCameraSliderChanged" Minimum="25" Maximum="90" Value="40" Width="300" HorizontalAlignment="Right" AutomationProperties.Name="Aiming field of view" Classes="AudioSlider" />
+                </Grid>
+                <CheckBox x:Name="ModernCameraFollow" IsCheckedChanged="ModernCameraChanged" Content="Camera follows the character" Margin="0,0,0,6" ToolTip.Tip="Moving swings the camera behind the character. The right stick or mouse looks around freely; R3 (X) puts the camera behind the character." />
+                <CheckBox x:Name="ModernCameraMoveAiming" IsCheckedChanged="ModernCameraChanged" Content="Move while aiming" Margin="0,0,0,12" ToolTip.Tip="Walk slowly with the weapon raised instead of standing still." />
                 <Button x:Name="ModernCameraResetButton" Click="ResetModernCamera" Content="Reset camera settings" HorizontalAlignment="Left" Margin="0,6,0,0" />
               </StackPanel>
             </StackPanel>

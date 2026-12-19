@@ -14,10 +14,8 @@ public partial class MainWindow {
 
     void UpdateControlLayoutHint() {
         bool modern = ControlLayoutPicker.SelectedIndex == 1;
-        bool keyboard = controller.SelectedDevice.Kind == "keyboard";
         SprintPicker.IsEnabled = modern;
         ControlLayoutHint.Text = !modern ? "The original PS2 buttons, as mapped on the Button map tab."
-            : keyboard ? "Modern applies to controllers. The keyboard keeps its own bindings."
             : ControlLayout.ModernSummary;
     }
 

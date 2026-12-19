@@ -13,7 +13,8 @@ internal static class ControlLayoutTests {
         check(modern.GetValueOrDefault("REO_CONTROL_LAYOUT") == "modern" && modern.GetValueOrDefault("REO_SPRINT") == "toggle",
               "Modern on a controller sets the layout and sprint toggle");
         check(ControlLayout.Environment(settings, "playstation").Count == 2, "Modern applies to PlayStation controllers");
-        check(ControlLayout.Environment(settings, "keyboard").Count == 0, "Modern leaves the keyboard alone");
+        check(ControlLayout.Environment(settings, "keyboard").GetValueOrDefault("REO_CONTROL_LAYOUT") == "modern",
+              "Modern also applies with Keyboard selected (Linux plays controllers alongside it; the game translates only controllers)");
         settings.SprintToggle = false;
         check(ControlLayout.Environment(settings, "xbox").GetValueOrDefault("REO_SPRINT") == "hold", "sprint hold");
         check(ControlLayout.Resolved("unknown") == ControlLayout.Original, "unknown layouts fall back to Original");

@@ -1,7 +1,9 @@
 // Checks runtime/input/modern_layout.h: every Modern button, sprint (toggle and hold), the quick
-// attack, the D-pad calls, the fixed-camera right-stick aim and the camera's buttons.
+// attack, the D-pad calls, the fixed-camera right-stick aim and the camera's buttons; and
+// runtime/input/modern_settings.h: the in-game Modern settings panel and its settings text.
 // c++ -std=c++17 -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/modern-layout-check
 #include "runtime/input/modern_layout.h"
+#include "runtime/input/modern_settings.h"
 #include <cstdio>
 
 using namespace reo::modern_layout;
@@ -29,7 +31,22 @@ int main() {
     check(once(SQUARE).game.pressed == L1, "X reloads (L1)");
     check(once(TRIANGLE).game.pressed == START, "Y opens the status screen (Start)");
     check(once(START).game.pressed == TRIANGLE, "Start opens the map (Triangle)");
-    check(once(SELECT).game.pressed == SQUARE, "Back plays an ad-lib line (Square)");
+    {   // Back: tap = options (Select, on release), hold = ad-lib (Square once).
+        State s; Options o; o.enabled = true;
+        Pad back; back.pressed = SELECT; Pad none;
+        auto r = translate(back, s, o, true);
+        check(r.game.pressed == 0, "Back waits for tap or hold");
+        r = translate(none, s, o, true);
+        check(r.game.pressed == SELECT, "Back tap opens the options screen (Select)");
+        for (unsigned i = 0; i < camera_pulse_samples; ++i) r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "the Select press ends");
+        for (unsigned i = 0; i < r3_hold_samples; ++i) r = translate(back, s, o, true);
+        check(r.game.pressed == SQUARE, "Back held plays an ad-lib line (Square)");
+        for (unsigned i = 0; i < 40; ++i) r = translate(back, s, o, true);
+        check(r.game.pressed == 0, "one ad-lib line per hold");
+        r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "letting go of a hold does not open the options screen");
+    }
     {
         auto r = once(L2);
         check(r.game.pressed == R1 && r.camera == R1 && !r.game_aim, "LT aims with the camera");
@@ -44,9 +61,31 @@ int main() {
         r = once(L1 | L2);
         check(r.game.pressed == (L1 | R1), "LB switches target while aiming");
         r = once(R3);
-        check(r.game.pressed == 0 && r.camera == L3, "R3 switches the camera view only");
-        r = once(L2 | R3);
-        check(r.camera == (R1 | L3), "camera sees aim and view switch together");
+        check(r.game.pressed == 0 && r.camera == 0, "R3 is never sent to the game");
+    }
+    {   // R3: a tap recentres the camera; holding it switches the view once.
+        State s; Options o; o.enabled = true;
+        Pad down; down.pressed = R3; Pad up;
+        auto r = translate(down, s, o, true);
+        check(r.camera == 0, "R3 press waits to see whether it is a tap");
+        r = translate(up, s, o, true);
+        check(r.camera == R3 && r.game.pressed == 0, "R3 tap recentres the camera");
+        for (unsigned i = 1; i < camera_pulse_samples; ++i) r = translate(up, s, o, true);
+        check(r.camera == R3, "the recentre press lasts long enough for the camera to see it");
+        r = translate(up, s, o, true);
+        check(r.camera == 0, "the recentre press ends");
+        unsigned views = 0, recentres = 0;
+        for (unsigned i = 0; i < r3_hold_samples + 40; ++i) {
+            r = translate(down, s, o, true);
+            if (r.camera & L3) ++views;
+        }
+        for (unsigned i = 0; i < 10; ++i) { r = translate(up, s, o, true); if (r.camera & R3) ++recentres; }
+        check(views == camera_pulse_samples && recentres == 0, "holding R3 switches the view once and does not recentre");
+        Pad aim_tap; aim_tap.pressed = L2 | R3;
+        translate(aim_tap, s, o, true);
+        Pad aim; aim.pressed = L2;
+        r = translate(aim, s, o, true);
+        check(r.camera == (R1 | R3), "camera sees aim and recentre together");
     }
     {   // Quick attack: R1 at once, Cross after the delay, released with RT.
         State s; Options o; o.enabled = true;
@@ -55,6 +94,10 @@ int main() {
         check(r.game.pressed == R1 && r.game_aim, "quick attack raises the weapon first");
         for (unsigned i = 0; i < quick_attack_delay; ++i) r = translate(in, s, o, true);
         check(r.game.pressed == (R1 | CROSS), "quick attack then attacks");
+        for (unsigned i = 0; i < quick_attack_fire; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == R1 && r.game_aim, "quick attack lets go of Cross and keeps the stance");
+        for (unsigned i = 0; i < quick_attack_total; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == 0 && !r.game_aim, "one quick attack per press, even with RT held");
         in.pressed = 0;
         r = translate(in, s, o, true);
         check(r.game.pressed == 0 && !r.game_aim, "quick attack ends with RT");
@@ -105,6 +148,37 @@ int main() {
         Pad both = stick; both.left_x = 0xff;
         r = once(L2, false, both);
         check(r.game.left_x == 0xff, "fixed camera: the left stick wins");
+    }
+    {   // In-game Modern settings panel (PAUSE screen, RB).
+        namespace ms = reo::modern_settings;
+        bool block = false;
+        const auto t = [&](bool pause, std::uint16_t buttons) { return ms::tick(pause, buttons, 0x80, 0x80, block); };
+        check(t(false, CROSS) == CROSS, "panel: buttons pass outside the PAUSE screen");
+        check(t(true, CROSS) == CROSS && !block, "panel: the PAUSE menu keeps its buttons until RB");
+        t(true, 0);
+        check(t(true, R1) == 0 && block && ms::panel().focused, "panel: RB opens it and takes the controller and sticks");
+        t(true, 0);
+        const auto generation = ms::generation.load();
+        t(true, RIGHT); t(true, 0);  // without the modern camera the first row is Control layout
+        check(ms::get().modern && ms::generation.load() == generation + 1, "panel: Right changes the selected value");
+        t(true, DOWN); t(true, 0); t(true, DOWN); t(true, 0);
+        t(true, CROSS); t(true, 0);
+        check(!ms::get().auto_aim, "panel: Down moves to Auto aim and A toggles it");
+        for (int i = 0; i < 24; ++i) t(true, DOWN);  // one step, then a repeat after 18 samples
+        t(true, 0);
+        check(ms::panel().row == 12, "panel: a held direction repeats and wraps within the visible rows");
+        check(t(true, CIRCLE) == 0 && !ms::panel().focused, "panel: B closes it");
+        check(t(true, CIRCLE) == 0, "panel: the closing B does not reach the game's menu while held");
+        t(true, 0);
+        check(t(true, CROSS) == CROSS, "panel: after closing, the PAUSE menu gets its buttons again");
+        ms::Values v;
+        v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.modern = true; v.sprint_hold = true;
+        const auto round = ms::parse(ms::format(v).c_str());
+        check(ms::format(round) == ms::format(v) && round.left && round.first_person && round.distance == 420,
+              "settings text round-trips");
+        const auto wild = ms::parse("distance=9999,fov=1,stick=abc,layout=modern,sprint=hold,bogus=1");
+        check(ms::clamped(wild).distance == 600 && ms::clamped(wild).fov == 30 && wild.modern && wild.sprint_hold,
+              "settings text is clamped and unknown keys are ignored");
     }
     std::printf("{\"passed\":%s,\"checks\":%d}\n", failures ? "false" : "true", checks);
     return failures ? 1 : 0;

@@ -9,6 +9,7 @@ layout(location=0) out vec4 hostColor;
 layout(push_constant) uniform PresentSize { uvec2 source; uvec2 destination; uint linear; uint fps; uint frameMs; uint ups; vec4 warp0; vec4 warp1; vec4 warp2; vec4 warpParams; uvec4 warpInfo; } extent;
 layout(set=0,binding=1,std430) readonly buffer DepthValues { uint values[]; } depthValues;
 #include "present_warp.glsl"
+#include "present_menu.glsl"
 
 float luminance(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 vec3 readColor(vec2 uv) { return textureLod(mergedScanout, uv, 0).rgb; }
@@ -41,6 +42,7 @@ void main() {
         hostColor = vec4(0,0,0,1);
         hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
         hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
+        hostColor = menuOverlay(hostColor, extent.destination);
         return;
     }
     if (extent.warpInfo.x != 0u) {
@@ -59,4 +61,5 @@ void main() {
     }
     hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
     hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
+    hostColor = menuOverlay(hostColor, extent.destination);
 }
