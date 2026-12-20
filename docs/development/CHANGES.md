@@ -192,3 +192,33 @@ three cameras, Rebuild game.
 **Checked:** layout check (75), keyboard check (67), cross-tests (2003), reference check,
 publication audit, runtime checks (fixed with the in-game switch, third, first, button mash in
 both layouts), Rebuild game.
+
+## PR #10: HUD flicker, experimental labels, Fixed camera uses Original controls
+
+**Why:** the third playtest (screencast): the HUD's virus and weapon values jumped, a freeze was
+reported, the hands hopped in first person, and the Fixed camera should use the Original
+controls until a hybrid exists.
+
+**How:**
+- **HUD flicker**: logging the HUD's inputs every 16 ms showed `0x4BADED` cycling 0, 1, 2 many
+  times a second. The game sets it to each character it updates, so the controller thread read
+  whichever one was current (Kevin's .45 one sample, Mark's handgun the next). In single play the
+  player is now the active record with `+0xFF0` == 0 (nonzero means computer-controlled, see
+  `SYMBOLS_ACTOR_RECIPROCAL_CONTROL_627770.md`); online, a vote over the last 16 samples of
+  `0x4BADED`. `hud::update` stores it in `hud::current_player`, which the quick shot's aim check
+  (`pad2AimReady`) also uses. Partner chatter tests `+0xFF0` directly.
+- **Freeze**: no lock-order problem (each mutex in `modern_settings.h` is taken alone). 90-second
+  random button mashes in Modern with the HUD on and off (third person) and in first person with
+  the HUD ran to the end with the game updating throughout. The user's own sessions show windows
+  where each update takes two vblanks (30 Hz) with higher DMA wait: VU1 load from the modern
+  camera's wider view, not a stop. Comparing 1x and 4x internal resolution showed no difference.
+- **Pot-Shot level snap removed** (`room_camera_adapter.cpp`): the snap alternated between the
+  level pose and the exact elevation each time the aim settled or moved, making the first-person
+  hands hop.
+- **Fixed camera**: `modern_settings::modern_active()` is Modern and a modern camera;
+  `pad2LayoutOptions` uses it. The launcher's text and the panel say so.
+- **Release kits**: `export_kit.py` prefers the helper shaders `recomp/CMakeLists.txt` builds.
+
+**Checked:** layout check (79), keyboard check (67), cross-tests, reference check, publication
+audit, repository check, local build tool tests (134), Rebuild game, runtime checks (HUD on the
+.45, 90 s mashes with and without the HUD, first person, Fixed camera with Modern chosen).

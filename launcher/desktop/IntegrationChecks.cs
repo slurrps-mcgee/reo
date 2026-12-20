@@ -27,6 +27,8 @@ internal static class IntegrationChecks {
             if(camera!=null){settings.ModernCamera.Enabled=true;settings.ModernCamera.View=camera;}
             // Opt-in: REO_CHECK_FPS=60 plays at the 60 FPS cap (60 Hz game logic).
             if(Environment.GetEnvironmentVariable("REO_CHECK_FPS")=="60")settings.FpsCap=60;
+            // Opt-in: REO_CHECK_RESOLUTION=2|4 renders at that internal resolution (frame time studies).
+            if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_RESOLUTION"),out int resolution))settings.InternalResolution=resolution;
             // Opt-in: REO_CHECK_CAMERA_DISTANCE=N moves the third-person camera out (walls block it more).
             if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_CAMERA_DISTANCE"),out int distance))settings.ModernCamera.Distance=distance;
             // Opt-in: REO_CHECK_CHATTER=normal|less|off (partner chatter), REO_CHECK_HUD=1 (every HUD element).

@@ -123,9 +123,9 @@ Kevin's Pot-Shot (the power shot of the .45 Auto: hold the aim still until his s
 then fire) charges only while the aim's elevation rests on one of the game's aim poses (level,
 up or down). The game counts down character `+0x10` from 15 once the aim is ready (substate
 `+0x9` = 1) and arms the shot (`+0xBA5` = 9) about a second after it reaches 0; any other
-elevation restarts the count. So when the aim has been steady for 10 updates and the crosshair
-is in the level band (between `aim_up` and `aim_down`), the camera hands the game the level pose
-instead of the exact angle. The shot still goes where the crosshair points within that band.
+elevation restarts the count. Free aim writes the exact camera elevation, so it does not charge;
+RB (the game's own aim) does. An earlier version snapped a steady free aim onto the level pose,
+but in first person the hands hopped each time the aim settled or moved, so it was removed.
 
 ## Auto aim
 

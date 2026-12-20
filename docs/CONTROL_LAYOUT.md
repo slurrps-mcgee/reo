@@ -10,6 +10,11 @@ is selected: on Linux the keyboard and controllers work together, so Modern appl
 Keyboard selected. Keyboard keys keep their own bindings. The game must be built from this
 version (**Rebuild game** in Game files after updating).
 
+Modern applies only with the **Third or First person camera**. With the Fixed camera the game
+plays with the Original controls whatever this choice says; the choice is kept, so switching to a
+modern camera (in the launcher or the in-game settings) brings Modern back. A semi-modern hybrid
+for the fixed camera is planned.
+
 Modern applies only while you control the character in File #1. The title screen, the menus,
 the in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
 (Start, the D-pad cursor). A button held while the game switches between the two is ignored until
@@ -46,13 +51,17 @@ L2/R2.
   to centre. Click again to walk. Clicking while standing still starts running at the next move.
 - **Hold**: run only while L3 is held.
 
-### Kevin's Pot-Shot
+### Kevin's Pot-Shot and special actions
 
-Kevin's power shot with his .45 Auto works with LT as with RB: hold the aim without moving the
-sticks until his stance steadies (about two seconds), then press RT. With the Third or First
-person camera the aim settles on the game's level pose while it is held still near level, which
-the game needs to charge the shot (details in
-[MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
+Kevin's power shot with his .45 Auto charges with **RB**, the game's own aim: hold RB without
+moving until his stance steadies (about two seconds), then press RT. Free aim with LT does not
+charge it (the game charges it only while the aim rests on one of its three poses; snapping the
+camera's aim onto the level pose made the hands hop in first person, so that was removed). A
+dedicated ability input for the Modern layout is planned.
+
+The characters' special actions (Kevin's kick, Mark's guard, George's tackle, Alyssa's back step,
+Yoko's dodge, Cindy's duck, Jim's play dead) are ready + Circle in the original game, which is
+LT + B in the Modern layout.
 
 ### Auto aim
 
@@ -74,10 +83,12 @@ panel over the pause menu:
 
 - **Camera**: Fixed, Third person or First person, switched at once (File #1). With Third or
   First person the camera settings follow (distance, shoulder, height, fields of view, follow,
-  crosshair, invert, look speeds). With Fixed the panel recommends the Original layout.
+  crosshair, invert, look speeds). First person is experimental. With Fixed the game uses the
+  Original controls, and the Control layout row says "Modern (third/first)" when Modern is
+  chosen.
 - **Aiming**: Auto aim (always shown), Move while aiming (Third or First person).
 - **Controls**: Control layout, Sprint (L3).
-- **HUD**: Virus gauge always on, Health, Weapon and ammo (see below).
+- **HUD (experimental)**: Virus gauge always on, Health, Weapon and ammo (see below).
 - **Partners**: Partner chatter, Normal, Less or Off (see below).
 
 Up/Down choose, Left/Right change, A toggles, B or RB closes; when the rows do not fit, the panel
@@ -89,7 +100,7 @@ once (`runtime/input/modern_settings.h`); the game saves them to a file the laun
 
 ### HUD
 
-**Game options > HUD** (and the in-game panel) adds a HUD in the lower right during play, in the
+Experimental. **Game options > HUD** (and the in-game panel) adds a HUD in the lower right during play, in the
 style of the Resident Evil Code: Veronica X enhanced port. Each part is a separate toggle, all off
 by default:
 

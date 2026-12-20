@@ -2604,11 +2604,12 @@ struct Pad2Layout {
     uint8_t right_x = 0x80, right_y = 0x80;  // right stick for the camera
 };
 // Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
-// layout and the sprint mode during play.
+// layout, the camera and the sprint mode during play. Modern needs the Third or First person
+// camera; the Fixed camera plays with the Original controls.
 reo::modern_layout::Options pad2LayoutOptions() {
     const auto live = reo::modern_settings::get();
     reo::modern_layout::Options o;
-    o.enabled = live.modern;
+    o.enabled = reo::modern_settings::modern_active(live);  // Original with the Fixed camera
     o.sprint_hold = live.sprint_hold;
     return o;
 }
@@ -2642,7 +2643,7 @@ bool pad2InPlay(uint8_t* rd) {
            byte(0x4baded) < 4;
 #endif
 }
-// The selected character's aim is up: aim stance (character record +8 == 2) with the weapon
+// The player's aim is up: aim stance (character record +8 == 2) with the weapon
 // raised (+9 == 1, after the raise substate 0). A quick attack waits for it before Cross.
 bool pad2AimReady(uint8_t* rd) {
 #if defined(REO_GAME_FILE2)
@@ -2651,9 +2652,10 @@ bool pad2AimReady(uint8_t* rd) {
 #else
     if (!rd) return false;
     const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
-    const uint32_t player = byte(0x4baded);
-    if (player >= 4) return false;
-    const uint32_t actor = 0x4a5c30u + player * 0x10e0u;
+    // Not 0x4BADED: from this thread it cycles through the characters the game updates.
+    const int player = reo::hud::current_player.load(std::memory_order_relaxed);
+    if (player < 0) return false;
+    const uint32_t actor = 0x4a5c30u + uint32_t(player) * 0x10e0u;
     return byte(actor + 8) == 2 && byte(actor + 9) == 1;
 #endif
 }

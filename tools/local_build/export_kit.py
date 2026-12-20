@@ -305,9 +305,13 @@ def export(root, build, dependency, destination, recompiler, recipe_plan=None, g
     shader_sources = [build / "recomp" / (target_name + "-present-shaders") / name for name in (
         "present_native.frag.spv", "present_opaque.vert.spv", "present_smaa_blend.frag.spv",
         "present_smaa_edge.frag.spv", "present_smaa_weights.frag.spv")]
-    shader_sources += [root / "tools/parallel_gs_backend/movie_runtime/assets/movie_ipu_csc_nv12.spv"]
-    shader_sources += [root / "tools/parallel_gs_backend/resident_gs/shaders" / name for name in (
-        "resident_image_upload.spv", "clear_setup.spv", "clear_bounds.spv", "clear_write.spv", "resident_readback.spv")]
+    # GPU helper shaders: recomp/CMakeLists.txt builds them beside the presentation shaders on
+    # every platform; older checkouts kept prebuilt copies in the source tree.
+    built = build / "recomp" / (target_name + "-present-shaders")
+    helpers = {"movie_ipu_csc_nv12.spv": root / "tools/parallel_gs_backend/movie_runtime/assets"}
+    helpers.update({name: root / "tools/parallel_gs_backend/resident_gs/shaders" for name in (
+        "resident_image_upload.spv", "clear_setup.spv", "clear_bounds.spv", "clear_write.spv", "resident_readback.spv")})
+    shader_sources += [built / name if (built / name).is_file() else folder / name for name, folder in helpers.items()]
     for source in shader_sources:
         if not source.is_file():
             raise FileNotFoundError("A portable GPU helper shader is missing: " + str(source))

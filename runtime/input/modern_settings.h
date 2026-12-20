@@ -139,6 +139,10 @@ inline bool camera_installed() {
 // REO_CAMERA_TPS and the layout's environment).
 inline std::atomic<std::uint32_t> generation{0};
 inline Values get() { std::lock_guard lock(value_mutex()); return stored(); }
+// The Modern layout applies only with the Third or First person camera. With the Fixed camera the
+// game uses the Original controls (a fixed-camera hybrid comes later); the choice is kept, so
+// switching back to a modern camera brings Modern back.
+inline bool modern_active(const Values& v) { return v.modern && v.camera; }
 inline void save(const Values& v) {
     const char* path = std::getenv("REO_LIVE_SETTINGS");
     if (!path || !*path) return;
@@ -226,7 +230,7 @@ inline constexpr std::array<Row, 20> rows{{
     {nullptr, "Move while aiming", Show::camera_on},
     {"CONTROLS", "Control layout", Show::always},
     {nullptr, "Sprint (L3)", Show::always},
-    {"HUD", "Virus gauge always on", Show::always},
+    {"HUD (EXPERIMENTAL)", "Virus gauge always on", Show::always},
     {nullptr, "Health", Show::always},
     {nullptr, "Weapon and ammo", Show::always},
     {"PARTNERS", "Partner chatter", Show::always},
@@ -239,7 +243,7 @@ inline bool row_visible(unsigned i, const Values& v) {
     }
 }
 inline const char* camera_text(const Values& v) {
-    return !v.camera ? "Fixed" : v.first_person ? "First person" : "Third person";
+    return !v.camera ? "Fixed" : v.first_person ? "First person (experimental)" : "Third person";
 }
 inline std::string value_text(const Values& v, unsigned row) {
     char t[32];
@@ -258,7 +262,7 @@ inline std::string value_text(const Values& v, unsigned row) {
         case 11: std::snprintf(t, sizeof t, "%d%%", v.mouse); return t;
         case 12: return v.auto_aim ? "On" : "Off";
         case 13: return v.move_aiming ? "On" : "Off";
-        case 14: return v.modern ? "Modern" : "Original";
+        case 14: return !v.modern ? "Original" : v.camera ? "Modern" : "Modern (third/first)";
         case 15: return v.sprint_hold ? "Hold" : "Click to toggle";
         case 16: return v.hud_virus ? "On" : "Off";
         case 17: return v.hud_health ? "On" : "Off";
@@ -350,7 +354,7 @@ inline void draw(const Panel& p, const Values& v) {
         body.push_back(line);
     }
     std::vector<std::string> footer;
-    if (camera_installed() && !v.camera && v.modern) footer.push_back(" Fixed camera: Original controls recommended");
+    if (camera_installed() && !v.camera && v.modern) footer.push_back(" Fixed camera uses the Original controls");
     footer.push_back(" Up/Down choose  Left/Right change  B back");
     const unsigned room = max_rows - 1 - unsigned(footer.size());
     unsigned first = 0;

@@ -5,7 +5,14 @@
 //
 // update() runs on the controller thread (16 ms) and reads guest RAM (File #1 US, measured
 // 2026-12-19 against RAM dumps and the status screen):
-//   selected character   0x4BADED; records 0x4A5C30 + 0x10E0 each
+//   character records    0x4A5C30 + 0x10E0 each; +0 active, +0xFF0 nonzero while the computer
+//                        controls the character (the partner AI tests it with 0x1B02D0, see
+//                        SYMBOLS_ACTOR_RECIPROCAL_CONTROL_627770.md)
+//   the player           single play: the active record with +0xFF0 == 0. 0x4BADED is not
+//                        usable from this thread: the game sets it to each character it
+//                        updates (sampled at 16 ms it cycles 0, 1, 2 several times a second),
+//                        so online, where people's records also read 0, the value it holds
+//                        most often over the last quarter second is used
 //   health               record +0x544 current, +0x546 maximum (int16)
 //   virus                record +0xBAC (int32) / limit 0x71ADB0[character +0xB98] (int32),
 //                        as o2 0x667F90 computes the status screen's percent
@@ -26,6 +33,7 @@
 #include "modern_settings.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -46,6 +54,26 @@ struct Ram {
 inline constexpr std::uint32_t characters_at = 0x4a5c30u, character_stride = 0x10e0u, selected_at = 0x4badedu;
 inline constexpr std::uint32_t items_at = 0x3c5630u, item_stride = 60u, info_at = 0x74bb50u, info_stride = 24u;
 inline constexpr std::uint32_t pairings_at = 0x74c970u, virus_limits_at = 0x71adb0u;
+inline constexpr std::uint32_t session_mode_at = 0x3243f2u, computer_controlled = 0xff0u;
+
+// The player's character slot (0-3), or -1. Call once per controller sample.
+inline int find_player(const Ram& m) {
+    if (m.u8(session_mode_at) == 0) {
+        for (unsigned i = 0; i < 4; ++i) {
+            const std::uint32_t c = characters_at + i * character_stride;
+            if (m.u8(c) && !m.u8(c + computer_controlled)) return int(i);
+        }
+        return -1;
+    }
+    static std::array<std::uint8_t, 16> recent{};
+    static unsigned next = 0;
+    recent[next++ % recent.size()] = m.u8(selected_at);
+    std::array<unsigned, 4> votes{};
+    for (const auto slot : recent)
+        if (slot < 4) ++votes[slot];
+    const auto best = std::max_element(votes.begin(), votes.end());
+    return *best ? int(best - votes.begin()) : -1;
+}
 
 // Item instance id -> its row, or 0 when it is not an active item.
 inline std::uint32_t item_row(const Ram& m, unsigned id) {
@@ -79,6 +107,9 @@ inline std::string item_name(const Ram& m, unsigned type) {
     return {};
 }
 
+// The last find_player result, for this thread's other readers (the quick attack's aim test).
+inline std::atomic<int> current_player{-1};
+
 struct Snapshot {
     std::uint32_t flags = 0, health = 0, status = 0;
     std::string text[4];
@@ -86,9 +117,9 @@ struct Snapshot {
 inline Snapshot read(const std::uint8_t* ram, const modern_settings::Values& v) {
     Snapshot s;
     const Ram m{ram};
-    const unsigned selected = m.u8(selected_at);
-    if (selected >= 4) return s;
-    const std::uint32_t c = characters_at + selected * character_stride;
+    const int player = current_player.load(std::memory_order_relaxed);
+    if (player < 0) return s;
+    const std::uint32_t c = characters_at + unsigned(player) * character_stride;
     if (!m.u8(c)) return s;
     const int hp = m.s16(c + 0x544), max_hp = m.s16(c + 0x546);
     if (v.hud_health && max_hp > 0) {
@@ -147,6 +178,7 @@ inline Snapshot read(const std::uint8_t* ram, const modern_settings::Values& v) 
 // screen, dialogue or cutscene).
 inline void update(const std::uint8_t* ram, bool in_play) {
     const auto v = modern_settings::get();
+    current_player.store(ram ? find_player(Ram{ram}) : -1, std::memory_order_relaxed);
     Snapshot s;
     if (ram && in_play && (v.hud_virus || v.hud_health || v.hud_weapon)) s = read(ram, v);
     std::array<std::uint32_t, modern_settings::hud_words> words{};
@@ -163,6 +195,7 @@ inline void update(const std::uint8_t* ram, bool in_play) {
     modern_settings::hud_ms.store(modern_settings::steady_ms());
 }
 #else
+inline std::atomic<int> current_player{-1};
 inline void update(const std::uint8_t*, bool) {}  // File #2: not mapped yet
 #endif
 }  // namespace reo::hud
