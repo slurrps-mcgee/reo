@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **HD texture packs** (new **Texture packs** page below Cheats, File #1): load PCSX2-format texture packs from a `.zip` (no need to unzip) or a folder, choose and order them per game, and see Kevin with the selected pack in the Graphics preview. Import .zip, Import folder and Open texture packs folder buttons. See [docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md).
+- **4K output** (Graphics): Image scaling adds Bicubic and Lanczos, a new Sharpening choice (Off, Low, Medium, High) and PS2 dithering Off for smooth gradients at 2× and 4×. The 4× internal resolution (2560 × 1792) is labelled as the 1440p / 4K choice.
 - HUD: the virus gauge, weapon and ammo no longer flicker between characters. The HUD now follows the character you play (the one that is not computer-controlled) instead of the game's "current character" byte, which changes several times a frame as the game updates each character. The HUD and First person are marked **experimental** in the launcher, the in-game settings and the docs.
 - The **Fixed camera plays with the Original controls**, whatever the Control layout says. The choice is kept, so switching to the Third or First person camera brings Modern back. The in-game Control layout row shows "Modern (third/first)" while the Fixed camera is on.
 - First person: a steady aim no longer snaps onto the game's level pose, which made the hands hop. LT no longer charges Kevin's Pot-Shot; RB, the game's own aim, still does.

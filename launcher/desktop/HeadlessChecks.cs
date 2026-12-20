@@ -272,7 +272,7 @@ internal static class HeadlessChecks {
             }
         }
         window.Close();
-        File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,pages=13,checks,mediaChecked}));
+        File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,pages=14,checks,mediaChecked}));
         return 0;
     }
 }

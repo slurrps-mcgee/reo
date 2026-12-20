@@ -53,7 +53,7 @@ function Test-Launcher([string]$Folder, [string]$Name) {
         }
         $receipt = Join-Path $captures 'report.json'
         $result = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
-        if (!$result.passed -or $result.pages -ne 13 -or $result.checks -lt 56) { throw "$Name did not produce passing self-checks." }
+        if (!$result.passed -or $result.pages -ne 14 -or $result.checks -lt 56) { throw "$Name did not produce passing self-checks." }
         Copy-Item -LiteralPath $receipt -Destination (Join-Path $reports ($Name + '.json'))
         Write-Output "$Name passed $($result.checks) checks."
     } finally { $process.Dispose() }

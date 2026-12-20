@@ -2,7 +2,7 @@
 
 # RE: Outbreak
 
-**Camera modes, modern controls, a HUD, a native Linux build and smoother online co-op, for File #1 and File #2**
+**Camera modes, modern controls, a HUD, HD texture packs, a native Linux build and smoother online co-op, for File #1 and File #2**
 
 A modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), the PC port
 of Resident Evil Outbreak (PS2). It includes the online improvements from
@@ -24,6 +24,7 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [HUD](#hud-file-1) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
+| [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Manual releases](#manual-releases) | GitHub Actions | |
 | [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |

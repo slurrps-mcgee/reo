@@ -222,3 +222,48 @@ controls until a hybrid exists.
 **Checked:** layout check (79), keyboard check (67), cross-tests, reference check, publication
 audit, repository check, local build tool tests (134), Rebuild game, runtime checks (HUD on the
 .45, 90 s mashes with and without the HUD, first person, Fixed camera with Modern chosen).
+
+## PR #11: HD texture packs, 4K scaling and sharpening, Texture packs page
+
+**Why:** the picture should hold up on 1440p and 4K screens, and HD texture packs made for
+PCSX2 (such as the NoBigDeal pack for File #1) should load from the launcher.
+
+**How:**
+- **Format**: PCSX2's replacement names, `<SERIAL>/replacements/**/<tex>-<clut>-<bits>.png`,
+  so existing packs work unchanged. Names are XXH3-64 (`third_party/xxhash`, v0.8.3) of the
+  texture's GS blocks and of the palette. The TCC bit (14) of older dumps is dropped as PCSX2
+  does. Kevin's two textures were hashed offline from the game's TIM2 data and found in the
+  pack, which confirmed the format before any renderer change.
+- **Renderer** (`resident_gs/texture_replacement.cpp`): indexes zip (stored, Deflate, Zip64)
+  or folder packs at start-up. It keeps a CPU copy of uploaded GS memory and emulates the CLUT,
+  so whole single-level long-term textures can be named when sampled. A worker decodes the PNG
+  (`third_party/stb/stb_image.h`) and `GSRenderer::create_replacement_texture` makes a
+  sampled-only image. The draw uses the original rect for coordinates and clamping, so a larger
+  image drops in. GPU memory is capped (`REO_TEXTURE_PACK_VRAM_MB`, 2048 by default, least
+  recently used first). `PageTracker::forget_cached_texture` swaps a ready replacement in.
+- **Presenter** (`present_upscale.glsl`, `present_native.frag`): Catmull-Rom and Lanczos-3
+  scaling whose kernel widens when downscaling (up to 2×), then contrast adaptive sharpening
+  (levels 0-7). The flags are in the `linear` word: bits 2-4 for the scaler, 29-31 for
+  sharpening, set by `reo_gpu_present::qualityFlags()` in all three presenters.
+  `REO_DITHERING=off` drops the GS dither.
+- **Launcher**: Graphics adds Bicubic and Lanczos to Image scaling, plus Sharpening and
+  PS2 dithering. The new **Texture packs** page (below Cheats) imports zips or folders into
+  `<storage>/texture-packs`, lists packs per game serial, and enables and orders them
+  (`TexturePacks.cs`). A missing per-game list means every pack is used, so a dropped-in zip
+  works at once. The Graphics preview names Kevin's textures the same way
+  (`TexturePackPreview.cs`, with a C# XXH3 port) and swaps in the pack's two PNGs.
+  `Shell.reference.json` gained the page: 14 pages.
+
+**Checked:**
+- cross-tests 2048, including the texture pack tests: XXH3 against the C library for 15
+  lengths, names, PNG decoding, the catalogue and environment;
+- keyboard check 67, layout check 79, reference check, publication audit, headless check 336;
+- the six changed renderer and presenter files compile with the game's flags, and the shaders
+  pass `spirv-val`;
+- an offline harness fed Kevin's real uploads and found both replacements in the
+  NoBigDeal pack;
+- the launcher preview renders Kevin with the pack.
+
+**Not tested yet:**
+- the game build with the pack in play;
+- the Windows and macOS presenters.
