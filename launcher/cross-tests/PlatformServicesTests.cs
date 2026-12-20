@@ -38,6 +38,29 @@ static class PlatformServicesTests {
             try { await PlatformServices.PrepareFfmpeg(canceled.Token); }
             catch (OperationCanceledException) { stopped = true; }
             check(stopped, "Closing a video cancels converter preparation before any lookup or download");
+
+            string trash = Path.Combine(root, "Trash"), items = Path.Combine(root, "items");
+            Directory.CreateDirectory(Path.Combine(items, "pack folder"));
+            File.WriteAllText(Path.Combine(items, "pack folder", "a.png"), "x");
+            File.WriteAllText(Path.Combine(items, "pack.zip"), "zip");
+            string movedFolder = PlatformServices.TrashFreedesktop(Path.Combine(items, "pack folder"), trash);
+            string movedFile = PlatformServices.TrashFreedesktop(Path.Combine(items, "pack.zip"), trash);
+            check(!Directory.Exists(Path.Combine(items, "pack folder")) && File.Exists(Path.Combine(movedFolder, "a.png")),
+                  "Trash fallback moves a folder with its contents into Trash/files");
+            check(!File.Exists(Path.Combine(items, "pack.zip")) && File.ReadAllText(movedFile) == "zip",
+                  "Trash fallback moves a file into Trash/files");
+            string info = File.ReadAllText(Path.Combine(trash, "info", "pack folder.trashinfo"));
+            check(info.StartsWith("[Trash Info]\n") && info.Contains("Path=" + Path.GetFullPath(items).Replace(" ", "%20") + "/pack%20folder\n") &&
+                  info.Contains("DeletionDate="),
+                  "Trash fallback records the original path, percent-encoded, so the desktop can restore it");
+            File.WriteAllText(Path.Combine(items, "pack.zip"), "second");
+            string second = PlatformServices.TrashFreedesktop(Path.Combine(items, "pack.zip"), trash);
+            check(Path.GetFileName(second) == "pack.zip.2" && File.ReadAllText(second) == "second" && File.ReadAllText(movedFile) == "zip",
+                  "Trashing a second item with the same name keeps both");
+            bool missing = false;
+            try { PlatformServices.TrashFreedesktop(Path.Combine(items, "pack.zip"), trash); }
+            catch (IOException) { missing = true; }
+            check(missing, "Trashing an item that is already gone reports an IOException");
         } finally { Directory.Delete(root, true); }
     }
 }

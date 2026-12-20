@@ -78,11 +78,7 @@ public static class MemoryCards {
         catch { settings.MemoryCards = previousCards; settings.SelectCard(previous); throw; }
         try {
             if (recycle)
-            if (!OperatingSystem.IsWindows()) PlatformServices.Trash(folder); else
-            Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(folder,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+            PlatformServices.Recycle(folder);
         } catch {
             settings.MemoryCards = previousCards; settings.SelectCard(previous); settings.Save();
             throw;

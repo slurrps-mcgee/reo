@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Removing a texture pack no longer closes the launcher** on Linux and macOS. Remove (Texture packs) and Delete (Mods) used a Windows-only Recycle Bin call; both now move the item to the system Trash, like memory cards. On Linux desktops without `gio`, the launcher writes to the Trash folder itself, so the item can still be restored.
 - **Controls guide**: Controls > Button map now explains, under the bindings, what each button does, how to do every move (attack, special action, quick turn, run, low attack, Kevin's Pot-Shot, carrying a partner, calls) and each character's special action. It follows the Control layout and switches between Original and Modern as soon as you change it.
 - Modern layout: every original action now has its own input. **RB is the forward stance** (the original R2: aim where you face, the left stick tilts the aim); LT stays the aim stance. **LT + B** (or RB + B) is each character's special action. An **LB tap** is the Wait call (the original R3), and LB held with the D-pad or R3 gives the second set of calls. Left stick back + B is the quick turn.
 - Modern layout: sprint (L3) no longer holds Circle while aiming or during a quick attack, so it cannot set off a special action such as Mark's guard or Jim's play dead. Aiming ends a toggled sprint.
