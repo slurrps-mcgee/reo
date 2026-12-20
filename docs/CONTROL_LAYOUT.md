@@ -22,8 +22,8 @@ L2/R2.
 
 | Button | Action | Original button sent to the game |
 |---|---|---|
-| LT (hold) | Aim. With the Third or First person camera the aim follows the camera and crosshair; with **Auto aim** the camera first turns onto the enemy the game targets (see below) | R1 |
-| RT | Fire or swing while aiming. Without LT or RB: one quick attack per press, a swing or a shot at the nearest enemy (raises the weapon, attacks, lowers it; holding RT does nothing more) | Cross while aiming; R1, then Cross |
+| LT (hold) | Aim. With the Third or First person camera the aim follows the camera and crosshair; with **Auto aim** the camera first turns onto the enemy the game targets (see below). Keep holding still for Kevin's Pot-Shot (see below) | R1 |
+| RT | Fire or swing while aiming. Without LT or RB: one quick attack per press. The character raises the weapon at the nearest enemy (the game's own targeting), shoots or swings as soon as the aim is ready, then lowers it; holding RT does nothing more | Cross while aiming; R1, then Cross |
 | RB (hold) | Aim at the nearest enemy (the game's own targeting) | R1 |
 | LB | While aiming: switch target (Auto aim turns the camera onto it). Otherwise: change the call set | L1 / L2 |
 | A | Interact, confirm | Cross |
@@ -46,10 +46,19 @@ L2/R2.
   to centre. Click again to walk. Clicking while standing still starts running at the next move.
 - **Hold**: run only while L3 is held.
 
+### Kevin's Pot-Shot
+
+Kevin's power shot with his .45 Auto works with LT as with RB: hold the aim without moving the
+sticks until his stance steadies (about two seconds), then press RT. With the Third or First
+person camera the aim settles on the game's level pose while it is held still near level, which
+the game needs to charge the shot (details in
+[MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
+
 ### Auto aim
 
-**Auto aim** (Game options, on by default, also in the in-game Modern settings) works with the
-Third and First person cameras. When LT starts an aim, the game picks its own target (the
+**Auto aim** (Game options, on by default, also in the in-game settings whatever the camera)
+works with the Third and First person cameras. With the Fixed camera the game's own aim already
+turns to the nearest enemy. When LT starts an aim, the game picks its own target (the
 nearest enemy in front, in range) and the camera glides onto it in about a tenth of a second.
 While the right stick (or mouse) and the left stick stay still, the game's own aim keeps the
 character on that target, as RB does, so shots, the aim readjust and Kevin's Pot-Shot behave as
@@ -60,14 +69,46 @@ again. With no enemy in range the aim starts where the camera looks.
 ### In-game Modern settings
 
 On the game's PAUSE screen (Back, or Select on a PS2-style pad) a hint at the bottom right says
-**RB Modern settings**. RB opens a panel over the pause menu with the camera settings (view,
-distance, shoulder, height, fields of view, follow, crosshair, invert, look speeds; shown with
-the Third or First person camera) and the controls (Control layout, Sprint (L3), Auto aim, Move
-while aiming). Up/Down choose, Left/Right change, A toggles, B or RB closes. Changes apply at
+**RB Modern settings**. It is always there, with either control layout and any camera. RB opens a
+panel over the pause menu:
+
+- **Camera**: Fixed, Third person or First person, switched at once (File #1). With Third or
+  First person the camera settings follow (distance, shoulder, height, fields of view, follow,
+  crosshair, invert, look speeds). With Fixed the panel recommends the Original layout.
+- **Aiming**: Auto aim (always shown), Move while aiming (Third or First person).
+- **Controls**: Control layout, Sprint (L3).
+- **HUD**: Virus gauge always on, Health, Weapon and ammo (see below).
+- **Partners**: Partner chatter, Normal, Less or Off (see below).
+
+Up/Down choose, Left/Right change, A toggles, B or RB closes; when the rows do not fit, the panel
+scrolls and its title says so. Changes apply at
 once (`runtime/input/modern_settings.h`); the game saves them to a file the launcher passes in
 `REO_LIVE_SETTINGS`, and the launcher keeps them in its settings when the game exits
 (`launcher/LiveSettings.cs`). The panel is drawn by the presentation shader
 (`tools/parallel_gs_backend/present_menu.glsl`, Noto Sans Mono glyphs).
+
+### HUD
+
+**Game options > HUD** (and the in-game panel) adds a HUD in the lower right during play, in the
+style of the Resident Evil Code: Veronica X enhanced port. Each part is a separate toggle, all off
+by default:
+
+- **Virus gauge always on**: the virus level in percent, as the status screen shows it.
+- **Health**: a ring around the weapon display, filled by the share of health left and coloured
+  by condition (green Fine, orange Caution, red Danger).
+- **Weapon and ammo**: the equipped item's name above the ring; for a firearm the loaded rounds
+  inside the ring and the matching rounds you carry to its left.
+
+It hides in menus, the status screen, dialogue and cutscenes. File #1 only for now
+(`runtime/input/hud.h`, drawn by `present_menu.glsl`).
+
+### Partner chatter
+
+**Game options > Partners > Partner chatter** (and the in-game panel) sets how often the
+computer-controlled partners speak their ad-lib lines: **Normal** (the original game), **Less**
+(at most one line from each partner every 20 seconds) or **Off**. Your own character's lines,
+scripted dialogue and online players are never changed. File #1 only for now
+(`recomp/overrides/reo_partner_chatter.h`).
 
 ### How it works
 

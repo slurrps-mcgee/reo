@@ -29,6 +29,9 @@ internal static class IntegrationChecks {
             if(Environment.GetEnvironmentVariable("REO_CHECK_FPS")=="60")settings.FpsCap=60;
             // Opt-in: REO_CHECK_CAMERA_DISTANCE=N moves the third-person camera out (walls block it more).
             if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_CAMERA_DISTANCE"),out int distance))settings.ModernCamera.Distance=distance;
+            // Opt-in: REO_CHECK_CHATTER=normal|less|off (partner chatter), REO_CHECK_HUD=1 (every HUD element).
+            if(Environment.GetEnvironmentVariable("REO_CHECK_CHATTER") is {} chatter&&Array.IndexOf(Settings.ChatterChoices,chatter)>=0)settings.PartnerChatter=chatter;
+            if(Environment.GetEnvironmentVariable("REO_CHECK_HUD")=="1")settings.HudVirus=settings.HudHealth=settings.HudWeapon=true;
             using var controller=new Controller();controller.Configure(settings);
             var game=new GameSession();
             try {
@@ -51,6 +54,12 @@ internal static class IntegrationChecks {
                     if(cameraFrames<100)throw new IOException("Modern camera traced "+cameraFrames+" frames. Inspect "+game.Logs);
                     // Aiming, walls and view changes glide: the camera never jumps away from the character.
                     if(outwardStep>=40)throw new IOException($"Modern camera jumped {outwardStep:0.0} units away from the character in one frame. Inspect "+game.Logs);
+                }
+                // Fixed camera: REO_CHECK_PLAY_SECONDS (10-120) keeps playing too (scripted input),
+                // and the game must still be running.
+                if(reached&&camera==null&&int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_PLAY_SECONDS"),out int fixedSeconds)) {
+                    await Task.Delay(Math.Clamp(fixedSeconds,10,120)*1000,deadline.Token);
+                    if(!game.Running)throw new IOException("Game stopped during gameplay with the fixed camera. Inspect "+game.Logs);
                 }
                 if(game.Process is {} process)await PlatformRuntime.Stop(process);
                 if(!reached)throw new IOException("Common GameSession did not reach gameplay. Inspect "+game.Logs);

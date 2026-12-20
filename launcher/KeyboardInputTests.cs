@@ -86,13 +86,23 @@ internal static class KeyboardInputTests {
         var tuned=ModernCamera.Environment(new ModernCameraOptions{Enabled=true,MouseLook=false,MouseSensitivity=200,StickSpeed=50,InvertY=true,Distance=9999,Shoulder=-40,Crosshair=false});
         check(tuned["REO_CAMERA_MOUSE"]=="0"&&tuned["REO_CAMERA_TPS"]=="distance=600,side=-40,mouse_sens=0.12,yaw_speed=2,pitch_speed=1.5,invert_y=1,crosshair=0,r3=0,pivot=155,aim_pivot=160,fov=50,aim_fov=40,follow=1,strafe=1,auto_aim=1,aim_side=-50","modern camera tuning is clamped and uses invariant decimals; an old negative offset becomes the left shoulder");
         check(ModernCamera.Environment(new ModernCameraOptions{Enabled=true,ShoulderSide="left"})["REO_CAMERA_TPS"]=="distance=170,side=-45,mouse_sens=0.06,yaw_speed=4,pitch_speed=3,invert_y=0,crosshair=1,r3=0,pivot=155,aim_pivot=160,fov=50,aim_fov=40,follow=1,strafe=1,auto_aim=1,aim_side=-50","the left shoulder mirrors the normal and the aiming camera position");
+        var fixedLive=ModernCamera.Environment(new ModernCameraOptions{Enabled=false},liveSwitch:true);
+        check(ModernCamera.Environment(new ModernCameraOptions{Enabled=false}).Count==0&&fixedLive["REO_CAMERA_MOD"]=="tps"&&fixedLive["REO_CAMERA_VIEW"]=="fixed"&&
+              ModernCamera.Environment(new ModernCameraOptions{Enabled=true,View="first"},liveSwitch:true)["REO_CAMERA_VIEW"]=="first",
+              "File #1 installs the camera even with Fixed chosen (starting fixed) so the in-game panel can switch it; otherwise Fixed sets nothing");
         // In-game Modern settings panel (LiveSettings.cs, runtime/input/modern_settings.h).
         var live=new Settings{ControlLayout=ControlLayout.Modern,ModernCamera=new(){Enabled=true}};
-        check(LiveSettings.Format(live,true)=="camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,layout=modern,sprint=toggle","the game gets the launcher's choices in the panel's text");
+        check(LiveSettings.Format(live,true)=="camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,layout=modern,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal","the game gets the launcher's choices in the panel's text");
         check(LiveSettings.Apply(live,"camera=1,view=first,distance=999,shoulder=30,side=left,height=180,fov=60,aim_fov=35,follow=0,move_aiming=0,crosshair=0,invert_y=1,stick=150,mouse=50,auto_aim=0,layout=original,sprint=hold\n")&&
               live.ModernCamera is {Enabled:true,View:"first",Distance:600,Shoulder:30,ShoulderSide:"left",Height:180,Fov:60,AimFov:35,Follow:false,MoveWhileAiming:false,Crosshair:false,InvertY:true,StickSpeed:150,MouseSensitivity:50,AutoAim:false}&&
               live.ControlLayout==ControlLayout.Original&&!live.SprintToggle,"choices saved by the game are kept (clamped), the camera stays on");
+        check(new Settings().PartnerChatter=="normal"&&new Settings() is {HudVirus:false,HudHealth:false,HudWeapon:false}&&
+              JsonSerializer.Deserialize<Settings>("{\"PartnerChatter\":\"shout\"}")!.ResolvedChatter=="normal",
+              "the HUD is off and partners speak as in the original game by default; an unknown chatter value reads as Normal");
         check(!LiveSettings.Apply(live,LiveSettings.Format(live,true))&&!LiveSettings.Apply(live,"bogus,stick=abc,=1"),"the same choices or unreadable text change nothing");
+        check(LiveSettings.Apply(live,"camera=0,hud_virus=1,hud_health=1,hud_weapon=1,chatter=less\n")&&!live.ModernCamera.Enabled&&
+              live is {HudVirus:true,HudHealth:true,HudWeapon:true,PartnerChatter:"less"}&&!LiveSettings.Apply(live,"chatter=loud"),
+              "Fixed chosen in game turns the modern camera off; the HUD toggles and partner chatter are kept, unknown chatter is ignored");
         var saved=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings{ModernCamera=new(){Enabled=true,Distance=420}}))!;
         check(saved.ModernCamera.Enabled&&saved.ModernCamera.Distance==420,"modern camera settings round-trip through settings.json");
         var skip=IntroSkip.Environment("file1",true);

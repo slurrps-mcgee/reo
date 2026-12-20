@@ -98,6 +98,12 @@ internal static class PlatformRuntime {
         if(OperatingSystem.IsWindows())process.CloseMainWindow();
         else if(kill(process.Id,15)!=0)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        try{await process.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){if(!process.HasExited)process.Kill(true);}
+        try{await process.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){
+            if(process.HasExited)return;
+            process.Kill(true);
+            // Kill only sends the signal: wait until the process is gone so its exit code exists.
+            using var reaped=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try{await process.WaitForExitAsync(reaped.Token);}catch(OperationCanceledException){}
+        }
     }
 }

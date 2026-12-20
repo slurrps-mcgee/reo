@@ -1,5 +1,5 @@
 // Modern settings panel (runtime/input/modern_settings.h): a text grid in a storage buffer,
-// drawn over the picture while the game's PAUSE screen is open.
+// drawn over the picture while the game's PAUSE screen is open; and the HUD (hudOverlay).
 // Glyphs: ASCII 32-127, 8 x 16 cells, rasterised from Noto Sans Mono Regular at 13 px
 // (Copyright 2022 The Noto Project Authors, SIL Open Font License 1.1). Four rows a word,
 // bit x = column x.
@@ -62,7 +62,84 @@ uint menuChar(uint index) {
     uint word = menuText.words[8u + index / 4u];
     return (word >> ((index % 4u) * 8u)) & 0xffu;
 }
+// HUD (runtime/input/hud.h): its block follows the menu text (modern_settings::hud_at). Lower
+// right: a health ring coloured by status, the loaded rounds inside it, the reserve to its left,
+// the weapon name and the virus level above.
+const uint hudAt = 272u;
+uint hudChar(uint text, uint index) {
+    uint word = menuText.words[hudAt + 4u + text * 6u + index / 4u];
+    return (word >> ((index % 4u) * 8u)) & 0xffu;
+}
+uint hudLength(uint text) {
+    uint n = 0u;
+    for (uint i = 0u; i < 24u; ++i) { if (hudChar(text, i) == 0u) break; n = i + 1u; }
+    return n;
+}
+// 1: ink, 2: shadow, 0: nothing. Text `text` at pixel scale s, its right end at x = right
+// (centre when centred), its top at y = top.
+int hudText(ivec2 p, uint text, int right, int top, int s, bool centred) {
+    uint n = hudLength(text);
+    if (n == 0u) return 0;
+    ivec2 cell = ivec2(8, 16) * s;
+    int width = int(n) * cell.x;
+    int left = centred ? right - width / 2 : right - width;
+    for (int pass = 0; pass < 2; ++pass) {
+        ivec2 q = p - ivec2(left, top) - (pass == 1 ? ivec2(s) : ivec2(0));
+        if (q.x < 0 || q.y < 0 || q.x >= width || q.y >= cell.y) continue;
+        uint ch = hudChar(text, uint(q.x / cell.x));
+        if (ch < 33u || ch > 126u) continue;
+        ivec2 g = (q % cell) / s;
+        if (((menuGlyphRow(ch, uint(g.y)) >> uint(g.x)) & 1u) != 0u) return pass == 0 ? 1 : 2;
+    }
+    return 0;
+}
+vec4 hudOverlay(vec4 color, uvec2 destination) {
+    uint flags = menuText.words[hudAt];
+    if ((flags & 1u) == 0u) return color;
+    int s = clamp(int(destination.y) / 480, 1, 4);
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    // Everything the HUD draws sits in this lower-right box; other pixels skip the text lookups.
+    if (any(lessThan(p, ivec2(destination) - ivec2(224, 168) * s))) return color;
+    ivec2 centre = ivec2(destination) - ivec2(64, 60) * s;
+    bool health = (flags & 4u) != 0u, weapon = (flags & 8u) != 0u, firearm = (flags & 16u) != 0u;
+    vec3 result = color.rgb;
+    float outer = 34.0 * float(s), inner = 27.0 * float(s);
+    vec2 d = vec2(p - centre) + 0.5;
+    float r = length(d);
+    if (health || firearm) {
+        if (r < inner) result = mix(result, vec3(0.02, 0.03, 0.04), 0.55);
+        if (health && r >= inner && r < outer) {
+            uint status = menuText.words[hudAt + 2u];
+            vec3 fill = status == 0u ? vec3(0.35, 0.90, 0.40) : status == 1u ? vec3(1.00, 0.72, 0.20)
+                                                                : vec3(0.95, 0.22, 0.18);
+            float turn = atan(d.x, -d.y) / 6.28318531;
+            if (turn < 0.0) turn += 1.0;
+            float share = float(menuText.words[hudAt + 1u]) / 1000.0;
+            float edge = min(r - inner, outer - r);
+            vec3 ring = turn <= share ? fill : vec3(0.16, 0.17, 0.18);
+            result = mix(result, ring, edge < float(s) ? 0.65 : 0.92);
+        }
+    }
+    int ink = 0;
+    vec3 inkColor = vec3(0.92);
+    int top = centre.y - int(outer) - 20 * s;
+    if (weapon) {
+        int t = firearm ? hudText(p, 2u, centre.x, centre.y - 16 * s, 2 * s, true) : 0;
+        if (t != 0) { ink = t; inkColor = vec3(1.0); }
+        if (ink == 0) { t = hudText(p, 3u, centre.x - int(outer) - 6 * s, centre.y - 2 * s, s, false); if (t != 0) { ink = t; inkColor = vec3(0.72, 0.74, 0.76); } }
+        if (ink == 0) { t = hudText(p, 1u, int(destination.x) - 16 * s, top, s, false); if (t != 0) { ink = t; inkColor = vec3(0.88, 0.88, 0.86); } }
+        if (hudLength(1u) != 0u) top -= 18 * s;
+    }
+    if (ink == 0 && (flags & 2u) != 0u) {
+        int t = hudText(p, 0u, int(destination.x) - 16 * s, top, s, false);
+        if (t != 0) { ink = t; inkColor = vec3(1.0, 0.45, 0.72); }  // the status screen's virus pink
+    }
+    if (ink == 1) result = inkColor;
+    else if (ink == 2) result = mix(result, vec3(0.0), 0.75);
+    return vec4(result, color.a);
+}
 vec4 menuOverlay(vec4 color, uvec2 destination) {
+    color = hudOverlay(color, destination);
     if (menuText.words[0] == 0u) return color;
     uint cols = menuText.words[1], rows = menuText.words[2], highlight = menuText.words[3];
     uint anchor = menuText.words[4], titles = menuText.words[5];

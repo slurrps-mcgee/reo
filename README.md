@@ -2,7 +2,7 @@
 
 # RE: Outbreak
 
-**Camera modes, a native Linux build and smoother online co-op, for File #1 and File #2**
+**Camera modes, modern controls, a HUD, a native Linux build and smoother online co-op, for File #1 and File #2**
 
 A modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), the PC port
 of Resident Evil Outbreak (PS2). It includes the online improvements from
@@ -24,10 +24,42 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 > | **Third person** | An over-the-shoulder camera with mouse or right-stick look |
 > | **First person** | The camera at the character's eyes |
 >
-> In game, **L3** still switches between third and first person. The distance, shoulder
-> side and offset, mouse and stick sensitivity, invert and crosshair options apply when a
-> modern view is chosen. Details:
+> In game, **L3** still switches between third and first person, and in File #1 the in-game
+> settings (below) switch between all three during play. The distance, shoulder side and
+> offset, fields of view, follow, mouse and stick sensitivity, invert and crosshair options
+> apply when a modern view is chosen. Aiming in first person puts the hands and gun in the
+> lower right and keeps the middle of the screen clear. Details:
 > [docs/MODERN_CAMERA.md](docs/MODERN_CAMERA.md).
+
+## Modern controls (File #1)
+
+> **Controls > Control layout > Modern** gives controllers a modern shooter layout: LT aims,
+> RT fires, RB aims at the nearest enemy, X reloads, Y opens the status screen, L3 sprints
+> and the D-pad makes calls. RT on its own is a quick attack: the character raises the weapon
+> at the nearest enemy, shoots or swings, and lowers it. Holding LT still charges Kevin's
+> Pot-Shot as in the original game. **Auto aim** turns the modern camera onto the enemy the
+> game targets when you aim. Menus, the status screen and cutscenes keep the original
+> buttons. The Fixed camera plays best with the Original layout. Details:
+> [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
+
+## In-game settings (File #1)
+
+> Press **Back** (Select) for the game's PAUSE screen, then **RB**: a panel over the pause
+> menu changes the camera (Fixed, Third or First person, and its settings), Auto aim, the
+> control layout, sprint, the HUD and partner chatter while you play. Changes apply at once,
+> and the launcher keeps them when the game exits.
+
+## HUD (File #1)
+
+> **Game options > HUD** adds a lower-right HUD, in the style of the Code: Veronica X enhanced
+> port, with three separate toggles: the virus gauge always on, health as a ring coloured by
+> condition, and the equipped weapon with its loaded and carried rounds.
+
+## Quieter partners (File #1)
+
+> **Game options > Partners > Partner chatter**: Normal, Less (at most one ad-lib from each
+> computer-controlled partner every 20 seconds) or Off. Your own lines, scripted dialogue
+> and online players are unchanged.
 
 ## Native Linux build (File #1)
 

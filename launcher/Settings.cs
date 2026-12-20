@@ -105,6 +105,16 @@ public sealed partial class Settings {
     // toggles on a click (or runs only while held).
     public string ControlLayout { get; set; } = Outbreak.Launcher.ControlLayout.Original;
     public bool SprintToggle { get; set; } = true;
+    // Game options > HUD (File #1, drawn over the picture during play; runtime/hud/hud.h): the
+    // virus gauge always shown, health and the equipped weapon with its ammo in the lower right.
+    public bool HudVirus { get; set; }
+    public bool HudHealth { get; set; }
+    public bool HudWeapon { get; set; }
+    // Game options > Partners (File #1): how often the AI partners speak their ad-lib lines:
+    // "normal", "less" or "off".
+    public static readonly string[] ChatterChoices = ["normal", "less", "off"];
+    public string PartnerChatter { get; set; } = "normal";
+    public string ResolvedChatter => Array.IndexOf(ChatterChoices, PartnerChatter) >= 0 ? PartnerChatter : "normal";
     ModernCameraOptions modernCamera = new();
     // Third-person camera (File #1 native camera builds); see ModernCamera.cs.
     public ModernCameraOptions ModernCamera { get => modernCamera; set => modernCamera = value ?? new(); }

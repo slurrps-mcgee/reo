@@ -14,6 +14,9 @@
 #if defined(REO_GAME_FILE1) || defined(REO_GAME_FILE2)
 #include "overrides/reo_widescreen.h"
 #endif
+#if defined(REO_GAME_FILE1)
+#include "overrides/reo_partner_chatter.h"
+#endif
 #if defined(REO_HAVE_GPU_PARENT_NATURAL_HOOKS) && defined(REO_GAME_FILE1)
 #include "natural_dispatch.h"
 #endif
@@ -1808,6 +1811,7 @@ int main(int argc, char* argv[]) {
         reo::audio::install(runtime);
         reo::widescreen::install(runtime);
         reo::subtitles::install(runtime);
+        reo::partner_chatter::install(runtime);
     }
 #endif
     // REO_GAME_RATE=60: the engine's own frame step (docs/native-gameplay/FRAME_DECOUPLING.md).
