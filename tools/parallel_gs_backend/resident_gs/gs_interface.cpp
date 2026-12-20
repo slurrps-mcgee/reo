@@ -1750,9 +1750,16 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 			// can be swapped. The replacement is sampled with normalized coordinates, so a larger
 			// image drops in as long as sizes/region below stay in original texel units.
 			Vulkan::ImageHandle replacement;
-			if (packs && long_term_cache_texture && desc.samples == 1 && desc.rect.levels == 1 &&
-			    desc.rect.x == 0 && desc.rect.y == 0 && desc.rect.width == width && desc.rect.height == height &&
-			    !desc.clamp.desc.has_region_repeat())
+			if (packs && !long_term_cache_texture)
+				packs->note_skip(TextureReplacement::SkipShortTerm);
+			else if (packs && desc.rect.levels != 1)
+				packs->note_skip(TextureReplacement::SkipMipmaps);
+			else if (packs && desc.samples != 1)
+				packs->note_skip(TextureReplacement::SkipSampling);
+			else if (packs && (desc.rect.x != 0 || desc.rect.y != 0 || desc.rect.width != width ||
+			                   desc.rect.height != height || desc.clamp.desc.has_region_repeat()))
+				packs->note_skip(TextureReplacement::SkipRegion);
+			else if (packs)
 			{
 				TextureReplacementQuery query = {};
 				query.tbp0 = uint32_t(ctx.tex0.desc.TBP0);

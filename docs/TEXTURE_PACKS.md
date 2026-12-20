@@ -90,15 +90,39 @@ The launcher passes the enabled packs to the game in two variables:
    `REO_TEXTURE_PACK_VRAM_MB` (default 2048). The least recently used are released
    first.
 
-The game log shows how many textures were indexed, and `[TEXTURE-PACK] first
-replacement …` when the first one is drawn.
+### Game log
+
+The game log (`stderr.log` of the session) shows:
+
+* how many textures each pack indexed;
+* `[TEXTURE-PACK] first replacement …` when the first one is drawn;
+* up to six `not in pack: <name>` lines: textures the game used that no pack replaces. Pack
+  authors can use these names;
+* up to six `palette or format differs: …` lines: the texture is in a pack, but under
+  another palette. The line lists the names the pack has for it;
+* at exit, one `[TEXTURE-PACK] stats …` line with the counts:
+
+| Count | Meaning |
+| --- | --- |
+| `replaced` | Distinct textures drawn from a pack |
+| `matched` | Texture uploads that found a pack image |
+| `not_in_pack` | Named, but no pack has it |
+| `palette_or_format_differs` | The texture is in a pack, under another palette or format |
+| `unknown_vram`, `palette_unknown` | Drawn by the GPU, so the CPU copy cannot name it |
+| `other_format` | A format no pack uses |
+| `skipped: region` | Only part of the texture is used (see below) |
+
+### Limits
 
 These textures are never replaced:
 
-* textures with mipmaps,
-* textures sampled through a region repeat,
-* textures read back from render targets (feedback, post effects),
-* textures sampled at super-sampled resolution.
+* **Partly used textures.** parallel-gs caches only the part of a texture that a draw
+  samples, while pack names cover the whole texture. In J's Bar (File #1) these are the
+  largest group: about half of the lookups in a 20-second check.
+* **Textures with mipmaps.**
+* **Textures sampled through a region repeat.**
+* **Textures read back from render targets** (feedback, post effects).
+* **Textures sampled at super-sampled resolution.**
 
 ## High-resolution output (4K)
 

@@ -23,6 +23,10 @@
 #include <unordered_set>
 #include <vector>
 
+// memcpy loads: xxHash's GCC/clang default reads through a plain uint64_t cast, which breaks
+// strict aliasing when the input is a uint32_t array (the palette); clang -O3 then hashed the
+// palette before it was written.
+#define XXH_FORCE_MEMORY_ACCESS 0
 #define XXH_INLINE_ALL
 #include "xxhash/xxhash.h"
 
@@ -306,6 +310,7 @@ bool parse_name(const std::string &path, Key &key)
 	return false;
 }
 
+
 class Replacement final : public TextureReplacement
 {
 public:
@@ -319,7 +324,10 @@ public:
 		for (auto &path : paths)
 			add_pack(path);
 		for (auto &entry : index_)
+		{
 			known_bits_.insert(entry.first.bits);
+			known_textures_.insert(entry.first.tex);
+		}
 	}
 
 	~Replacement() override
@@ -501,11 +509,37 @@ public:
 	Vulkan::ImageHandle find(const TextureReplacementQuery &query, uint64_t gs_hash, GSRenderer &renderer) override
 	{
 		Key key;
-		if (!name(query, key))
+		const Named named = name(query, key);
+		named_[size_t(named)].fetch_add(1, std::memory_order_relaxed);
+		if (named != Named::Ok)
 			return {};
 		auto entry = index_.find(key);
 		if (entry == index_.end())
+		{
+			// A known texture hash with another palette or format points at a palette difference.
+			(known_textures_.count(key.tex) ? missed_palette_ : missed_)
+				.fetch_add(1, std::memory_order_relaxed);
+			if (known_textures_.count(key.tex) && debug_samples_ < 6 &&
+			    sampled_.insert(key.tex ^ key.clut).second)
+			{
+				debug_samples_++;
+				std::fprintf(stderr, "[TEXTURE-PACK] palette or format differs: %016" PRIx64 "-%016" PRIx64 "-%08x cpsm=%u csa=%u tbp0=%u tbw=%u; pack has:",
+				             key.tex, key.clut, key.bits, query.cpsm, query.csa, query.tbp0, query.tbw);
+				int shown = 0;
+				for (auto &e : index_)
+					if (e.first.tex == key.tex && shown++ < 4)
+						std::fprintf(stderr, " %016" PRIx64 "-%08x", e.first.clut, e.first.bits);
+				std::fprintf(stderr, "\n");
+			}
+			if (missed_samples_ < 6 && !known_textures_.count(key.tex) && sampled_.insert(key.tex).second)
+			{
+				missed_samples_++;
+				std::fprintf(stderr, "[TEXTURE-PACK] not in pack: %016" PRIx64 "-%016" PRIx64 "-%08x\n",
+				             key.tex, key.clut, key.bits);
+			}
 			return {};
+		}
+		matched_.fetch_add(1, std::memory_order_relaxed);
 
 		std::unique_lock<std::mutex> lock(mutex_);
 		auto &state = states_[key];
@@ -611,19 +645,28 @@ private:
 		return true;
 	}
 
+	enum class Named
+	{
+		Ok,
+		Format,   // a format no pack texture uses
+		Unknown,  // part of the texture is not in the CPU copy of GS memory
+		Palette,  // the palette is not in the CPU copy
+		Count
+	};
+
 	// PCSX2's HashCacheKey for a whole (non-region) base level.
-	bool name(const TextureReplacementQuery &q, Key &key) const
+	Named name(const TextureReplacementQuery &q, Key &key) const
 	{
 		uint32_t psm = q.psm;
 		if (psm != PSMCT32 && psm != PSMCT24 && psm != PSMT8 && psm != PSMT4)
-			return false;
+			return Named::Format;
 		if (q.tw > 10 || q.th > 10)
-			return false;
+			return Named::Format;
 		key.bits = psm | (q.tw << 6) | (q.th << 10);
 		if (psm == PSMCT24)
 			key.bits |= ((q.ta0 & 0xff) << 15) | ((q.aem & 1) << 23) | ((q.ta1 & 0xff) << 24);
 		if (!known_bits_.count(key.bits))
-			return false;
+			return Named::Format;
 
 		const uint32_t width = 1u << q.tw, height = 1u << q.th;
 		auto layout = get_data_structure(storage_format(psm));
@@ -639,7 +682,7 @@ private:
 					uint32_t offset = texel_offset(bx, by, q.tbp0, q.tbw, psm);
 					uint32_t byte = (psm == PSMT4 ? offset >> 1 : offset) & VramMask & ~uint32_t(BlockBytes - 1);
 					if (!valid_[byte / BlockBytes])
-						return false;
+						return Named::Unknown;
 					XXH3_64bits_update(&state, &vram_[byte], BlockBytes);
 				}
 		}
@@ -656,7 +699,7 @@ private:
 					uint32_t offset = texel_offset(x, y, q.tbp0, q.tbw, psm);
 					uint32_t byte = (psm == PSMT4 ? offset >> 1 : offset) & VramMask;
 					if (!valid_[byte / BlockBytes])
-						return false;
+						return Named::Unknown;
 					if (psm == PSMT8)
 						row[x] = vram_[byte];
 					else if (psm == PSMT4)
@@ -683,10 +726,10 @@ private:
 			uint32_t colors[256];
 			uint32_t count = 0;
 			if (!palette(q, colors, count))
-				return false;
+				return Named::Palette;
 			key.clut = XXH3_64bits(colors, count * sizeof(uint32_t));
 		}
-		return true;
+		return Named::Ok;
 	}
 
 	void add_pack(const std::string &path)
@@ -950,6 +993,41 @@ private:
 		}
 	}
 
+	void note_skip(Skip reason) override
+	{
+		if (reason < SkipCount)
+			skips_[reason].fetch_add(1, std::memory_order_relaxed);
+	}
+
+	void log_stats() override
+	{
+		size_t loaded = 0;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			loaded = replaced_;
+		}
+		auto load = [](const std::atomic<uint64_t> &value) {
+			return (unsigned long long)value.load(std::memory_order_relaxed);
+		};
+		std::fprintf(stderr,
+		             "[TEXTURE-PACK] stats replaced=%zu matched=%llu not_in_pack=%llu palette_or_format_differs=%llu "
+		             "unknown_vram=%llu palette_unknown=%llu other_format=%llu skipped: short_term=%llu "
+		             "mipmaps=%llu ssaa=%llu region=%llu\n",
+		             loaded, load(matched_), load(missed_), load(missed_palette_),
+		             load(named_[size_t(Named::Unknown)]), load(named_[size_t(Named::Palette)]),
+		             load(named_[size_t(Named::Format)]), load(skips_[SkipShortTerm]), load(skips_[SkipMipmaps]),
+		             load(skips_[SkipSampling]), load(skips_[SkipRegion]));
+	}
+
+	void release_gpu_images() override
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		// Ready images are decoded again if a later renderer shows them; pending loads stay queued.
+		for (auto it = states_.begin(); it != states_.end();)
+			it = it->second.image ? states_.erase(it) : std::next(it);
+		gpu_bytes_ = 0;
+	}
+
 	// Keep GPU replacement images under budget, least recently used first. Dropped images are
 	// decoded again if the game shows that texture later. Called with mutex_ held.
 	void evict(const Key &keep)
@@ -981,6 +1059,11 @@ private:
 	std::mutex mutex_;
 	std::condition_variable wake_;
 	std::thread worker_;
+	std::unordered_set<uint64_t> known_textures_, sampled_;
+	std::atomic<uint64_t> named_[size_t(Named::Count)] = {};
+	std::atomic<uint64_t> skips_[SkipCount] = {};
+	std::atomic<uint64_t> matched_{ 0 }, missed_{ 0 }, missed_palette_{ 0 };
+	uint32_t missed_samples_ = 0, debug_samples_ = 0;
 	bool stopping_ = false;
 	std::deque<Key> queue_;
 	std::unordered_map<Key, State, KeyHash> states_;

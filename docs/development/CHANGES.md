@@ -264,6 +264,23 @@ PCSX2 (such as the NoBigDeal pack for File #1) should load from the launcher.
   NoBigDeal pack;
 - the launcher preview renders Kevin with the pack.
 
+**In the game** (Linux build, File #1 runtime check at 4×, 20 s of play in J's Bar):
+- 48 distinct textures were replaced, and 91% of named lookups found a pack image
+  (32,600 of 35,700);
+- screenshots against the original show the pack's wood, the window and the street;
+- the game exits cleanly with and without the pack.
+
+**Two bugs found by the in-game check:**
+- **Exit crash** (SIGSEGV after "Execution ended"): the module is static, so its GPU images
+  were freed after the Vulkan device. `release_gpu_images()` now runs in
+  `GSRenderer::~GSRenderer`.
+- **Palette hash:** about 27,000 lookups found the texture hash but not the palette, and
+  only when built with clang `-O3`. xxHash's default for GCC and clang reads input through a
+  plain `uint64_t` cast. With a `uint32_t` palette array this breaks strict aliasing, so the
+  optimiser hashed the array before `palette()` filled it. It was reproduced outside the
+  game by linking the game's own object into a small driver. `XXH_FORCE_MEMORY_ACCESS 0`
+  (memcpy loads) fixes it at every optimisation level, with clang and GCC.
+
 **Not tested yet:**
-- the game build with the pack in play;
+- partly used textures (`region` in the statistics) are not replaced;
 - the Windows and macOS presenters.

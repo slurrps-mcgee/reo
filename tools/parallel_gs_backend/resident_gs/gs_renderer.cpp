@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: LGPL-3.0+
 
 #include "gs_renderer.hpp"
+#include "texture_replacement.hpp"
 #include "resident_draw.hpp"
 #include "resident_image_upload.hpp"
 #include <array>
@@ -1176,6 +1177,12 @@ GSRenderer::~GSRenderer()
 {
 	// Need to get rid of any command buffer handles at the very least. Otherwise, we deadlock the device.
 	flush_submit(0);
+	// Texture pack images belong to this device; the pack module itself is static.
+	if (auto *packs = TextureReplacement::get())
+	{
+		packs->log_stats();
+		packs->release_gpu_images();
+	}
 	if (!resident_material_pending.empty() || !resident_material_retired.empty()) {
 		device->wait_idle();
 		resident_material_pending.clear();resident_material_retired.clear();

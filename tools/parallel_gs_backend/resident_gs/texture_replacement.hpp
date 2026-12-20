@@ -69,5 +69,20 @@ public:
 	// parallel-gs texture hashes whose replacement finished loading since the last call.
 	virtual size_t take_ready(uint64_t *hashes, size_t capacity) = 0;
 	virtual bool has_ready() const = 0;
+	// Statistics for the game log: why a texture about to be cached was not even looked up.
+	enum Skip : uint32_t
+	{
+		SkipShortTerm,  // not cached long-term by the page tracker
+		SkipMipmaps,    // more than one level
+		SkipSampling,   // super-sampled texture
+		SkipRegion,     // part of a texture, or region repeat
+		SkipCount
+	};
+	virtual void note_skip(Skip reason) = 0;
+	// Writes the counters to stderr ([TEXTURE-PACK] stats ...).
+	virtual void log_stats() = 0;
+	// Drops every replacement image this module holds. The renderer calls it while the Vulkan
+	// device is still alive: the module itself is static and outlives the device.
+	virtual void release_gpu_images() = 0;
 };
 }
