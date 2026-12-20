@@ -102,6 +102,15 @@ internal static class HeadlessChecks {
         Check(resolution.GetRealizedContainers().Any(),"Dropdown does not populate RC1 choices.");resolution.IsDropDownOpen=false;
         Control<ComboBox>("InternalResolution").SelectedIndex=2;
         Check(window.settings.InternalResolution==4,"Resolution selector does not reach shared settings.");
+        Control<ComboBox>("Filter").SelectedIndex=3;Control<ComboBox>("Sharpening").SelectedIndex=2;Control<ComboBox>("Dithering").SelectedIndex=1;
+        Check(window.settings.ResolvedImageScaling=="lanczos"&&window.settings.ResolvedSharpening==4&&!window.settings.Dithering&&
+              Settings.Load(window.root).ResolvedImageScaling=="lanczos","Image scaling, sharpening and dithering do not reach shared settings.");
+        Check(Control<ComboBox>("PreviewTexturePack").ItemCount>=1,"The Graphics preview lost its texture pack choice.");
+        Control<ComboBox>("Filter").SelectedIndex=0;Control<ComboBox>("Sharpening").SelectedIndex=0;Control<ComboBox>("Dithering").SelectedIndex=0;
+        window.ShowPage("TexturePacks");Dispatcher.UIThread.RunJobs();
+        Check(Control<StackPanel>("PageTexturePacks").IsVisible&&Control<StackPanel>("TexturePackList").Children.Count>0&&
+              Control<Button>("ImportTexturePackButton").IsEffectivelyVisible,"The Texture packs page does not list packs or offer import.");
+        window.ShowPage("Graphics");Dispatcher.UIThread.RunJobs();
         window.CheckMovieDecoderSettings(Check);
         window.ShowPage("Audio");Dispatcher.UIThread.RunJobs();
         var music=Control<Slider>("MusicVolume");
@@ -140,7 +149,7 @@ internal static class HeadlessChecks {
         Check(!Control<Control>("LogEmpty").IsVisible&&Control<TextBox>("DebugLog").Text!.Contains("log fixture"),"Session debug log is not displayed.");
         Control<ComboBox>("LogStreamPicker").SelectedIndex=1;
         Check(Control<TextBox>("DebugLog").Text!.Contains("output fixture"),"Session output selector does not switch logs.");
-        foreach(string page in new[]{"Play","Graphics","Audio","GameOptions","Controller","Saves","Coop","Mods","Cheats","Setup","Launcher","Logs","Developer"}) {
+        foreach(string page in new[]{"Play","Graphics","Audio","GameOptions","Controller","Saves","Coop","Mods","Cheats","TexturePacks","Setup","Launcher","Logs","Developer"}) {
             window.ShowPage(page);Dispatcher.UIThread.RunJobs();
             Check(Control<Control>("Page"+page).IsVisible,"Page is hidden: "+page);
             Check(window.GetVisualDescendants().OfType<Avalonia.Controls.Control>().All(c=>double.IsFinite(c.Bounds.Width)&&double.IsFinite(c.Bounds.Height)),"Invalid control bounds: "+page);

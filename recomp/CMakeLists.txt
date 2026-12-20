@@ -167,9 +167,10 @@ if(REO_BUILD_GPU_GS)
         "${PS2RECOMP_DIR}/ps2xRuntime/src/lib/resident_vif_commands.h")
     add_library(reo_parallel_gs_resident_native STATIC
         "${_reo_native_gs_dir}/gs_interface.cpp" "${_reo_native_gs_dir}/gs_renderer.cpp"
-        "${_reo_native_gs_dir}/gs_util.cpp" "${_reo_native_gs_dir}/page_tracker.cpp")
+        "${_reo_native_gs_dir}/gs_util.cpp" "${_reo_native_gs_dir}/page_tracker.cpp"
+        "${_reo_native_gs_dir}/texture_replacement.cpp")
     target_include_directories(reo_parallel_gs_resident_native PRIVATE
-        "${_reo_native_gs_dir}" "${REO_PARALLEL_GS_SOURCE}/gs"
+        "${_reo_native_gs_dir}" "${CMAKE_CURRENT_SOURCE_DIR}/../third_party" "${REO_PARALLEL_GS_SOURCE}/gs"
         "${REO_PARALLEL_GS_SOURCE}/Granite/vulkan" "${REO_PARALLEL_GS_SOURCE}/Granite/util"
         "${REO_PARALLEL_GS_SOURCE}/Granite/math" "${REO_PARALLEL_GS_SOURCE}/Granite/application/global"
         "${REO_PARALLEL_GS_SOURCE}/Granite/third_party/volk"
@@ -1015,7 +1016,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
 
                 COMMAND "${REO_SPIRV_VAL}" --target-env vulkan1.2 "${_present_output}/${_present_stage}.spv"
 
-                DEPENDS "${_present_source}/${_present_stage}" "${_present_source}/present_color.glsl" "${_present_source}/present_layout.glsl" "${_present_source}/present_performance.glsl" "${_present_source}/present_menu.glsl" "${_present_source}/smaa/upstream/SMAA.hlsl" VERBATIM)
+                DEPENDS "${_present_source}/${_present_stage}" "${_present_source}/present_color.glsl" "${_present_source}/present_layout.glsl" "${_present_source}/present_performance.glsl" "${_present_source}/present_menu.glsl" "${_present_source}/present_upscale.glsl" "${_present_source}/smaa/upstream/SMAA.hlsl" VERBATIM)
 
         endforeach()
 

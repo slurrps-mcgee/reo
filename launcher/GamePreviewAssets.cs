@@ -47,6 +47,19 @@ internal sealed class GamePreviewScene {
 
     internal void SetAnimation(GamePreviewAnimation? clip) { animation = clip; Animate(0); }
 
+    // The character's original TIM2 images, in texture order (texture pack preview names them).
+    internal IReadOnlyList<byte[]> TextureImages { get; set; } = Array.Empty<byte[]>();
+    PreviewTexture[]? originalTextures;
+    // Show texture pack replacements in place of the character's textures (null entries and a null
+    // list restore the originals). The renderer reads Textures once per mesh.
+    internal void SetTextureOverrides(IReadOnlyList<PreviewTexture?>? replacements) {
+        originalTextures ??= Textures.Take(TextureImages.Count).ToArray();
+        var list = Textures.ToArray();
+        for (int i = 0; i < originalTextures.Length; i++)
+            list[i] = replacements != null && i < replacements.Count && replacements[i] is { } replacement ? replacement : originalTextures[i];
+        Textures = list;
+    }
+
     internal void SetWeapon(GamePreviewWeapon? model) {
         if (model == null || weapon != null) return;
         weapon = model; int offset = Textures.Count;
@@ -197,11 +210,13 @@ internal static class GamePreviewAssets {
             Require(offset >= 128 && size >= 0 && offset <= b.Length - size && sections.TryAdd(type, (offset, size, count)), "Invalid preview NBD directory.");
         }
         var tex = sections[0x00584554]; var textures = new List<PreviewTexture>(); int cursor = tex.Offset;
+        var images = new List<byte[]>();
         Require(tex.Count is > 0 and <= 8, "Invalid preview texture count.");
         for (int i = 0; i < tex.Count; i++) {
             int length = I(b, cursor); cursor += 4;
             Require(length > 0 && cursor <= tex.Offset + tex.Size - length, "Invalid preview texture span.");
-            textures.Add(DecodeTexture(GameControllerArtwork.DecompressOb(b.AsSpan(cursor, length)))); cursor += length;
+            images.Add(GameControllerArtwork.DecompressOb(b.AsSpan(cursor, length)));
+            textures.Add(DecodeTexture(images[^1])); cursor += length;
         }
         var ahi = sections[0x00494841]; var rig = Header(b, ahi.Offset, ahi.Offset + ahi.Size);
         Require(rig.Type == unchecked((int)0xc0000000), "Invalid preview skeleton.");
@@ -271,7 +286,7 @@ internal static class GamePreviewAssets {
             foreach (var item in triangles) result.Add(new(outputPositions, outputNormals, coords, item.Value.ToArray(), item.Key));
         }
         Require(result.Count > 0 && skins.Count == 4, "Incomplete Kevin preview model.");
-        return new(result, textures, bones, skins.ToArray(), source);
+        return new(result, textures, bones, skins.ToArray(), source) { TextureImages = images };
     }
 
     static PreviewTexture DecodeTexture(byte[] b) {

@@ -43,6 +43,20 @@ public sealed partial class Settings {
     [System.Text.Json.Serialization.JsonIgnore]
     public string ResolvedFit => ScreenFit is "stretch" or "center" or "fill" ? ScreenFit : "fit";
     public bool LinearFilter { get; set; } = true;
+    // Graphics > Image scaling: "linear", "nearest", "bicubic" or "lanczos". Null in settings from
+    // older launchers, which only had LinearFilter.
+    public static readonly string[] ImageScalings = { "linear", "nearest", "bicubic", "lanczos" };
+    public string? ImageScaling { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ResolvedImageScaling => Array.IndexOf(ImageScalings, ImageScaling) >= 0 ? ImageScaling!
+                                          : LinearFilter ? "linear" : "nearest";
+    // Graphics > Sharpening: contrast adaptive sharpening after scaling, 0 (off) to 7.
+    public static readonly int[] SharpeningLevels = { 0, 2, 4, 7 };
+    public int Sharpening { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int ResolvedSharpening => Math.Clamp(Sharpening, 0, 7);
+    // Graphics > PS2 dithering. Off removes the 4x4 dither pattern that shows at high resolution.
+    public bool Dithering { get; set; } = true;
     public bool AsyncVif { get; set; } = true;
     // Earlier "60 FPS gameplay" checkbox; read only to carry its choice into FpsCap.
     public bool GameRate60 { get; set; }
@@ -139,6 +153,7 @@ public sealed partial class Settings {
         settings.EnabledCheats ??= new();
         settings.EnabledMods ??= new();
         settings.EnabledAssetPaks ??= new();
+        settings.EnabledTexturePacks ??= new();
         settings.CoopHost ??= "";
         settings.AccountUsername ??= "";
         settings.JoinHostName ??= "";

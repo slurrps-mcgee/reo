@@ -95,6 +95,9 @@
             <Button x:Name="NavCheats" Click="Navigate" Tag="Cheats" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
               <compat:Rc1TextBlock Text="Cheats" Foreground="{Binding $parent[Button].Foreground}" />
             </Button>
+            <Button x:Name="NavTexturePacks" Click="Navigate" Tag="TexturePacks" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
+              <compat:Rc1TextBlock Text="Texture packs" Foreground="{Binding $parent[Button].Foreground}" />
+            </Button>
             <Button x:Name="NavSetup" Click="Navigate" Tag="Setup" HorizontalContentAlignment="Left" Margin="0,3,0,3" Classes="NavButton">
               <compat:Rc1TextBlock Text="Game files" Foreground="{Binding $parent[Button].Foreground}" />
             </Button>
@@ -330,10 +333,10 @@
                     <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16" />
                     <compat:Rc1TextBlock Text="RENDERING" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,0,0,8" />
                     <DockPanel MinHeight="48">
-                      <ComboBox x:Name="InternalResolution" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Internal resolution" Classes="GraphicsChoice" ToolTip.Tip="Renders more scene detail before scaling. Higher settings increase GPU load.">
-                        <ComboBoxItem Content="Native" />
-                        <ComboBoxItem Content="2×" />
-                        <ComboBoxItem Content="4×" />
+                      <ComboBox x:Name="InternalResolution" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Internal resolution" Classes="GraphicsChoice" ToolTip.Tip="Renders more scene detail before scaling. 4× is the sharpest picture for 1440p and 4K screens; pair it with Lanczos image scaling. Higher settings increase GPU load.">
+                        <ComboBoxItem Content="Native (640 × 448)" />
+                        <ComboBoxItem Content="2× (1280 × 896)" />
+                        <ComboBoxItem Content="4× (2560 × 1792) · 1440p / 4K" />
                       </ComboBox>
                       <compat:Rc1TextBlock Text="Internal resolution" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
                     </DockPanel>
@@ -363,11 +366,29 @@
                       <compat:Rc1TextBlock Text="Anti-aliasing" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
                     </DockPanel>
                     <DockPanel MinHeight="48">
-                      <ComboBox x:Name="Filter" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Image scaling" Classes="GraphicsChoice">
+                      <ComboBox x:Name="Filter" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Image scaling" Classes="GraphicsChoice" ToolTip.Tip="How the finished picture is fitted to your screen. Bicubic and Lanczos keep edges crisp when scaling up to 1440p or 4K, and filter shimmer when 4× is scaled down.">
                         <ComboBoxItem Content="Bilinear" />
                         <ComboBoxItem Content="Nearest" />
+                        <ComboBoxItem Content="Bicubic" />
+                        <ComboBoxItem Content="Lanczos (sharpest)" />
                       </ComboBox>
                       <compat:Rc1TextBlock Text="Image scaling" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel MinHeight="48">
+                      <ComboBox x:Name="Sharpening" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Sharpening" Classes="GraphicsChoice" ToolTip.Tip="Contrast adaptive sharpening after scaling. Brings back texture detail softened by scaling without haloing edges.">
+                        <ComboBoxItem Content="Off" />
+                        <ComboBoxItem Content="Low" />
+                        <ComboBoxItem Content="Medium" />
+                        <ComboBoxItem Content="High" />
+                      </ComboBox>
+                      <compat:Rc1TextBlock Text="Sharpening" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel MinHeight="48">
+                      <ComboBox x:Name="Dithering" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="PS2 dithering" Classes="GraphicsChoice" ToolTip.Tip="The PS2 adds a fine dither pattern to blended effects. Off gives smooth gradients, most visible at 2× and 4×. Applies on the next launch.">
+                        <ComboBoxItem Content="Original" />
+                        <ComboBoxItem Content="Off (smooth)" />
+                      </ComboBox>
+                      <compat:Rc1TextBlock Text="PS2 dithering" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
                     </DockPanel>
                     <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16" />
                     <Grid Margin="0,0,0,12">
@@ -411,6 +432,10 @@
                     </Grid>
                   </Border>
                   <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                    <DockPanel Margin="0,0,0,8">
+                      <ComboBox x:Name="PreviewTexturePack" SelectionChanged="PreviewTexturePackChanged" DockPanel.Dock="Right" MinWidth="170" MaxWidth="240" AutomationProperties.Name="Preview texture pack" ToolTip.Tip="Show Kevin with a texture pack, or with the original textures to compare." />
+                      <compat:Rc1TextBlock Text="Texture pack" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    </DockPanel>
                     <compat:Rc1TextBlock x:Name="GraphicsPreviewCaption" Text="Drag to rotate. Scroll to zoom." FontSize="14" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
@@ -963,6 +988,40 @@
                   <Button Content="Reload" Margin="0,0,0,6" x:Name="Action_ReloadCheats_83" Click="ReloadCheats" />
                 </WrapPanel>
                 <compat:Rc1TextBlock Text="Selections are saved automatically. Changes apply on the next launch." FontSize="14" TextWrapping="Wrap" Margin="0,3,0,0" Classes="Hint" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="PageTexturePacks" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
+              <Grid Margin="0,3,0,14">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock Text="HD texture packs" FontSize="24" />
+                <compat:Rc1TextBlock x:Name="TexturePackGame" Grid.Column="1" Foreground="{StaticResource Muted}" FontSize="14" VerticalAlignment="Center" />
+              </Grid>
+              <compat:Rc1TextBlock x:Name="TexturePackSessionNote" FontSize="14" Margin="0,0,0,8" TextWrapping="Wrap" Classes="Hint" IsVisible="false" />
+              <StackPanel x:Name="TexturePackControls">
+                <Grid Height="44">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                  </Grid.ColumnDefinitions>
+                  <compat:Rc1TextBlock x:Name="TexturePacksEnabledLabel" Text="Use texture packs" FontSize="18" VerticalAlignment="Center" />
+                  <CheckBox x:Name="EnableTexturePacks" IsCheckedChanged="TexturePackToggled" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Use texture packs" AutomationProperties.LabeledBy="{Binding ElementName=TexturePacksEnabledLabel}" AutomationProperties.HelpText="Replace the game's textures with the enabled packs on the next launch. Turning this off keeps your selections." Classes="ToggleSwitch" />
+                  <compat:Rc1TextBlock x:Name="TexturePackSelectionState" Grid.Column="2" FontSize="14" Margin="16,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" Classes="Hint" />
+                </Grid>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,8,0,10" />
+                <StackPanel x:Name="TexturePackList" />
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,12,0,12" />
+                <WrapPanel x:Name="TexturePackActions">
+                  <Button x:Name="ImportTexturePackButton" Click="ImportTexturePack" Content="Import .zip" Margin="0,0,10,6" />
+                  <Button x:Name="ImportTexturePackFolderButton" Click="ImportTexturePackFolder" Content="Import folder" Margin="0,0,10,6" />
+                  <Button x:Name="OpenTexturePackFolderButton" Click="OpenTexturePackFolder" Content="Open texture packs folder" Margin="0,0,10,6" />
+                  <Button x:Name="ReloadTexturePacksButton" Click="ReloadTexturePacks" Content="Reload" Margin="0,0,0,6" />
+                </WrapPanel>
+                <ProgressBar x:Name="TexturePackProgress" Height="4" Minimum="0" Maximum="100" Margin="0,6,0,6" Foreground="{StaticResource Accent}" IsVisible="false" />
+                <compat:Rc1TextBlock Text="Packs use the PCSX2 texture replacement layout (SERIAL/replacements/*.png), so PCSX2 packs work as they are. Drop .zip packs into the texture packs folder; there is no need to unzip them. When two packs replace the same texture, the one higher in the list wins. Graphics shows Kevin with the selected pack. Changes apply on the next launch." FontSize="14" TextWrapping="Wrap" Margin="0,3,0,0" Classes="Hint" />
               </StackPanel>
             </StackPanel>
             <StackPanel x:Name="PageLauncher" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">

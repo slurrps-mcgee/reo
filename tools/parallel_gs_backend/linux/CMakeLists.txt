@@ -23,10 +23,11 @@ endif()
 set(_resident_gs "${CMAKE_CURRENT_LIST_DIR}/../resident_gs")
 set_property(TARGET parallel-gs PROPERTY SOURCES
     "${_resident_gs}/gs_interface.cpp" "${_resident_gs}/gs_util.cpp"
-    "${_resident_gs}/gs_renderer.cpp" "${_resident_gs}/page_tracker.cpp")
+    "${_resident_gs}/gs_renderer.cpp" "${_resident_gs}/page_tracker.cpp"
+    "${_resident_gs}/texture_replacement.cpp")
 target_include_directories(parallel-gs BEFORE PUBLIC "${_resident_gs}"
     "${CMAKE_CURRENT_LIST_DIR}/../resident_geometry" "${REO_ANISOTROPIC_HEADERS}"
-    "${REO_PROJECT_ROOT}")
+    "${REO_PROJECT_ROOT}" "${REO_PROJECT_ROOT}/third_party")
 target_compile_features(parallel-gs PUBLIC cxx_std_20)
 add_library(reo_parallel_backend_linux STATIC ../parallel_backend.cpp)
 target_include_directories(reo_parallel_backend_linux PUBLIC .. "${REO_ROUTE_SOURCE}"

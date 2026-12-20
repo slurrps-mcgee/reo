@@ -155,7 +155,7 @@ public partial class MainWindow {
                  ? "Stretched"
                  : settings.ResolvedAspect + (settings.ResolvedAspect == "4:3" ? "" : settings.ResolvedWidescreen ? " widescreen" : " stretched") +
                        " " + DisplayOptions.FitName(settings.ResolvedFit)) +
-            " / " + (settings.LinearFilter ? "Bilinear" : "Nearest");
+            " / " + DisplayOptions.ScalingName(settings.ResolvedImageScaling);
         PlayInputSummary.Text = controller.SelectedDevice.Name;
         PlayModsSummary.Text = ModsSummary();
         PlayCheatsSummary.Text = CheatsSummary();

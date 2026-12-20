@@ -271,6 +271,9 @@ public sealed class GameSession {
         Set("REO_VIF1_GPU_RESIDENT", "0");
         foreach (var pair in graphics.Environment)
             Set(pair.Key, pair.Value);
+        // HD texture packs (Texture packs page): the renderer reads the enabled packs in place.
+        foreach (var pair in TexturePacks.Environment(settings, selectedGame.Id, TexturePacks.Installed(root)))
+            Set(pair.Key, pair.Value);
         // Issue #130: without a usable Vulkan device the GPU renderer cannot start.
         // The CPU renderer runs at roughly a sixth of normal speed even on a fast
         // PC, so it is only used when the player chose it. Request it and OpenGL

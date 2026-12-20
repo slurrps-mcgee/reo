@@ -29,6 +29,22 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 > modern view is chosen. Details:
 > [docs/MODERN_CAMERA.md](docs/MODERN_CAMERA.md).
 
+## HD texture packs and 4K output
+
+> A new **Texture packs** page (below Cheats) loads PCSX2-format HD texture packs. Import
+> a `.zip` or a folder, or drop zips into the texture packs folder; there's no need to
+> unzip them. You can choose packs and their order for each game, and **Graphics**
+> previews Kevin with the selected pack.
+>
+> **Graphics** adds:
+>
+> * 4× internal resolution (2560 × 1792) for 1440p and 4K screens
+> * Bicubic and Lanczos scaling
+> * sharpening
+> * an option to turn off the PS2 dither pattern
+>
+> Details: [docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md).
+
 ## Native Linux build (File #1)
 
 > Build and play File #1 natively on Linux x86-64, with the same Vulkan renderer as on

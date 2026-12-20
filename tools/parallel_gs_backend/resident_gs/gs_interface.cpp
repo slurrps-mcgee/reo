@@ -14,6 +14,7 @@
 #include "resident_material_domain.hpp"
 #include "material_domain_recorder.hpp"
 #include "shaders/swizzle_utils.h"
+#include "texture_replacement.hpp"
 #include "muglm/muglm_impl.hpp"
 #include "gs_registers_debug.hpp"
 
@@ -675,6 +676,11 @@ void GSInterface::handle_clut_upload(uint32_t ctx_index)
 	palette_desc.tex0.desc.CSA = csa;
 	palette_desc.csm2_x_scale = 1.0f;
 
+	if (auto *packs = TextureReplacement::get())
+		packs->load_clut(psm, cpsm, uint32_t(desc.CSM), uint32_t(desc.CSA), uint32_t(desc.CBP),
+		                 uint32_t(registers.texclut.desc.CBW), uint32_t(registers.texclut.desc.COU),
+		                 uint32_t(registers.texclut.desc.COV));
+
 	rewrite_forwarded_clut_upload(ctx, palette_desc, palette_width, palette_height);
 
 	uint32_t x_offset = desc.CSM == TEX0Bits::CSM_LAYOUT_LINE ? palette_desc.texclut.desc.COU * TEX0Bits::COU_SCALE : 0;
@@ -1088,8 +1094,13 @@ uint32_t GSInterface::drawing_kick_update_state_vector()
 
 	StateVector state = {};
 
-	// Dither enable
-	if (registers.dthe.desc.DTHE)
+	// Dither enable. REO_DITHERING=off drops the PS2's 4x4 ordered dither, which turns into a
+	// visible screen-door pattern once the image is rendered above native resolution.
+	static const bool dither_off = [] {
+		const char *option = std::getenv("REO_DITHERING");
+		return option && std::strcmp(option, "off") == 0;
+	}();
+	if (registers.dthe.desc.DTHE && !dither_off)
 	{
 		state.blend_mode |= BLEND_MODE_DTHE_BIT;
 		state.dimx.x = registers.dimx.words[0];
@@ -1269,6 +1280,18 @@ void GSInterface::mark_texture_state_dirty_with_flush()
 
 uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, const ivec4 &uv_bb, const ivec4 &bb)
 {
+	auto *packs = TextureReplacement::get();
+	if (packs && packs->has_ready())
+	{
+		// Replacements finished decoding since the original was cached. Drop the original so the
+		// next use rebuilds through the texture pack path. This marks texture state dirty.
+		uint64_t ready[64];
+		size_t count;
+		while ((count = packs->take_ready(ready, 64)) != 0)
+			for (size_t i = 0; i < count; i++)
+				tracker.forget_cached_texture(ready[i]);
+	}
+
 	if (!get_and_clear_dirty_flag(STATE_DIRTY_TEX_BIT))
 	{
 		assert(state_tracker.last_texture_index != UINT32_MAX);
@@ -1722,7 +1745,30 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 		{
 			TRACE("CACHE IMAGE", desc);
 			desc.hash = hasher.get();
-			image = renderer.create_cached_texture(desc);
+
+			// HD texture packs: only plain, whole, single-level textures that live in the page tracker
+			// can be swapped. The replacement is sampled with normalized coordinates, so a larger
+			// image drops in as long as sizes/region below stay in original texel units.
+			Vulkan::ImageHandle replacement;
+			if (packs && long_term_cache_texture && desc.samples == 1 && desc.rect.levels == 1 &&
+			    desc.rect.x == 0 && desc.rect.y == 0 && desc.rect.width == width && desc.rect.height == height &&
+			    !desc.clamp.desc.has_region_repeat())
+			{
+				TextureReplacementQuery query = {};
+				query.tbp0 = uint32_t(ctx.tex0.desc.TBP0);
+				query.tbw = uint32_t(ctx.tex0.desc.TBW);
+				query.psm = psm;
+				query.tw = TW;
+				query.th = TH;
+				query.cpsm = uint32_t(ctx.tex0.desc.CPSM);
+				query.csa = uint32_t(ctx.tex0.desc.CSA);
+				query.ta0 = uint32_t(registers.texa.desc.TA0);
+				query.aem = uint32_t(registers.texa.desc.AEM);
+				query.ta1 = uint32_t(registers.texa.desc.TA1);
+				replacement = packs->find(query, hasher.get(), renderer);
+			}
+			const bool replaced = bool(replacement);
+			image = replaced ? std::move(replacement) : renderer.create_cached_texture(desc);
 
 			// Long-term references can persist across render passes, and intended for normal resource textures.
 			// They will generally be invalidated when it's overwritten by a copy or FB write.
@@ -1742,7 +1788,8 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 				{
 					if (tracker.register_cached_texture(state_tracker.tex.page_rects, desc.rect.levels,
 														csa_mask, render_pass.clut_instance,
-														hasher.get(), image) == PageTracker::UploadStrategy::CPU)
+														hasher.get(), image) == PageTracker::UploadStrategy::CPU &&
+					    !replaced)
 					{
 						renderer.promote_cached_texture_upload_cpu(state_tracker.tex.page_rects[0]);
 					}
@@ -1756,10 +1803,19 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 				recycle_image_handle(image);
 			}
 
-			renderer.commit_cached_texture(render_pass.tex_infos.size(),
-			                               desc.rect.levels == 1 && !long_term_cache_texture &&
-			                               !debug_mode.disable_sampler_feedback);
+			// A replacement has no pending VRAM upload to commit.
+			if (!replaced)
+			{
+				renderer.commit_cached_texture(render_pass.tex_infos.size(),
+				                               desc.rect.levels == 1 && !long_term_cache_texture &&
+				                               !debug_mode.disable_sampler_feedback);
+			}
 		}
+
+		// Texture pack images have no storage usage. Their size is not the texel size the game sees.
+		const bool is_replacement = (image->get_create_info().usage & VK_IMAGE_USAGE_STORAGE_BIT) == 0;
+		const uint32_t view_width = is_replacement ? desc.rect.width : image->get_view().get_view_width();
+		const uint32_t view_height = is_replacement ? desc.rect.height : image->get_view().get_view_height();
 
 		texture_index = render_pass.tex_infos.size();
 
@@ -1778,13 +1834,13 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 		TextureInfo info = {};
 		info.view = &image->get_view();
 		info.info.sizes = vec4(float(width), float(height),
-							   1.0f / float(info.view->get_view_width()),
-							   1.0f / float(info.view->get_view_height()));
+							   1.0f / float(view_width),
+							   1.0f / float(view_height));
 
 		if (uint32_t(desc.clamp.desc.WMS) == CLAMPBits::CLAMP)
 		{
 			info.info.region.x = 0.0f;
-			info.info.region.z = float(info.view->get_view_width()) - 1.0f;
+			info.info.region.z = float(view_width) - 1.0f;
 		}
 		else if (uint32_t(desc.clamp.desc.WMS) == CLAMPBits::REGION_CLAMP)
 		{
@@ -1795,7 +1851,7 @@ uint32_t GSInterface::drawing_kick_update_texture(FBFeedbackMode feedback_mode, 
 		if (uint32_t(desc.clamp.desc.WMT) == CLAMPBits::CLAMP)
 		{
 			info.info.region.y = 0.0f;
-			info.info.region.w = float(info.view->get_view_height()) - 1.0f;
+			info.info.region.w = float(view_height) - 1.0f;
 		}
 		else if (uint32_t(desc.clamp.desc.WMT) == CLAMPBits::REGION_CLAMP)
 		{
@@ -3065,6 +3121,15 @@ void GSInterface::flush_pending_transfer(bool keep_alive)
         transfer_state.copy.host_data_size = transfer_state.host_to_local_payload.size() * sizeof(uint64_t);
         transfer_state.copy.host_data_size_offset = transfer_state.last_flushed_qwords * sizeof(uint64_t);
         transfer_state.copy.host_data_size_required = transfer_state.required_qwords * sizeof(uint64_t);
+        if (auto *packs = TextureReplacement::get())
+        {
+            const auto &copy = transfer_state.copy;
+            packs->host_write(copy.bitbltbuf.desc.DBP, copy.bitbltbuf.desc.DBW, copy.bitbltbuf.desc.DPSM,
+                              copy.trxpos.desc.DSAX, copy.trxpos.desc.DSAY,
+                              copy.trxreg.desc.RRW, copy.trxreg.desc.RRH,
+                              static_cast<const uint8_t *>(copy.host_data),
+                              copy.host_data_size_offset, copy.host_data_size);
+        }
         // Opaque source bytes are staged by the renderer; all format conversion,
         // swizzle, masks and transfer ordering run on the actual GPU timeline.
         tracker.mark_transfer_write(dst_rect);
@@ -4134,6 +4199,8 @@ void GSInterface::end_vram_write(size_t offset, size_t size)
 	page_rect.write_mask = UINT32_MAX;
 
 	renderer.end_host_write_vram_access();
+	if (auto *packs = TextureReplacement::get())
+		packs->invalidate_bytes(offset, size);
 	tracker.commit_host_write(page_rect);
 }
 
@@ -4255,6 +4322,11 @@ bool GSInterface::record_resident_context_clear(Vulkan::CommandBuffer& cmd,
     renderer.flush_submit(prefix,nullptr,false);
     PageRect pages{};pages.page_width=vram_size/PageSize;pages.page_height=1;
     pages.block_mask=UINT32_MAX;pages.write_mask=UINT32_MAX;
+    // Texture packs: the clear writes only its scissor of the frame buffer (the tracker marks all).
+    if(auto* packs=TextureReplacement::get())packs->invalidate(compute_page_rect(
+        c.frame.desc.FBP*PGS_BLOCKS_PER_PAGE,c.scissor.desc.SCAX0,c.scissor.desc.SCAY0,
+        c.scissor.desc.SCAX1-c.scissor.desc.SCAX0+1,c.scissor.desc.SCAY1-c.scissor.desc.SCAY0+1,
+        c.frame.desc.FBW,psm));
     tracker.mark_transfer_write(pages);
     renderer.record_resident_context_clear(cmd,clear,parameters);
     tracker.invalidate_texture_cache(render_pass.clut_instance);
@@ -4348,6 +4420,7 @@ void GSInterface::record_resident_image_upload_impl(Vulkan::CommandBuffer& cmd,
         renderer.flush_submit(prefix,nullptr,false);
     } else batch->command_=&cmd;
     auto destination=compute_page_rect(dbp,x,y,width,height,dbw,PSMCT32);
+    if(auto* packs=TextureReplacement::get())packs->invalidate(destination);
     tracker.mark_transfer_write(destination);
     renderer.record_resident_image_upload(cmd,image,program,dbp,dbw,x,y,width,height,
         payload,uint32_t(destinationPixel));

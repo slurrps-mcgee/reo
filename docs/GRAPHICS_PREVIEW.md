@@ -135,3 +135,17 @@ need no manual export or additional download after importing either supported
 game. A Release publish also included `Reo.GraphicsPreview.dll` with the exact
 hash of the built renderer. Cover/DVD artwork and background-video tooling have
 their own optional downloads; see [background preparation](LAUNCHER_BACKGROUND_VIDEOS.md).
+
+## Texture packs and image scaling in the preview
+
+The **Texture pack** choice above the preview caption shows Kevin with an installed
+pack. It follows the top pack enabled on the Texture packs page until a different
+pack, or **Original textures**, is picked there.
+
+`TexturePackPreview` reads Kevin's two TIM2 textures and computes their PCSX2
+replacement names. It uses the same XXH3 texture and palette hashes as the renderer.
+It then reads only those two PNGs from the pack, with no extraction, and swaps them
+into the scene. The NoBigDeal pack replaces both, at 1024 × 1024, in under 0.1 s.
+
+Image scaling (Bicubic or Lanczos) and Sharpening are applied to the preview frame in
+the same order as in the game's presenter. See [TEXTURE_PACKS.md](TEXTURE_PACKS.md).

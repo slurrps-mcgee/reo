@@ -6,6 +6,8 @@
     <Compile Include="../SlowdownAnalysis.cs" Link="Shared/SlowdownAnalysis.cs" />
     <Compile Include="../SlowdownTrace.cs" Link="Shared/SlowdownTrace.cs" />
     <Compile Include="../GraphicsOptions.cs" Link="Shared/GraphicsOptions.cs" />
+    <Compile Include="../TexturePacks.cs" Link="Shared/TexturePacks.cs" />
+    <Compile Include="../TexturePackPreview.cs" Link="Shared/TexturePackPreview.cs" />
     <Compile Include="../Cheats.cs" Link="Shared/Cheats.cs" />
     <Compile Include="../GameScenePreviewRenderer.cs" Link="Shared/GameScenePreviewRenderer.cs" />
     <Compile Include="../GlobalItemCatalogue.cs" Link="Shared/GlobalItemCatalogue.cs" />

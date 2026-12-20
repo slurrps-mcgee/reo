@@ -24,7 +24,11 @@ internal sealed record GraphicsOptions(bool Fullscreen, OutputSize Output, bool 
             // FPS cap above 60: camera-smoothed frames between game updates up to the cap
             // (unlimited = the renderer maximum, 360); 0 = one frame per guest vblank.
             ["REO_DISPLAY_RATE"] = settings.ResolvedFpsCap switch { 0 => "360", > 60 and var cap => Number(cap), _ => "0" },
-            ["REO_DISPLAY_FILTER"] = settings.LinearFilter ? "linear" : "nearest",
+            ["REO_DISPLAY_FILTER"] = settings.ResolvedImageScaling == "nearest" ? "nearest" : "linear",
+            ["REO_UPSCALE_FILTER"] = settings.ResolvedImageScaling is "bicubic" or "lanczos"
+                ? settings.ResolvedImageScaling : "off",
+            ["REO_SHARPENING"] = Number(settings.ResolvedSharpening),
+            ["REO_DITHERING"] = settings.Dithering ? "on" : "off",
             ["REO_WINDOW_WIDTH"] = Number(size.Width),
             ["REO_WINDOW_HEIGHT"] = Number(size.Height),
             ["REO_TEXTURE_FILTER"] = settings.TextureLinear ? "linear" : "original",

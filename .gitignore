@@ -139,3 +139,6 @@ desktop.ini
 /tools/ps2_debug/*.bin
 /launcher/tools/package-legacy-local.ps1
 /tools/parallel_gs_backend/resident_geometry/upstream/queue_control_body.inc
+
+# HD texture packs (PCSX2 format) dropped in beside the launcher; see docs/TEXTURE_PACKS.md.
+/texture-packs/

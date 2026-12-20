@@ -9,7 +9,8 @@ namespace Outbreak.Launcher;
 
 internal sealed record PreviewRenderOptions(int InternalResolution, bool TextureLinear, int Anisotropy,
     string AntiAliasing, string Aspect, bool Widescreen, string ScreenFit, bool LinearFilter,
-    int Brightness, double Gamma, int WindowWidth = 1280, int WindowHeight = 720, bool CoverPreview = false);
+    int Brightness, double Gamma, int WindowWidth = 1280, int WindowHeight = 720, bool CoverPreview = false,
+    string Scaling = "", int Sharpening = 0);
 
 internal sealed record PreviewFrame(int Width, int Height, byte[] Bgra, int RenderWidth, int RenderHeight);
 internal sealed record PreviewRenderTimings(double Background, double Animation, double Geometry, double Antialiasing, double Presentation);
@@ -366,21 +367,92 @@ internal sealed class GameScenePreviewRenderer {
         }
         bool neutral = options.Brightness == 100 && options.Gamma == 1;
         bool cover = options.CoverPreview;
+        // Same choices as present_upscale.glsl: Catmull-Rom (radius 2) or Lanczos 3, widened when
+        // the picture is drawn smaller than the rendered frame.
+        int kernel = options.Scaling switch { "bicubic" => 2, "lanczos" => 3, _ => 0 };
+        var kx = kernel == 0 ? null : KernelAxis(map.X0, map.Fx, renderWidth, width, kernel);
+        var ky = kernel == 0 ? null : KernelAxis(map.Y0, map.Fy, renderHeight, height, kernel);
+        int sharpen = Math.Clamp(options.Sharpening, 0, 7);
+        var scaled = new uint[width * height];
         Parallel.For(0, height, y => {
-            var destination = MemoryMarshal.Cast<byte, uint>(result.AsSpan());
             int row0 = map.Y0[y] * renderWidth, row1 = map.Y1[y] * renderWidth, fractionY = map.Fy[y];
             int nearestRow = map.NearestY[y] * renderWidth;
             for (int x = 0; x < width; x++) {
                 int index = y * width + x;
-                if (!cover && (!map.ValidX[x] || !map.ValidY[y])) { destination[index] = 0xff000000u; continue; }
-                uint pixel = options.LinearFilter
+                if (!cover && (!map.ValidX[x] || !map.ValidY[y])) { scaled[index] = 0xff000000u; continue; }
+                scaled[index] = kx != null ? KernelSample(source, kx[x], ky![y])
+                    : options.LinearFilter
                     ? LerpPacked(LerpPacked(source[row0 + map.X0[x]], source[row0 + map.X1[x]], map.Fx[x]),
                         LerpPacked(source[row1 + map.X0[x]], source[row1 + map.X1[x]], map.Fx[x]), fractionY)
                     : source[nearestRow + map.NearestX[x]];
+            }
+        });
+        Parallel.For(0, height, y => {
+            var destination = MemoryMarshal.Cast<byte, uint>(result.AsSpan());
+            for (int x = 0; x < width; x++) {
+                int index = y * width + x;
+                uint pixel = sharpen == 0 ? scaled[index] : Sharpen(scaled, width, height, x, y, sharpen);
                 destination[index] = neutral ? pixel : 0xff000000u | colorLut[pixel & 255] |
                     (uint)colorLut[(pixel >> 8) & 255] << 8 | (uint)colorLut[(pixel >> 16) & 255] << 16;
             }
         });
+        return result;
+    }
+    readonly record struct KernelTaps(int[] Offsets, float[] Weights);
+    static float KernelWeight(float x, int radius) {
+        x = MathF.Abs(x);
+        if (radius == 2)
+            return x < 1 ? 1.5f * x * x * x - 2.5f * x * x + 1 : x < 2 ? -.5f * x * x * x + 2.5f * x * x - 4 * x + 2 : 0;
+        if (x < 1e-5f) return 1;
+        if (x >= 3) return 0;
+        float px = MathF.PI * x;
+        return 3 * MathF.Sin(px) * MathF.Sin(px / 3) / (px * px);
+    }
+    static KernelTaps[] KernelAxis(int[] first, int[] fraction, int samples, int count, int radius) {
+        float ratio = Math.Clamp(samples / (float)count, 1, 2);
+        var taps = new KernelTaps[count];
+        for (int i = 0; i < count; i++) {
+            float centre = first[i] + fraction[i] / 256f;
+            int low = (int)MathF.Floor(centre - radius * ratio) + 1, high = (int)MathF.Floor(centre + radius * ratio);
+            var offsets = new int[high - low + 1]; var weights = new float[offsets.Length]; float total = 0;
+            for (int t = low; t <= high; t++) {
+                float w = KernelWeight((t - centre) / ratio, radius);
+                offsets[t - low] = Math.Clamp(t, 0, samples - 1); weights[t - low] = w; total += w;
+            }
+            for (int t = 0; t < weights.Length; t++) weights[t] /= total == 0 ? 1 : total;
+            taps[i] = new(offsets, weights);
+        }
+        return taps;
+    }
+    uint KernelSample(uint[] source, KernelTaps x, KernelTaps y) {
+        float r = 0, g = 0, b = 0;
+        for (int j = 0; j < y.Offsets.Length; j++) {
+            int row = y.Offsets[j] * renderWidth; float wy = y.Weights[j];
+            if (wy == 0) continue;
+            for (int i = 0; i < x.Offsets.Length; i++) {
+                float w = wy * x.Weights[i]; uint c = source[row + x.Offsets[i]];
+                r += w * (c >> 16 & 255); g += w * (c >> 8 & 255); b += w * (c & 255);
+            }
+        }
+        return 0xff000000u | (uint)Math.Clamp((int)(r + .5f), 0, 255) << 16 |
+            (uint)Math.Clamp((int)(g + .5f), 0, 255) << 8 | (uint)Math.Clamp((int)(b + .5f), 0, 255);
+    }
+    // Contrast adaptive sharpening, matching present_upscale.glsl, on the scaled picture.
+    static uint Sharpen(uint[] image, int width, int height, int x, int y, int level) {
+        uint At(int px, int py) => image[Math.Clamp(py, 0, height - 1) * width + Math.Clamp(px, 0, width - 1)];
+        uint centre = At(x, y), n = At(x, y - 1), s = At(x, y + 1), e = At(x + 1, y), w = At(x - 1, y);
+        float peak = -.125f + (-.2f + .125f) * (level - 1) / 6f;
+        uint result = 0xff000000u;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            float c = (centre >> shift & 255) / 255f, a = (n >> shift & 255) / 255f, b = (s >> shift & 255) / 255f,
+                d = (e >> shift & 255) / 255f, f = (w >> shift & 255) / 255f;
+            float lowest = MathF.Min(c, MathF.Min(MathF.Min(a, b), MathF.Min(d, f)));
+            float highest = MathF.Max(c, MathF.Max(MathF.Max(a, b), MathF.Max(d, f)));
+            float amount = MathF.Sqrt(Math.Clamp(MathF.Min(lowest, 1 - highest) / MathF.Max(highest, 1e-4f), 0, 1));
+            float weight = amount * peak;
+            float value = Math.Clamp((c + weight * (a + b + d + f)) / (1 + 4 * weight), 0, 1);
+            result |= (uint)(value * 255 + .5f) << shift;
+        }
         return result;
     }
     static uint LerpPacked(uint a, uint b, int weight) {

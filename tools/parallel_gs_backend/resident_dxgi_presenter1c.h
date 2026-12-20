@@ -591,7 +591,7 @@ private:
                         : std::strcmp(fit, "center") == 0  ? 2u
                         : std::strcmp(fit, "fill") == 0    ? 3u
                                                            : 0u;
-        return (ratio << 24u) | (mode << 26u);
+        return (ratio << 24u) | (mode << 26u) | reo_gpu_present::qualityFlags();
     }
     // The widescreen camera widens only 3D; movies are 4:3 pictures, so while one is
     // being decoded (either route) they are shown at 4:3 instead of stretched.

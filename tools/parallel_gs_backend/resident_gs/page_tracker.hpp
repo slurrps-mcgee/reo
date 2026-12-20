@@ -185,6 +185,8 @@ public:
 	void register_short_term_cached_texture(const PageRect *level_rects, uint32_t num_levels, Util::Hash hash);
 
 	Vulkan::ImageHandle find_cached_texture(Util::Hash hash) const;
+	// Texture packs: drop the cached original once its HD replacement is ready.
+	void forget_cached_texture(Util::Hash hash);
 
 	// If there are hazards, this returns UINT64_MAX. Must explicitly call mark_submission_timeline first.
 	uint64_t get_host_read_timeline(const PageRect &rect) const;

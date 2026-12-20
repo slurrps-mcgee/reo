@@ -58,7 +58,9 @@ public partial class MainWindow : Window {
             AppLayout.Packaged(root) ? Visibility.Collapsed : Visibility.Visible;
         WindowSize.ItemsSource = DisplayOptions.MenuSizes;
         WindowSize.SelectedItem = DisplayOptions.Size(settings.WindowSize);
-        Filter.SelectedIndex = settings.LinearFilter ? 0 : 1;
+        Filter.SelectedIndex = Array.IndexOf(Settings.ImageScalings, settings.ResolvedImageScaling);
+        Sharpening.SelectedIndex = Math.Max(0, Array.FindLastIndex(Settings.SharpeningLevels, level => level <= settings.ResolvedSharpening));
+        Dithering.SelectedIndex = settings.Dithering ? 0 : 1;
         AspectRatio.SelectedIndex = Math.Max(0, Array.IndexOf(DisplayOptions.AspectChoices,
             (settings.ResolvedAspect, settings.ResolvedWidescreen)));
         ScreenFit.SelectedIndex = Array.IndexOf(DisplayOptions.Fits, settings.ResolvedFit);
@@ -155,7 +157,7 @@ public partial class MainWindow : Window {
         RefreshBackgroundVideos();
         UpdateArtworkVisibility();
         foreach (string page in new[] { "Play", "Graphics", "Audio", "GameOptions", "Controller", "Saves", "Coop", "Mods",
-                                        "Cheats", "Setup", "Launcher", "Logs", "Developer" }) {
+                                        "Cheats", "TexturePacks", "Setup", "Launcher", "Logs", "Developer" }) {
             ((Control)FindName("Page" + page)).Visibility =
                 page == name ? Visibility.Visible : Visibility.Collapsed;
             var button = (Button)FindName("Nav" + page);
@@ -178,6 +180,10 @@ public partial class MainWindow : Window {
             RefreshOnlineUi();
         if (name == "Cheats")
             RefreshCheats();
+        if (name == "TexturePacks")
+            RefreshTexturePacks();
+        if (name == "Graphics")
+            RefreshPreviewTexturePacks();
         if (name == "Mods")
             RefreshMods();
         if (name == "Setup")
@@ -200,7 +206,10 @@ public partial class MainWindow : Window {
             return;
         if (WindowSize.SelectedItem is OutputSize outputSize)
             settings.WindowSize = Array.IndexOf(DisplayOptions.Sizes, outputSize);
-        settings.LinearFilter = Filter.SelectedIndex == 0;
+        settings.ImageScaling = Settings.ImageScalings[Math.Clamp(Filter.SelectedIndex, 0, Settings.ImageScalings.Length - 1)];
+        settings.LinearFilter = settings.ImageScaling != "nearest";
+        settings.Sharpening = Settings.SharpeningLevels[Math.Clamp(Sharpening.SelectedIndex, 0, Settings.SharpeningLevels.Length - 1)];
+        settings.Dithering = Dithering.SelectedIndex != 1;
         settings.VSync = VSync.SelectedIndex switch {
             1 => "off",
             2 => "adaptive",
