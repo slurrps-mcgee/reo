@@ -155,6 +155,18 @@ internal static class HeadlessChecks {
             Check(window.GetVisualDescendants().OfType<Avalonia.Controls.Control>().All(c=>double.IsFinite(c.Bounds.Width)&&double.IsFinite(c.Bounds.Height)),"Invalid control bounds: "+page);
             using var bitmap=window.CaptureRenderedFrame();Check(bitmap!=null,"Page did not render: "+page);bitmap!.Save(Path.Combine(output,page+".png"));
         }
+        // Controls > Button map: the guide follows the Control layout (ControlLayout.Buttons/Moves/Specials).
+        window.ShowPage("Controller");Dispatcher.UIThread.RunJobs();
+        var layoutPicker=Control<ComboBox>("ControlLayoutPicker");int savedLayout=layoutPicker.SelectedIndex;
+        foreach(var (index,name) in new[]{(0,"original"),(1,"modern")}) {
+            layoutPicker.SelectedIndex=index;Dispatcher.UIThread.RunJobs();
+            Check((Control<TextBlock>("ControlGuideTitle").Text??"").Contains(index==1?"Modern":"Original"),"The Button map guide does not follow the layout: "+name);
+            Check(Control<StackPanel>("ControlGuideButtons").Children.Count==ControlLayout.Buttons(index==1).Count&&
+                  Control<StackPanel>("ControlGuideSpecials").Children.Count==8,"The Button map guide is incomplete: "+name);
+            Control<Control>("ControlGuidePanel").BringIntoView();Dispatcher.UIThread.RunJobs();
+            using var guide=window.CaptureRenderedFrame();guide!.Save(Path.Combine(output,"Controller-guide-"+name+".png"));
+        }
+        layoutPicker.SelectedIndex=savedLayout;Dispatcher.UIThread.RunJobs();
         // Game options (below Audio) owns "Start at the main menu"; switching it off keeps the intros.
         window.ShowPage("GameOptions");Dispatcher.UIThread.RunJobs();
         var skipIntro=Control<CheckBox>("SkipIntro");

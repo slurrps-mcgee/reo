@@ -910,6 +910,7 @@ struct Pad2Feeder {
     struct Press {
         double t, hold;
         uint16_t mask;
+        uint8_t stick = 0;  // left stick (checks): bit 0 up, 1 down, 2 left, 3 right
     };
     std::vector<Press> script;
     std::atomic<uint16_t> lastPressed{0}; // for the debug panel
@@ -949,11 +950,17 @@ void pad2ParseScript() {
         size_t b = 0;
         while (b <= btns.size()) {
             size_t pl = btns.find('+', b);
-            pr.mask |=
-                pad2ButtonBit(btns.substr(b, pl == std::string::npos ? std::string::npos : pl - b));
+            const std::string name = btns.substr(b, pl == std::string::npos ? std::string::npos : pl - b);
+            // LUP / LDOWN / LLEFT / LRIGHT push the left stick fully (with
+            // REO_PAD_SCRIPT_AS_CONTROLLER, through the control layout).
+            if (name == "LUP") pr.stick |= 1;
+            else if (name == "LDOWN") pr.stick |= 2;
+            else if (name == "LLEFT") pr.stick |= 4;
+            else if (name == "LRIGHT") pr.stick |= 8;
+            else pr.mask |= pad2ButtonBit(name);
             b = (pl == std::string::npos) ? btns.size() + 1 : pl + 1;
         }
-        if (pr.mask)
+        if (pr.mask || pr.stick)
             g_pad2.script.push_back(pr);
     }
     fprintf(stderr, "[PAD2] script: %zu presses\n", g_pad2.script.size());
@@ -1415,8 +1422,16 @@ uint16_t pad2TestRoute(uint8_t* rd, double now) {
                 return 0;
             }
         }
-        else if (target == 4 && character)
-            button = pad2ButtonBit("CROSS"); // 584D90: original character idle/timer gate
+        else if (target == 4 && character) {
+            // REO_TEST_CHARACTER=N (0-7): Right N times on the character screen, then confirm.
+            static int rightsLeft = []() {
+                const char* v = std::getenv("REO_TEST_CHARACTER");
+                const int n = v ? std::atoi(v) : 0;
+                return n > 0 && n < 8 ? n : 0;
+            }();
+            if (rightsLeft > 0) { --rightsLeft; button = pad2ButtonBit("RIGHT"); }
+            else button = pad2ButtonBit("CROSS"); // 584D90: original character idle/timer gate
+        }
         else if (target == 4 && scenarioOption && *scenarioOption && hasSelection &&
                  (selectionState & 0xFFFFu) == 0x030Au)
             button = pad2ButtonBit("CROSS"); // 586690: unlocked-mode confirmation, retain default
@@ -1547,7 +1562,7 @@ uint16_t pad2TestRoute(uint8_t* rd, double now) {
     }
     if (!button)
         return 0;
-    if (++attempts > (target >= 6 ? 50u : target == 4 ? 20u : 12u)) {
+    if (++attempts > (target >= 6 ? 50u : target == 4 ? 28u : 12u)) {
         fprintf(stderr, "[TEST-ROUTE] input retry limit t=%.3f; automatic input disabled\n", now);
         done = true;
         return 0;
@@ -1557,6 +1572,34 @@ uint16_t pad2TestRoute(uint8_t* rd, double now) {
     fprintf(stderr, "[TEST-ROUTE] t=%.3f press=%04x state=%06x attempt=%u\n", now, button, state,
             attempts);
     return button;
+}
+
+// Diagnostics (REO_ACTOR_LOG=1, File #1): the player's character id and its action bytes
+// (record +0x8..+0x17: stance +8, substate +9) and Pot-Shot state (+0xBA5) each time they
+// change; used to check that every character's special actions start.
+void pad2ActorLog(uint8_t* rd, double now) {
+#if defined(REO_GAME_FILE2)
+    (void)rd; (void)now;
+#else
+    static const bool on = [] { const char* v = std::getenv("REO_ACTOR_LOG"); return v && *v == '1'; }();
+    if (!on || !rd) return;
+    const int player = reo::hud::current_player.load(std::memory_order_relaxed);
+    if (player < 0) return;
+    const uint32_t actor = 0x4a5c30u + uint32_t(player) * 0x10e0u;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    static uint8_t last[17]{};
+    static bool have = false;
+    uint8_t now_bytes[17];
+    for (unsigned i = 0; i < 16; ++i) now_bytes[i] = byte(actor + 8 + i);
+    now_bytes[16] = byte(actor + 0xba5);  // Pot-Shot state (9 = armed)
+    if (have && !std::memcmp(last, now_bytes, sizeof last)) return;
+    std::memcpy(last, now_bytes, sizeof last); have = true;
+    char hex[40];
+    for (unsigned i = 0; i < 16; ++i) std::snprintf(hex + i * 2, 3, "%02x", now_bytes[i]);
+    std::fprintf(stderr, "[ACTOR] t=%.3f slot=%d id=%u hp=%d bytes8=%s potshot=%u\n", now, player,
+                 unsigned(byte(actor + 0xb98)), int(int16_t(byte(actor + 0x544) | byte(actor + 0x545) << 8)), hex,
+                 unsigned(now_bytes[16]));
+#endif
 }
 
 // Opt-in test steering through the original analog-input path. The target is
@@ -2721,9 +2764,12 @@ void pad2FeederLoop() {
             const double now =
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - g_pad2.t0).count();
             uint16_t pressed = 0, scripted = 0;
+            uint8_t scriptedStick = 0;
             for (const auto& pr : g_pad2.script)
-                if (now >= pr.t && now < pr.t + pr.hold)
+                if (now >= pr.t && now < pr.t + pr.hold) {
                     scripted |= pr.mask;
+                    scriptedStick |= pr.stick;
+                }
             // REO_PAD_SCRIPT_AS_CONTROLLER=1 (runtime checks): the script presses controller
             // buttons, so they pass through the control layout like a real controller.
             static const bool scriptAsController = [] {
@@ -2746,6 +2792,12 @@ void pad2FeederLoop() {
                 if (scriptAsController) {
                     controller.buttons = uint16_t(controller.buttons & ~scripted);
                     merged.buttons = uint16_t(merged.buttons & ~scripted);
+                    if (scriptedStick) {
+                        const uint8_t y = (scriptedStick & 1) ? 0x00 : (scriptedStick & 2) ? 0xff : 0x80;
+                        const uint8_t x = (scriptedStick & 4) ? 0x00 : (scriptedStick & 8) ? 0xff : 0x80;
+                        controller.left_x = merged.left_x = x;
+                        controller.left_y = merged.left_y = y;
+                    }
                 }
                 hostPad = merged;
                 layout = pad2ApplyLayout(controller, hostPad, routeRam);
@@ -2761,6 +2813,7 @@ void pad2FeederLoop() {
             };
             // HUD (Game options > HUD): read on this thread, drawn by the presenter.
             reo::hud::update(routeRam, pad2InPlay(routeRam));
+            pad2ActorLog(routeRam, now);
             pressed |= pad2TestRoute(routeRam, now);
             pressed |= pad2SkipIntro(routeRam, now);
             pressed |= pad2NetworkVeil(routeRam, now);
@@ -2791,7 +2844,7 @@ void pad2FeederLoop() {
                     }
                 }
             }
-            if (scriptAsController && !hostRead && scripted) {
+            if (scriptAsController && !hostRead && (scripted || scriptedStick)) {
                 reo::DualShock2State idle;
                 idle.reset();
                 readHost(idle, idle);

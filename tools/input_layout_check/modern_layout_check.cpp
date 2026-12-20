@@ -53,15 +53,51 @@ int main() {
         r = once(L2 | R2);
         check(r.game.pressed == (R1 | CROSS), "RT fires while LT aims");
         r = once(R1);
-        check(r.game.pressed == R1 && r.camera == 0 && r.game_aim, "RB aims with the game's targeting");
+        check(r.game.pressed == R2 && r.camera == 0 && r.game_aim, "RB is the forward stance (R2)");
         r = once(R1 | R2);
-        check(r.game.pressed == (R1 | CROSS) && r.game_aim, "RT fires while RB aims");
+        check(r.game.pressed == (R2 | CROSS) && r.game_aim, "RT attacks in the forward stance");
+        r = once(L2 | CIRCLE);
+        check(r.game.pressed == (R1 | CIRCLE), "LT + B: special action from the aim stance (R1 + Circle)");
+        r = once(R1 | CIRCLE);
+        check(r.game.pressed == (R2 | CIRCLE), "RB + B: special action from the forward stance (R2 + Circle)");
+        r = once(L2 | R1);
+        check(r.game.pressed == R1, "LT and RB together: the aim stance only");
         r = once(L1);
         check(r.game.pressed == L2, "LB changes the call set when not aiming");
         r = once(L1 | L2);
         check(r.game.pressed == (L1 | R1), "LB switches target while aiming");
         r = once(R3);
-        check(r.game.pressed == 0 && r.camera == 0, "R3 is never sent to the game");
+        check(r.game.pressed == 0 && r.camera == 0, "R3 alone is never sent to the game");
+        Pad back_turn; back_turn.pressed = CIRCLE; back_turn.left_y = 0xff;
+        State bs; Options bo; bo.enabled = true;
+        r = translate(back_turn, bs, bo, true);
+        check(r.game.pressed == CIRCLE && r.game.left_y == 0xff, "stick back + B: quick turn (Down + Circle)");
+    }
+    {   // LB: a tap alone is the Wait call (R3); held with the D-pad or R3, the second call set.
+        State s; Options o; o.enabled = true;
+        Pad lb; lb.pressed = L1; Pad none;
+        auto r = translate(lb, s, o, true);
+        check(r.game.pressed == L2, "LB press holds L2");
+        r = translate(none, s, o, true);
+        check(r.game.pressed == R3 && r.camera == 0, "LB tap alone: Wait call (R3)");
+        for (unsigned i = 0; i < camera_pulse_samples; ++i) r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "the Wait press ends");
+        Pad lb_up = lb; lb_up.pressed = L1 | UP;
+        r = translate(lb_up, s, o, true);
+        check(r.game.pressed == L2 && r.game.right_y == 0x00, "LB + D-pad: second call set (L2 + right stick)");
+        r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "a call with LB is not also a Wait");
+        Pad lb_r3 = lb; lb_r3.pressed = L1 | R3;
+        r = translate(lb_r3, s, o, true);
+        check(r.game.pressed == (L2 | R3) && r.camera == 0, "LB + R3: the game's L2 + R3, not the camera");
+        translate(none, s, o, true);
+        for (unsigned i = 0; i < r3_hold_samples; ++i) r = translate(lb, s, o, true);
+        r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "a long LB hold is not a Wait");
+        Pad aim_lb; aim_lb.pressed = L1 | L2;
+        translate(aim_lb, s, o, true);
+        r = translate(none, s, o, true);
+        check(r.game.pressed == 0, "LB while aiming (switch target) is not a Wait");
     }
     {   // R3: a tap recentres the camera; holding it switches the view once.
         State s; Options o; o.enabled = true;
@@ -140,12 +176,21 @@ int main() {
         check(translate(moving, s, o, true).game.pressed == CIRCLE, "then sprints when moving");
         translate(click, s, o, true);
         check(translate(moving, s, o, true).game.pressed == 0, "a second click stops sprinting");
+        translate(click, s, o, true);
+        Pad aim_moving = moving; aim_moving.pressed = L2;
+        check(translate(aim_moving, s, o, true).game.pressed == R1, "aiming while sprinting: no Circle (no special action)");
+        check(translate(moving, s, o, true).game.pressed == 0 && !s.sprinting, "aiming ends the sprint");
+        translate(click, s, o, true);
+        Pad quick_moving = moving; quick_moving.pressed = R2;
+        check(!(translate(quick_moving, s, o, true).game.pressed & CIRCLE), "quick attack while sprinting: no Circle");
     }
     {   // Sprint hold.
         State s; Options o; o.enabled = true; o.sprint_hold = true;
         Pad moving; moving.left_x = 0xff;
         Pad hold = moving; hold.pressed = L3;
         check(translate(hold, s, o, true).game.pressed == CIRCLE, "hold L3 sprints");
+        Pad hold_aim = hold; hold_aim.pressed = L3 | L2;
+        check(translate(hold_aim, s, o, true).game.pressed == R1, "hold L3 while aiming: no Circle");
         check(translate(moving, s, o, true).game.pressed == 0, "releasing L3 walks");
     }
     {   // D-pad calls drive the game's right stick; the D-pad itself is not sent.

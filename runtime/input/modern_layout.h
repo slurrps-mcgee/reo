@@ -5,18 +5,22 @@
 // puts A on Cross, B on Circle, X on Square, Y on Triangle, LB/RB on L1/R1, LT/RT on L2/R2), into
 // the original game's buttons:
 //
-//   A        Cross     interact            Start    Triangle  map
-//   B        Circle    cancel / put down   Back     Select    tap: options (pauses)
-//   X        L1        reload                       Square    hold: ad-lib line
-//   Y        Start     status (items)
-//   LT       R1        aim (the camera aims: free aim)
-//   RT       Cross     fire while aiming; alone, one quick attack or shot at the nearest enemy
+//   A        Cross     interact / confirm  Start    Triangle  map
+//   B        Circle    cancel / put down; held while moving: run; with the stick back: quick
+//                      turn; while aiming (LT or RB): the character's special action
+//   X        L1        reload                       Back     Select    tap: options (pauses)
+//   Y        Start     status (items)                        Square    hold: ad-lib line
+//   LT       R1        aim stance (the camera aims: free aim, or Auto aim's nearest enemy)
+//   RB       R2        forward stance: aim where the character faces (the stick tilts the aim)
+//   RT       Cross     attack while aiming; alone, one quick attack or shot at the nearest enemy
 //                      per press (R1 until the aim is up, then Cross, then the weapon goes down)
-//   RB       R1        aim at the nearest enemy (the game's own targeting)
-//   LB       L1 while aiming (switch target), L2 otherwise (change call set)
-//   L3       Circle    sprint: click to toggle (until the left stick centres) or hold
-//   R3       -         camera: tap = camera behind you, hold = third / first person
-//   D-pad    right stick  calls (the game's right-stick commands)
+//   LB       L1 while aiming (switch target); otherwise L2 held (second call set with the
+//            D-pad), and a tap on its own is the Wait call (R3)
+//   L3       Circle    sprint: click to toggle (until the left stick centres) or hold; never
+//                      while aiming, so it cannot start a special action
+//   R3       -         camera: tap = camera behind you, hold = third / first person; with LB
+//                      held, the game's R3 (the second set's Wait)
+//   D-pad    right stick  calls: up Go, down Come on, left Help, right Thanks
 //   Right stick: the modern camera; with the fixed camera, it turns the aim while aiming.
 //
 // Original (or no REO_CONTROL_LAYOUT) leaves every sample unchanged.
@@ -58,6 +62,9 @@ struct State {
     unsigned r3_samples = 0;            // samples R3 has been held
     bool r3_used = false;               // this hold already switched the view
     unsigned recentre_pulse = 0, view_pulse = 0;  // samples left of a camera button press
+    unsigned lb_samples = 0;            // samples LB has been held without aiming
+    bool lb_used = false;               // this hold made a call (D-pad or R3) or aimed
+    unsigned wait_pulse = 0;            // samples left of the game's R3 (Wait call)
 };
 struct Result {
     Pad game;                   // what the game reads
@@ -101,8 +108,21 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     if (held(SQUARE)) out |= L1;
     if (held(TRIANGLE)) out |= START;
     if (held(START)) out |= TRIANGLE;
-    if (aiming) out |= R1;
+    if (lt) out |= R1;              // aim stance
+    else if (rb) out |= R2;         // forward stance
     if (lb) out |= aiming ? L1 : L2;
+    // LB without aiming: held, the second call set (L2 with the D-pad or R3); a tap on its own
+    // (released before r3_hold_samples, nothing else used) is the Wait call (R3).
+    const bool dpad = held(UP) || held(DOWN) || held(LEFT) || held(RIGHT);
+    if (lb) {
+        ++s.lb_samples;
+        if (aiming || dpad || held(R3)) s.lb_used = true;
+    } else {
+        if (s.lb_samples && !s.lb_used && s.lb_samples < r3_hold_samples) s.wait_pulse = camera_pulse_samples;
+        s.lb_samples = 0; s.lb_used = false;
+    }
+    if (lb && !aiming && held(R3)) out |= R3;
+    if (s.wait_pulse) { --s.wait_pulse; out |= R3; }
     bool quick_attack = false;
     if (rt && aiming) {
         out |= CROSS;
@@ -125,8 +145,10 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     } else {
         s.quick_attack_samples = 0; s.quick_attack_fired = 0;
     }
-    // Sprint: Circle while the left stick moves the character.
+    // Sprint: Circle while the left stick moves the character. Never in a stance or a quick
+    // attack: there Circle is the special action (Mark's guard, Jim's play dead, ...).
     const bool l3 = held(L3), moving = deflected(in.left_x, in.left_y);
+    const bool stance = (out & (R1 | R2)) != 0;
     if (o.sprint_hold) s.sprinting = l3;
     else {
         // A click starts (or stops) sprinting; it ends when the stick centres after moving.
@@ -135,7 +157,8 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
         if (s.sprinting && s.sprint_moved && !moving) s.sprinting = false;
     }
     s.previous_l3 = l3;
-    if (s.sprinting && moving) out |= CIRCLE;
+    if (stance && !o.sprint_hold) s.sprinting = false;
+    if (s.sprinting && moving && !stance) out |= CIRCLE;
     // Calls: the D-pad drives the game's right stick.
     g.right_x = held(LEFT) ? 0x00 : held(RIGHT) ? 0xff : 0x80;
     g.right_y = held(UP) ? 0x00 : held(DOWN) ? 0xff : 0x80;
@@ -156,7 +179,8 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     if (s.adlib_pulse) { --s.adlib_pulse; out |= SQUARE; }
     g.pressed = out;
     // R3: a tap recentres the camera behind the character; held, it switches the view once.
-    if (held(R3)) {
+    // With LB held it is the game's R3 (above) and the camera ignores it.
+    if (held(R3) && !(lb && !aiming)) {
         if (++s.r3_samples >= r3_hold_samples && !s.r3_used) { s.r3_used = true; s.view_pulse = camera_pulse_samples; }
     } else {
         if (s.r3_samples && !s.r3_used) s.recentre_pulse = camera_pulse_samples;

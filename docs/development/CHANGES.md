@@ -290,3 +290,36 @@ PCSX2 (such as the NoBigDeal pack for File #1) should load from the launcher.
 
 **Not tested yet:**
 - the Windows and macOS presenters.
+
+## PR #12: controls guide, every original action in Modern, every character's special action
+
+**Why:** the user asked for the Controls page to explain each button and switch between Original
+and Modern, and for Modern to cover every original action, including every character's special
+action, without overlaps.
+
+**How:**
+- **Audit** against the original manual's controls: Modern had no forward stance (R2) and no
+  Wait call (R3), and L3 sprint held Circle even while aiming, so pulling LT while sprinting
+  started the special action.
+- `runtime/input/modern_layout.h`: RB sends R2 (the forward stance; RB used to send R1, which LT
+  with Auto aim covers). LT + B and RB + B pass R1/R2 + Circle. LB without aiming holds L2; a tap
+  on its own (shorter than the R3 hold, no D-pad or R3 meanwhile) sends an R3 press, the Wait call,
+  and LB + R3 sends the game R3 instead of the camera. Sprint never adds Circle while R1 or R2 is
+  held, and aiming ends a toggled sprint.
+- **Character tests**: `REO_TEST_CHARACTER=N` presses Right N times on the character screen;
+  `REO_ACTOR_LOG=1` logs the player's record `+0x8..+0x17` and character id (`+0xB98`) on each
+  change; pad scripts take `LUP/LDOWN/LLEFT/LRIGHT`. One script per layout ran every character
+  through: special action from each stance, held B, mashed B, the Wait call, the quick turn and
+  the forward-stance low attack. Each Modern run is compared with the same moves on the Original
+  buttons.
+- **Guide**: `ControlLayout.Buttons / Moves / Specials` (one list per layout) fill the Button
+  map tab's guide in `MainWindow.ControlLayout.cs`; `ControlLayoutTests` checks every button and
+  character is covered.
+- **Results**: every character (ids 0-7) started its special action (substates `0x14`-`0x1b`)
+  from LT + B and RB + B, held and mashed, with the same states as R1/R2 + Circle on the Original
+  buttons. Quick turn and the forward-stance low attack match. An LB tap gave the same call and
+  gesture states as R3. Kevin's Pot-Shot armed (`+0xBA5` = 9) in the RB forward stance and fired
+  with RT. Mark's guard and quick turn also work in first person.
+
+**Checked:** layout check (95), keyboard check (67), cross-tests, reference check, headless check
+(guide pictures for both layouts), publication audit, repository check, runtime checks above.
