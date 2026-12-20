@@ -97,10 +97,17 @@ How each of these was built, PR by PR, is in
 
 ## HD texture packs and 4K output
 
-> A new **Texture packs** page (below Cheats) loads PCSX2-format HD texture packs. Import
-> a `.zip` or a folder, or drop zips into the texture packs folder; there's no need to
-> unzip them. You can choose packs and their order for each game, and **Graphics**
-> previews Kevin with the selected pack.
+> A new **Texture packs** page (below Cheats) loads PCSX2-format HD texture packs, such as
+> the NoBigDeal pack for File #1.
+>
+> * **No unzipping:** import a `.zip` or a folder, or drop zips into the texture packs
+>   folder. The game reads images straight from the zip as it needs them.
+> * **Per game:** choose which packs each game uses and their priority.
+> * **Preview:** **Graphics** shows Kevin with the selected pack.
+> * **Same names as PCSX2:** packs made for PCSX2 work unchanged. In a 20-second check in
+>   J's Bar, 91% of the textures the game looked up were found in the NoBigDeal pack.
+> * **Not replaced yet:** partly used textures (drawn from a clamped region), textures
+>   with mipmaps and GPU-drawn effects keep their original look.
 >
 > **Graphics** adds:
 >

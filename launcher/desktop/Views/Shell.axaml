@@ -1064,6 +1064,7 @@
                 </WrapPanel>
                 <ProgressBar x:Name="TexturePackProgress" Height="4" Minimum="0" Maximum="100" Margin="0,6,0,6" Foreground="{StaticResource Accent}" IsVisible="false" />
                 <compat:Rc1TextBlock Text="Packs use the PCSX2 texture replacement layout (SERIAL/replacements/*.png), so PCSX2 packs work as they are. Drop .zip packs into the texture packs folder; there is no need to unzip them. When two packs replace the same texture, the one higher in the list wins. Graphics shows Kevin with the selected pack. Changes apply on the next launch." FontSize="14" TextWrapping="Wrap" Margin="0,3,0,0" Classes="Hint" />
+                <compat:Rc1TextBlock x:Name="TexturePackLimits" Text="Not replaced yet: textures the game only partly uses (drawn from a clamped region), textures with mipmaps, and effects the GPU draws. These keep their original look." FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0" Classes="Hint" />
               </StackPanel>
             </StackPanel>
             <StackPanel x:Name="PageLauncher" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">

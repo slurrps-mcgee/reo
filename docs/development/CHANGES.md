@@ -281,6 +281,12 @@ PCSX2 (such as the NoBigDeal pack for File #1) should load from the launcher.
   game by linking the game's own object into a small driver. `XXH_FORCE_MEMORY_ACCESS 0`
   (memcpy loads) fixes it at every optimisation level, with clang and GCC.
 
+**Partly used textures, left for later:**
+- Every `region` skip in the J's Bar check came from one small 4-bit texture (32 × 32,
+  clamped to 20 × 20) that the game re-uploads constantly. Everything else was looked up.
+- Looking these up by the whole texture and sampling the replacement in whole-texture
+  units froze the game about 17 seconds in. The change was reverted, and the Texture packs
+  page now lists them as not replaced yet.
+
 **Not tested yet:**
-- partly used textures (`region` in the statistics) are not replaced;
 - the Windows and macOS presenters.

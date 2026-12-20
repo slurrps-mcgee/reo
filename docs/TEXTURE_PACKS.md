@@ -65,6 +65,35 @@ Choosing packs:
 preview starts on the top enabled pack. You can switch it to another pack, or to
 **Original textures** to compare.
 
+### Why packs stay zipped
+
+Nothing needs to be unzipped or installed. The game reads PNGs straight out of the zip:
+
+* At start-up it reads only the zip's file directory: 4,025 names from the 3.3 GB
+  NoBigDeal pack in under 0.1 s.
+* An image is read from the zip the first time the game draws that texture, on a worker
+  thread. The original texture shows until it is ready.
+* PNG files are already compressed, so extracting would gain almost nothing. In the
+  NoBigDeal pack, 1,944 of 4,074 images are stored uncompressed in the zip, and the
+  whole pack is only 2% smaller zipped than unzipped. Extracting would mean a second
+  3.3 GB copy on disk.
+* Folder packs work too (**Import folder**), for packs that come unzipped or that you
+  are editing.
+
+### Compared with PCSX2
+
+The format is the same, so a pack made for PCSX2 works here unchanged, and the names this
+renderer computes match PCSX2's.
+
+| | PCSX2 | This port |
+| --- | --- | --- |
+| Where packs go | Extracted into `textures/<SERIAL>/replacements/` | A `.zip` or folder on the Texture packs page; `<SERIAL>/replacements/` inside it |
+| Turning it on | Graphics > Texture Replacement > Load Textures | Use texture packs (on by default) |
+| Several packs | One folder; files are merged by hand | Any number, each enabled per game, in priority order |
+| Loading | On demand, optionally asynchronous; Precache loads every image at start | On demand on a worker thread; no precache |
+| Partly used (region) textures | Supported (`-r` names) | Not yet (see Limits) |
+| Mipmapped textures | Replaced, mipmaps generated | Not yet |
+
 ### How the renderer applies a pack
 
 The launcher passes the enabled packs to the game in two variables:
@@ -110,15 +139,22 @@ The game log (`stderr.log` of the session) shows:
 | `palette_or_format_differs` | The texture is in a pack, under another palette or format |
 | `unknown_vram`, `palette_unknown` | Drawn by the GPU, so the CPU copy cannot name it |
 | `other_format` | A format no pack uses |
-| `skipped: region` | Only part of the texture is used (see below) |
+| `skipped: region` | Partly used texture, not replaced yet (see Limits) |
 
 ### Limits
 
-These textures are never replaced:
+These textures are not replaced yet and keep their original look. The launcher's
+Texture packs page says so too.
 
-* **Partly used textures.** parallel-gs caches only the part of a texture that a draw
-  samples, while pack names cover the whole texture. In J's Bar (File #1) these are the
-  largest group: about half of the lookups in a 20-second check.
+* **Partly used textures.** These are drawn from a clamped region of a texture, or with
+  region repeat. parallel-gs caches only that region, while pack names cover the whole
+  texture.
+  * In a 20-second check in J's Bar (File #1), every one of these skips came from a
+    single small 4-bit texture (32 × 32, clamped to 20 × 20) that the game re-uploads
+    constantly. All the other textures were looked up, and 91% were found in the pack.
+  * A first attempt to replace them (sampling the whole-texture image through the clamp)
+    froze the game a few seconds into play. It was reverted, and these textures are
+    left alone for now.
 * **Textures with mipmaps.**
 * **Textures sampled through a region repeat.**
 * **Textures read back from render targets** (feedback, post effects).

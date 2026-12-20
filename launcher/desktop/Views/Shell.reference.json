@@ -474,7 +474,8 @@
     "ImportTexturePackButton",
     "ImportTexturePackFolderButton",
     "OpenTexturePackFolderButton",
-    "ReloadTexturePacksButton"
+    "ReloadTexturePacksButton",
+    "TexturePackLimits"
   ],
   "pageCopy": {
     "PagePlay": [
@@ -625,7 +626,8 @@
     "PageTexturePacks": [
       "HD texture packs",
       "Use texture packs",
-      "Packs use the PCSX2 texture replacement layout (SERIAL/replacements/*.png), so PCSX2 packs work as they are. Drop .zip packs into the texture packs folder; there is no need to unzip them. When two packs replace the same texture, the one higher in the list wins. Graphics shows Kevin with the selected pack. Changes apply on the next launch."
+      "Packs use the PCSX2 texture replacement layout (SERIAL/replacements/*.png), so PCSX2 packs work as they are. Drop .zip packs into the texture packs folder; there is no need to unzip them. When two packs replace the same texture, the one higher in the list wins. Graphics shows Kevin with the selected pack. Changes apply on the next launch.",
+      "Not replaced yet: textures the game only partly uses (drawn from a clamped region), textures with mipmaps, and effects the GPU draws. These keep their original look."
     ],
     "PageLauncher": [
       "Launcher",
