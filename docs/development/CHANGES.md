@@ -323,3 +323,31 @@ action, without overlaps.
 
 **Checked:** layout check (95), keyboard check (67), cross-tests, reference check, headless check
 (guide pictures for both layouts), publication audit, repository check, runtime checks above.
+
+## PR #13: removing a texture pack closes the launcher
+
+**Why:** the user reported that removing a texture pack crashed the launcher.
+
+**How:**
+- **Cause**, reproduced in a small console program on Linux: `TexturePacks.Remove` called
+  Microsoft.VisualBasic's `DeleteFile(..., SendToRecycleBin)`, which throws
+  `PlatformNotSupportedException` ("UI not available for copy or move") outside Windows. The
+  page only caught `IOException`, and the handler is `async void`, so the exception ended the
+  launcher. Mods' Delete had the same call.
+- `PlatformServices.Recycle(path)`: the Recycle Bin on Windows, the Trash elsewhere (macOS
+  `reo_trash_path`, Linux `gio trash`). Every failure comes back as an `IOException`, so the
+  pages' existing catch shows it in the status line. Texture packs, Mods and Memory cards all
+  use it.
+- `PlatformServices.TrashFreedesktop`: when `gio` is not installed, the item is moved to
+  `$XDG_DATA_HOME/Trash/files` with a `.trashinfo` record (original path, date), so the
+  desktop's Trash can restore it. A second item with the same name gets a `.2` suffix.
+
+**Checked:**
+- `TexturePacks.Remove` on a dummy zip in the real texture packs folder: before, the exception
+  above; after, the zip is in the Trash with its restore record.
+- Cross-tests (2063, five new for the Trash fallback: folder, file, restore record, name clash,
+  missing item), keyboard check (67), layout check, reference check, headless check, publication
+  audit.
+
+**Not tested:** Windows and macOS (the Windows path is unchanged; macOS now goes through the
+same Trash call memory cards already used).

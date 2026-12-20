@@ -218,16 +218,7 @@ public static class TexturePacks {
         if (!file && !Directory.Exists(path)) throw new IOException("The texture pack was already removed.");
         if ((file ? File.GetAttributes(path) : new DirectoryInfo(path).Attributes).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("Cannot remove a texture pack through a symbolic link.");
-        if (file)
-            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
-        else
-            Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+        PlatformServices.Recycle(path);
         if (settings.EnabledTexturePacks != null)
             foreach (var list in settings.EnabledTexturePacks.Values)
                 list?.RemoveAll(name => name.Equals(pack.Name, StringComparison.OrdinalIgnoreCase));

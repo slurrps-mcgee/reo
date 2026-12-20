@@ -40,10 +40,7 @@ public static partial class Mods {
         catch { Restore(); throw; }
         try {
             if (path != null && File.Exists(path))
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
-                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                    Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+                PlatformServices.Recycle(path);
         } catch {
             Restore();
             if (changed) settings.Save();
