@@ -351,3 +351,36 @@ action, without overlaps.
 
 **Not tested:** Windows and macOS (the Windows path is unchanged; macOS now goes through the
 same Trash call memory cards already used).
+
+## PR #14: 60 fps frame dips and item menu lag
+
+**Why:** the user saw serious frame dips, asked whether memory was leaking, and found the
+item menu laggy when selecting and moving the cursor.
+
+**How:**
+- **Measured first** (details and tables in
+  `docs/native-gameplay/FRAME_DECOUPLING.md`, "Busy scenes hold a steady 30"): 120 s room
+  soaks at 1× and 4×, with and without the texture pack, at 30 and 60 fps, and an item menu
+  pad script. RSS and GPU memory level off, so there is no leak. At 30 fps frames are on
+  time. At 60 fps busy frames wait 10–12 ms for the VIF1/VU1 path, miss the vblank and take
+  the 30 Hz step, so the picture alternates 16.7 and 33.3 ms frames. The item menu adds
+  hundreds of VIF1 kicks a second and is the worst case.
+- `runtime/timer/game_rate_hold.h`: `reo::game_rate::Pacer` decides each update's step and
+  flip interval. Six or more missed vblanks in the last 60 updates start a 2 s hold at the
+  original 30 Hz pacing (step 1, flip interval 1). A scene that fails again soon after
+  holds twice as long, up to 8 s; 20 s of calm resets it. Header-only, no game state.
+- `recomp/reo_bootstrap.cpp` `reo_game_rate::service` uses it for File #1 (File #2 keeps
+  the per-update choice) and logs `held-30` and `holds` in `[GAME-RATE-STATS]`.
+- FPS cap tooltip says what 60 does in a busy scene.
+
+**Checked:**
+- `tools/game_rate_check` (new, 15 checks: light scene, rare miss, judder starts a hold,
+  hold ends, back-off and reset, vblank counter wrap), added to the fast checks.
+- Runtime checks, J's Bar, 4×, 60 fps: with the pack, late frames 3.8% → 1.8% and 60/30
+  switches 3.4/s → 0.8/s; item menu open, 39% late → steady 30 with none late; menu closed
+  again, back to 60. The game clock ran 60 units per second in every run.
+- Modern layout check (95), keyboard check (67), cross-tests (2063), reference check,
+  publication audit.
+
+**Not tested:** File #2, co-op, a person playing with the menu.
+

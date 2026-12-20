@@ -67,6 +67,7 @@ namespace reo::native::input_adapter { bool install_before_run(PS2Runtime&, bool
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include "../runtime/timer/game_rate_hold.h"
 namespace reo_game_rate {
 // REO_GAME_RATE=60: see the install in main. Per edition: frame-step byte (log2 vblanks per
 // update), requested/live flip interval, total vblank counter, per-update service and the two
@@ -84,7 +85,8 @@ inline PS2Runtime::RecompiledFunction previous = nullptr, dma_wait = nullptr, fr
 // Diagnostics: where an update's host time goes (work, 18D650 DMA-done wait, 1A90B0 vsync wait).
 inline std::chrono::steady_clock::time_point last_start{};
 inline double work_ms = 0, dma_ms = 0, end_ms = 0;
-inline uint32_t updates = 0, last_vblanks = 0, update_vblank = 0, fast_steps = 0, slow_steps = 0;
+inline uint32_t updates = 0, last_vblanks = 0, update_vblank = 0, fast_steps = 0, slow_steps = 0, held_steps = 0;
+inline reo::game_rate::Pacer pacer;
 inline double ms_since(std::chrono::steady_clock::time_point t) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
 }
@@ -109,25 +111,33 @@ inline void service(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime) {
             "[GAME-RATE-STATS] updates=300 vblanks=%u avg_update_ms=%.2f avg_dma_wait_ms=%.2f avg_vsync_wait_ms=%.2f\n",
             vblanks - last_vblanks, work_ms / 300, dma_ms / 300, end_ms / 300);
         last_vblanks = vblanks; work_ms = dma_ms = end_ms = 0;
-        std::fprintf(stderr, "[GAME-RATE-STATS] steps: one-vblank=%u two-or-more=%u\n", fast_steps, slow_steps);
-        fast_steps = slow_steps = 0;
+        std::fprintf(stderr, "[GAME-RATE-STATS] steps: one-vblank=%u two-or-more=%u held-30=%u holds=%u\n",
+                     fast_steps, slow_steps, held_steps, pacer.holds());
+        fast_steps = slow_steps = held_steps = 0;
     }
     // Adaptive step: the update that starts now counts the vblanks the previous one took.
     // One vblank -> step 0 (60 Hz); two or more -> step 1 (the original 30 Hz step), so game
-    // time stays real time when rendering cannot keep up.
+    // time stays real time when rendering cannot keep up. When too many recent updates miss
+    // their vblank, the pacer holds the original 30 Hz pacing for a while instead of letting
+    // the frames judder between 16.7 and 33.3 ms (runtime/timer/game_rate_hold.h).
     uint32_t vblank_now;
     std::memcpy(&vblank_now, ram + vblanks_at, 4);
     const uint32_t elapsed = vblank_now - update_vblank;
     update_vblank = vblank_now;
-    const bool fast = elapsed <= 1;
-    (fast ? fast_steps : slow_steps)++;
-    ram[step_at] = fast ? 0 : 1;
+#if defined(REO_GAME_FILE2)
+    // File #1 first: File #2 keeps the per-update choice until the hold is tested there.
+    const reo::game_rate::Decision decision{static_cast<uint8_t>(elapsed <= 1 ? 0 : 1), 0, false};
+#else
+    const reo::game_rate::Decision decision = pacer.next(elapsed, vblank_now);
+#endif
+    (decision.held ? held_steps : decision.step == 0 ? fast_steps : slow_steps)++;
+    ram[step_at] = decision.step;
     // Flip interval: the vblank handler 19F600 flips when (vblanks since flip) > interval and
     // the frame is ready; game init 1BAEC0 requests interval 1 via 1A0CF0 (0x29FA08, copied to
-    // 0x29FA04 at each flip). Interval 0 flips every vblank.
-    const uint32_t zero = 0;
-    std::memcpy(ram + interval_at, &zero, 4);
-    std::memcpy(ram + live_interval_at, &zero, 4);
+    // 0x29FA04 at each flip). Interval 0 flips every vblank; the hold uses the original 1.
+    const uint32_t interval = decision.interval;
+    std::memcpy(ram + interval_at, &interval, 4);
+    std::memcpy(ram + live_interval_at, &interval, 4);
     previous(ram, ctx, runtime);
 }
 }
@@ -1829,7 +1839,13 @@ int main(int argc, char* argv[]) {
         runtime.registerFunction(reo_game_rate::service_at, reo_game_rate::service);
         runtime.registerFunction(reo_game_rate::dma_wait_at, reo_game_rate::timed_dma_wait);
         runtime.registerFunction(reo_game_rate::frame_end_at, reo_game_rate::timed_frame_end);
-        std::fprintf(stderr, "[GAME-RATE] 60: flip interval 0, adaptive frame step (%s)\n", reo_game_rate::serial);
+        std::fprintf(stderr, "[GAME-RATE] 60: flip interval 0, adaptive frame step%s (%s)\n",
+#if defined(REO_GAME_FILE2)
+                     "",
+#else
+                     ", 30 Hz hold under load",
+#endif
+                     reo_game_rate::serial);
     }
 #ifdef _WIN32
     reo::ScopedTimerResolution timerPrecision;

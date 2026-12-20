@@ -88,6 +88,10 @@ c++ -std=c++17 -Wall -Wextra -Werror -I. tools/input_layout_check/modern_layout_
 ```
 
 ```bash
+c++ -std=c++17 -Wall -Wextra -Werror -I. tools/game_rate_check/game_rate_check.cpp -o /tmp/game-rate-check && /tmp/game-rate-check
+```
+
+```bash
 dotnet run --project tools/keyboard_input_check
 ```
 
@@ -153,6 +157,14 @@ Useful scripts (File #1, gameplay starts at about 24.5 s):
 
 The test route presses buttons by itself when no input is given; stray aims and shots in the log
 can come from it.
+A controller plugged into the machine can stop the route at the title screen
+(`input retry limit` in the log, state `020202`). Hide it for the run, for example
+`SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00` for an Xbox Elite 2 (vendor/product ids from
+`/proc/bus/input/devices`).
+
+Frame pacing at 60 fps: `[GAME-RATE-STATS]` lines in `stderr.log` give, per 300 updates, the
+average update and DMA wait, how many updates took one or two vblanks, and `held-30`/`holds` for
+the 30 Hz hold (`docs/native-gameplay/FRAME_DECOUPLING.md`).
 
 ### Launcher build check
 
