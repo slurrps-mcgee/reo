@@ -6,6 +6,7 @@
 #include "page_tracker.hpp"
 #include "gs_interface.hpp"
 #include "unstable_remove_if.hpp"
+#include "texture_replacement.hpp"
 #include <algorithm>
 
 #if 0 && defined(PARALLEL_GS_DEBUG) && PARALLEL_GS_DEBUG
@@ -121,6 +122,8 @@ bool PageTracker::page_is_copy_cached_sensitive(const PageRect& rect) const
 
 void PageTracker::mark_external_write(const PageRect &rect)
 {
+	if (auto *packs = TextureReplacement::get())
+		packs->invalidate(rect);
 	for (unsigned y = 0; y < rect.page_height; y++)
 	{
 		for (unsigned x = 0; x < rect.page_width; x++)
@@ -154,6 +157,8 @@ bool PageTracker::texture_may_super_sample(const PageRect &rect) const
 
 void PageTracker::mark_fb_write(const PageRect &rect)
 {
+	if (auto *packs = TextureReplacement::get())
+		packs->invalidate(rect);
 	assert(rect.page_width <= 2048 / 64);
 	assert(rect.page_height <= 2048 / 32);
 
@@ -220,6 +225,8 @@ void PageTracker::mark_fb_read(const PageRect &rect)
 
 bool PageTracker::mark_transfer_copy(const PageRect &dst_rect, const PageRect &src_rect)
 {
+	if (auto *packs = TextureReplacement::get())
+		packs->invalidate(dst_rect);
 	auto dst_block = get_block_state(dst_rect);
 	auto src_block = get_block_state(src_rect);
 
@@ -829,6 +836,23 @@ Vulkan::ImageHandle PageTracker::find_cached_texture(Util::Hash hash) const
 	if (!cached_texture)
 		return {};
 	return cached_texture->image;
+}
+
+void PageTracker::forget_cached_texture(Util::Hash hash)
+{
+	auto *tex = cached_textures.find(hash);
+	if (!tex || tex->status != CachedTexture::Status::Live)
+		return;
+	// Same transition as an invalidating write: unlink, mark dead, recycle the image. Page lists
+	// drop the dead handle at their next garbage collection.
+	cached_textures.erase(tex);
+	cb.invalidate_texture_hash(hash, false);
+	if (tex->image)
+	{
+		cb.recycle_image_handle(std::move(tex->image));
+		tex->image = {};
+	}
+	tex->status = CachedTexture::Status::Dead;
 }
 
 void PageTracker::garbage_collect_texture_masked_handles(std::vector<CachedTextureMasked> &textures)

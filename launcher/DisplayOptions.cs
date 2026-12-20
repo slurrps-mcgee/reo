@@ -35,5 +35,9 @@ public static class DisplayOptions {
                                                              "stretch" => "Stretched",
                                                              "fill" => "Fill",
                                                              _ => "Fit" };
+    public static string ScalingName(string scaling) => scaling switch { "nearest" => "Nearest",
+                                                                         "bicubic" => "Bicubic",
+                                                                         "lanczos" => "Lanczos",
+                                                                         _ => "Bilinear" };
     public static OutputSize Size(int index) => Sizes[Math.Clamp(index, 0, Sizes.Length - 1)];
 }

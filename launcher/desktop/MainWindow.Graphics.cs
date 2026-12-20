@@ -25,6 +25,75 @@ public partial class MainWindow {
     double? graphicsPreviewTestTime;
     CancellationTokenSource? graphicsPreviewLoad;
 
+    // Texture pack shown on Kevin: original textures or one installed pack (replacements cached per pack).
+    readonly Dictionary<string, PreviewTexture?[]> previewPackCache = new();
+    bool refreshingPreviewPacks, previewPackChosen;
+    string previewPackApplied = "";
+    int previewPackVersion;
+
+    void RefreshPreviewTexturePacks() {
+        if (!initialized) return;
+        string serial = TexturePacks.Serial(settings.Game.Id);
+        IReadOnlyList<TexturePack> installed;
+        try { installed = TexturePacks.Installed(root); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { installed = Array.Empty<TexturePack>(); }
+        var usable = installed.Where(p => p.Supports(serial)).ToList();
+        string? current = (PreviewTexturePack.SelectedItem as ComboBoxItem)?.Tag is TexturePack selected ? selected.Path : null;
+        var items = new List<ComboBoxItem> { new() { Content = "Original textures", Tag = null } };
+        items.AddRange(usable.Select(p => new ComboBoxItem { Content = p.DisplayName, Tag = p }));
+        // Default to what the game will use: the highest priority enabled pack.
+        var preferred = settings.TexturePacksEnabled ? TexturePacks.Enabled(settings, settings.Game.Id, installed).FirstOrDefault() : null;
+        // Until the player picks one here, follow the Texture packs page.
+        string? wanted = previewPackChosen ? current : preferred?.Path;
+        refreshingPreviewPacks = true;
+        PreviewTexturePack.ItemsSource = items;
+        PreviewTexturePack.SelectedItem = items.FirstOrDefault(i => i.Tag is TexturePack p && p.Path == wanted) ?? items[0];
+        PreviewTexturePack.IsEnabled = usable.Count > 0;
+        refreshingPreviewPacks = false;
+        ApplyPreviewTexturePack();
+    }
+
+    void PreviewTexturePackChanged(object? sender, SelectionChangedEventArgs e) {
+        if (refreshingPreviewPacks) return;
+        previewPackChosen = true;
+        ApplyPreviewTexturePack();
+    }
+
+    async void ApplyPreviewTexturePack() {
+        var scene = graphicsScene;
+        var pack = (PreviewTexturePack.SelectedItem as ComboBoxItem)?.Tag as TexturePack;
+        string key = scene == null ? "" : pack?.Path ?? "original";
+        if (scene == null || key == previewPackApplied) return;
+        int version = ++previewPackVersion;
+        if (pack == null) {
+            scene.SetTextureOverrides(null);
+            previewPackApplied = key;
+            GraphicsPreviewCaption.Text = "Original textures. Drag to rotate. Scroll to zoom.";
+            InvalidateGraphicsPreview();
+            return;
+        }
+        GraphicsPreviewCaption.Text = "Loading " + pack.DisplayName + "…";
+        try {
+            if (!previewPackCache.TryGetValue(pack.Path, out var replacements)) {
+                string serial = TexturePacks.Serial(settings.Game.Id);
+                replacements = await Task.Run(() => TexturePackPreview.Load(pack, serial, scene.TextureImages));
+                previewPackCache[pack.Path] = replacements;
+            }
+            if (version != previewPackVersion || scene != graphicsScene) return;
+            scene.SetTextureOverrides(replacements);
+            previewPackApplied = key;
+            int replaced = replacements.Count(r => r != null);
+            var size = replacements.FirstOrDefault(r => r != null);
+            GraphicsPreviewCaption.Text = replaced == 0
+                ? pack.DisplayName + " does not replace Kevin's textures. Drag to rotate. Scroll to zoom."
+                : $"{pack.DisplayName}: {replaced} of {replacements.Length} textures at {size!.Width} × {size.Height}. Drag to rotate. Scroll to zoom.";
+            InvalidateGraphicsPreview();
+        } catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or OutOfMemoryException) {
+            if (version != previewPackVersion) return;
+            GraphicsPreviewCaption.Text = pack.DisplayName + " could not be previewed: " + error.Message;
+        }
+    }
+
     void InitializeGraphicsPreview() {
         graphicsPreviewTimer.Tick += async (_, _) => {
             graphicsPreviewTimerPulses++;
@@ -118,6 +187,8 @@ public partial class MainWindow {
             var scene = await Task.Run(() => GamePreviewAssets.LoadShared(firstImport, secondImport, home), cancellation.Token);
             if (cancellation.IsCancellationRequested || graphicsPreviewClosed || key != graphicsPreviewSource) return;
             graphicsScene = scene;
+            previewPackApplied = "";
+            if (scene != null) RefreshPreviewTexturePacks();
             if (scene == null) {
                 PreviewEmpty.Text = "Import the game or export its asset pack to preview Kevin.";
                 GraphicsPreviewState.Text = "Preview unavailable";
@@ -140,8 +211,9 @@ public partial class MainWindow {
             size = new(screen.Bounds.Width, screen.Bounds.Height);
         return new(settings.ResolvedInternalResolution, settings.TextureLinear, settings.ResolvedAnisotropy,
             settings.ResolvedAntiAliasing, settings.ResolvedAspect, settings.ResolvedWidescreen,
-            settings.ResolvedFit, settings.LinearFilter, (int)Math.Round(Brightness.Value),
-            Math.Round(Gamma.Value, 2), size.Width, size.Height, CoverPreview: true);
+            settings.ResolvedFit, settings.ResolvedImageScaling != "nearest", (int)Math.Round(Brightness.Value),
+            Math.Round(Gamma.Value, 2), size.Width, size.Height, CoverPreview: true,
+            Scaling: settings.ResolvedImageScaling, Sharpening: settings.ResolvedSharpening);
     }
 
     void InvalidateGraphicsPreview() {

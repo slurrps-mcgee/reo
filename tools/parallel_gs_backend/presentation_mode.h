@@ -2,10 +2,28 @@
 #include "runtime/gs/display_sync.h"
 #include <vulkan/vulkan.h>
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace reo_gpu_present {
+// present_native.frag flag bits 2:4 (scaler) and 29:31 (sharpening), shared by every presenter.
+// REO_UPSCALE_FILTER: bicubic | lanczos (anything else keeps the classic path).
+// REO_SHARPENING: 0..7 (0 = off).
+inline uint32_t qualityFlags() {
+    const char* filter = std::getenv("REO_UPSCALE_FILTER");
+    uint32_t scaler = 0;
+    if (filter && std::strcmp(filter, "bicubic") == 0)
+        scaler = 1;
+    else if (filter && std::strcmp(filter, "lanczos") == 0)
+        scaler = 2;
+    uint32_t sharpen = 0;
+    if (const char* value = std::getenv("REO_SHARPENING"))
+        sharpen = uint32_t(std::clamp(std::atoi(value), 0, 7));
+    return (scaler << 2u) | (sharpen << 29u);
+}
 inline VkPresentModeKHR selectPresentMode(reo::display_sync::Mode mode,
                                           const std::vector<VkPresentModeKHR>& available) {
     const auto has = [&](VkPresentModeKHR candidate) {

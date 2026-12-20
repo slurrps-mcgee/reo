@@ -11,10 +11,13 @@ add_library(parallel-gs STATIC
         gs_util.cpp gs_util.hpp
         shaders/slangmosh_iface.hpp shaders/slangmosh.hpp
         page_tracker.cpp page_tracker.hpp
-        gs_renderer.cpp gs_renderer.hpp)
+        gs_renderer.cpp gs_renderer.hpp
+        texture_replacement.cpp texture_replacement.hpp)
 target_compile_options(parallel-gs PRIVATE ${PARALLEL_GS_CXX_FLAGS})
 target_link_libraries(parallel-gs PUBLIC granite-vulkan granite-math)
 target_include_directories(parallel-gs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# xxHash and stb_image for texture packs (texture_replacement.cpp).
+target_include_directories(parallel-gs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party)
 
 if (PARALLEL_GS_DEBUG)
     target_compile_definitions(parallel-gs PRIVATE PARALLEL_GS_DEBUG=1)

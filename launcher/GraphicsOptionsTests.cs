@@ -42,6 +42,19 @@ internal static class GraphicsOptionsTests {
                 };
                 check(expected.All(p => launch.Environment.GetValueOrDefault(p.Key) == p.Value),
                       game + " saved graphics settings reach the renderer contract");
+                // Image scaling, sharpening and dithering (presenter flag bits / GS dither override).
+                check(launch.Environment["REO_UPSCALE_FILTER"] == "off" && launch.Environment["REO_SHARPENING"] == "0" &&
+                          launch.Environment["REO_DITHERING"] == "on",
+                      game + " a legacy nearest choice keeps the classic scaler, no sharpening, original dithering");
+                foreach (var (scaling, filter, upscale) in new[] { ("linear", "linear", "off"), ("nearest", "nearest", "off"),
+                                                                   ("bicubic", "linear", "bicubic"), ("lanczos", "linear", "lanczos") }) {
+                    var modern = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(
+                        new Settings { SelectedGame = game, ImageScaling = scaling, Sharpening = 9, Dithering = false }))!;
+                    var environment = GraphicsOptions.From(modern).Environment;
+                    check(environment["REO_DISPLAY_FILTER"] == filter && environment["REO_UPSCALE_FILTER"] == upscale &&
+                              environment["REO_SHARPENING"] == "7" && environment["REO_DITHERING"] == "off",
+                          game + " image scaling " + scaling + " with clamped sharpening reaches the presenter");
+                }
                 check(launch.Environment["REO_GAME_RATE"] == "30" && launch.Environment["REO_DISPLAY_RATE"] == "0" &&
                           launch.Environment["REO_VU_WHOLE_FIRST"] == "1",
                       game + " defaults to the original 30 FPS: 30 Hz logic, one frame per vblank");

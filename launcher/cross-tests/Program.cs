@@ -42,6 +42,7 @@ try{KeyboardInputTests.Run(Check);}catch(Exception e){failures.Add("KeyboardInpu
 try{ControlLayoutTests.Run(Check);}catch(Exception e){failures.Add("ControlLayout: "+e);}
 try{await OnlineUnlockTests.Run(Check);}catch(Exception e){failures.Add("OnlineUnlocks: "+e);}
 try{GraphicsOptionsTests.Run(Check);}catch(Exception e){failures.Add("GraphicsOptions: "+e);}
+try{TexturePackTests.Run(Check);}catch(Exception e){failures.Add("TexturePacks: "+e);}
 try{ModsTests.Run(Check);}catch(Exception e){failures.Add("Mods: "+e);}
 try{DiscImportTests.Run(Check);}catch(Exception e){failures.Add("DiscImport: "+e);}
 try{MemoryCardBackupTests.Run(Check);}catch(Exception e){failures.Add("MemoryCardBackup: "+e);}

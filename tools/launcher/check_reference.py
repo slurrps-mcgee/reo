@@ -11,7 +11,7 @@ controls={n.get(x+'Name'):n for n in common.iter() if n.get(x+'Name')}
 missing=set(reference['requiredControls'])-controls.keys()
 assert not missing,f'Missing launcher controls: {missing}'
 for name in reference['actions']:assert name in controls,f'Command source missing: {name}'
-assert len(reference['pageCopy'])==13
+assert len(reference['pageCopy'])==14
 for page,copy in reference['pageCopy'].items():
     actual=[n.get('Text') for n in controls[page].iter() if n.get('Text')]
     assert actual==copy,f'Launcher page copy/order changed: {page}'
@@ -20,4 +20,4 @@ assert not list((root/'launcher').glob('*.xaml')),'Retired WPF views are present
 assert not (root/'launcher/Reo.Launcher.csproj').exists(),'Retired WPF project is present'
 for name in ['launcher/build.ps1','launcher/package-local.ps1','launcher/package-slim.ps1','tools/ci/windows.ps1']:
     assert 'desktop/Reo.Launcher.Desktop.csproj' in (root/name).read_text(encoding='utf-8'),f'Wrong launcher build entry point: {name}'
-print(json.dumps(dict(passed=True,reference=reference['reference'],namedControls=len(controls),pages=13,actionSources=len(reference['actions']),singleFrontend=True)))
+print(json.dumps(dict(passed=True,reference=reference['reference'],namedControls=len(controls),pages=14,actionSources=len(reference['actions']),singleFrontend=True)))

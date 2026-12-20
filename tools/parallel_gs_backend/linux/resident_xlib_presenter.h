@@ -97,7 +97,7 @@ class ResidentXlibPresenter {
                               : std::strcmp(fit, "center") == 0  ? 2u
                               : std::strcmp(fit, "fill") == 0    ? 3u
                                                                  : 0u;
-        return (ratio << 24u) | (mode << 26u);
+        return (ratio << 24u) | (mode << 26u) | reo_gpu_present::qualityFlags();
     }
     static uint32_t colorPercent(const char* name, float minimum, float maximum) {
         const char* value = std::getenv(name);

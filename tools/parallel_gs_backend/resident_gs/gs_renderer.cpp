@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: LGPL-3.0+
 
 #include "gs_renderer.hpp"
+#include "texture_replacement.hpp"
 #include "resident_draw.hpp"
 #include "resident_image_upload.hpp"
 #include <array>
@@ -1176,6 +1177,12 @@ GSRenderer::~GSRenderer()
 {
 	// Need to get rid of any command buffer handles at the very least. Otherwise, we deadlock the device.
 	flush_submit(0);
+	// Texture pack images belong to this device; the pack module itself is static.
+	if (auto *packs = TextureReplacement::get())
+	{
+		packs->log_stats();
+		packs->release_gpu_images();
+	}
 	if (!resident_material_pending.empty() || !resident_material_retired.empty()) {
 		device->wait_idle();
 		resident_material_pending.clear();resident_material_retired.clear();
@@ -1463,6 +1470,10 @@ TexRect GSRenderer::compute_effective_texture_rect(const TextureDescriptor &desc
 
 void GSRenderer::recycle_image_handle(Vulkan::ImageHandle image)
 {
+	// Texture pack images are shared through their own cache and cannot be written by the upload
+	// shader (no storage usage). Never hand them to the slab.
+	if ((image->get_create_info().usage & VK_IMAGE_USAGE_STORAGE_BIT) == 0)
+		return;
 	// Have to defer this until render pass is flushed, since an invalidate doesn't mean the texture is
 	// immune from reuse.
 	if (Util::is_pow2(image->get_width()) && Util::is_pow2(image->get_height()) &&
@@ -1509,6 +1520,25 @@ Vulkan::ImageHandle GSRenderer::copy_cached_texture(const Vulkan::Image &img, co
 	cmd.end_region();
 
 	return copy_img;
+}
+
+Vulkan::ImageHandle GSRenderer::create_replacement_texture(uint32_t width, uint32_t height, const void *rgba)
+{
+	if (!device || !width || !height || !rgba)
+		return {};
+	auto info = Vulkan::ImageCreateInfo::immutable_2d_image(width, height, VK_FORMAT_R8G8B8A8_UNORM);
+	info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	// Bindless descriptors are written with READ_ONLY_OPTIMAL (see push_texture).
+	info.initial_layout = VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
+	Vulkan::ImageInitialData initial = {};
+	initial.data = rgba;
+	auto img = device->create_image(info, &initial);
+	if (img)
+	{
+		device->set_name(*img, "Texture pack replacement");
+		stats.allocated_image_memory += size_t(width) * height * sizeof(uint32_t);
+	}
+	return img;
 }
 
 Vulkan::ImageHandle GSRenderer::create_cached_texture(const TextureDescriptor &desc)

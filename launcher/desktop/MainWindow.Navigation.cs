@@ -5,7 +5,7 @@ namespace Outbreak.Launcher.Desktop;
 
 // Port of RC1 MainWindow.Navigation.cs.
 public partial class MainWindow {
-    static readonly string[] GamePages = { "Graphics", "Audio", "GameOptions", "Controller", "Saves", "Coop", "Mods", "Cheats", "Developer" };
+    static readonly string[] GamePages = { "Graphics", "Audio", "GameOptions", "Controller", "Saves", "Coop", "Mods", "Cheats", "TexturePacks", "Developer" };
     bool gameNavigationAvailable;
     string currentPage = "";
     bool pageTransition, animatePage;

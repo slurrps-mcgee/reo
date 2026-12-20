@@ -5,7 +5,7 @@
 #include "present_performance.glsl"
 layout(set=0,binding=0) uniform sampler2D mergedScanout;
 layout(location=0) out vec4 hostColor;
-// Bits 0/1: scaling/FXAA; bytes 1/2: brightness/gamma percent (zero = neutral).
+// Bits 0/1: scaling/FXAA; 2:4 scaler; bytes 1/2: brightness/gamma percent (zero = neutral); 29:31 sharpening.
 layout(push_constant) uniform PresentSize { uvec2 source; uvec2 destination; uint linear; uint fps; uint frameMs; uint ups; vec4 warp0; vec4 warp1; vec4 warp2; vec4 warpParams; uvec4 warpInfo; } extent;
 layout(set=0,binding=1,std430) readonly buffer DepthValues { uint values[]; } depthValues;
 #include "present_warp.glsl"
@@ -13,6 +13,7 @@ layout(set=0,binding=1,std430) readonly buffer DepthValues { uint values[]; } de
 
 float luminance(vec3 color) { return dot(color, vec3(0.299, 0.587, 0.114)); }
 vec3 readColor(vec2 uv) { return textureLod(mergedScanout, uv, 0).rgb; }
+#include "present_upscale.glsl"
 // Independent implementation of directional screen-space FXAA filtering.
 vec3 antialias(vec2 uv, vec2 stepSize) {
     vec3 middle = readColor(uv);
@@ -49,16 +50,27 @@ void main() {
         vec2 source = vec2(extent.source);
         texel = min(warpPicture(texel / source, extent.warp0, extent.warp1, extent.warp2, extent.warpParams, extent.warpInfo) * source, source - 0.5);
     }
-    if (false) {
-    } else if ((extent.linear & 2u) != 0u) {
+    vec3 picture;
+    vec2 uv = texel / vec2(extent.source);
+    uint scaler = upscaleMode(extent.linear);
+    if ((extent.linear & 2u) != 0u) {
         // This pass runs at output resolution. Source-texel offsets make the
         // directional filter span enlarged glyphs and produce stippled text.
-        hostColor = displayColor(antialias(texel / vec2(extent.source), 1.0 / drawn), extent.linear);
+        picture = antialias(uv, 1.0 / drawn);
+    } else if (scaler == 1u || scaler == 2u) {
+        picture = kernelScale(texel, drawn, scaler);
     } else if ((extent.linear & 1u) != 0u) {
-        hostColor = displayColor(readColor(texel / vec2(extent.source)), extent.linear);
+        picture = readColor(uv);
     } else {
-        hostColor = displayColor(texelFetch(mergedScanout, ivec2(texel), 0).rgb, extent.linear);
+        picture = texelFetch(mergedScanout, ivec2(texel), 0).rgb;
     }
+    uint sharpness = sharpenLevel(extent.linear);
+    if (sharpness != 0u) {
+        // Neighbours one source texel away, or one screen pixel when downscaling.
+        vec2 stepSize = max(1.0 / vec2(extent.source), 1.0 / drawn);
+        picture = sharpen(picture, uv, stepSize, sharpness);
+    }
+    hostColor = displayColor(picture, extent.linear);
     hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
     hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
     hostColor = menuOverlay(hostColor, extent.destination);

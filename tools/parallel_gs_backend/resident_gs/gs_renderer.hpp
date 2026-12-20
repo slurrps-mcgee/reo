@@ -306,6 +306,8 @@ public:
 	void rewind_clut_instance(uint32_t index);
 
 	Vulkan::ImageHandle create_cached_texture(const TextureDescriptor &desc);
+	// Texture pack image (texture_replacement.cpp): sampled only, uploaded once, never recycled.
+	Vulkan::ImageHandle create_replacement_texture(uint32_t width, uint32_t height, const void *rgba);
 	// Should always be called after create_cached_texture().
 	// We'll be able to do some last minute modifications to the upload descriptor
 	// depending on the page tracker state, e.g. to enable shadow copy strategy.

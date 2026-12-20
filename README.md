@@ -2,7 +2,7 @@
 
 # RE: Outbreak
 
-**Camera modes, modern controls, a HUD, a native Linux build and smoother online co-op, for File #1 and File #2**
+**Camera modes, modern controls, a HUD, HD texture packs, a native Linux build and smoother online co-op, for File #1 and File #2**
 
 A modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), the PC port
 of Resident Evil Outbreak (PS2). It includes the online improvements from
@@ -24,6 +24,7 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [HUD](#hud-file-1) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
+| [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Manual releases](#manual-releases) | GitHub Actions | |
 | [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |
@@ -93,6 +94,29 @@ How each of these was built, PR by PR, is in
 > A **Game options** page below Audio gathers the gameplay settings: **Start at the main
 > menu** (off by default, so the logos, intro movie and title screen play), Auto aim, the
 > HUD, partner chatter, and a note on the in-game settings.
+
+## HD texture packs and 4K output
+
+> A new **Texture packs** page (below Cheats) loads PCSX2-format HD texture packs, such as
+> the NoBigDeal pack for File #1.
+>
+> * **No unzipping:** import a `.zip` or a folder, or drop zips into the texture packs
+>   folder. The game reads images straight from the zip as it needs them.
+> * **Per game:** choose which packs each game uses and their priority.
+> * **Preview:** **Graphics** shows Kevin with the selected pack.
+> * **Same names as PCSX2:** packs made for PCSX2 work unchanged. In a 20-second check in
+>   J's Bar, 91% of the textures the game looked up were found in the NoBigDeal pack.
+> * **Not replaced yet:** partly used textures (drawn from a clamped region), textures
+>   with mipmaps and GPU-drawn effects keep their original look.
+>
+> **Graphics** adds:
+>
+> * 4× internal resolution (2560 × 1792) for 1440p and 4K screens
+> * Bicubic and Lanczos scaling
+> * sharpening
+> * an option to turn off the PS2 dither pattern
+>
+> Details: [docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md).
 
 ## Native Linux build (File #1)
 
