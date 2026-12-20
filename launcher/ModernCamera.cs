@@ -10,7 +10,7 @@ namespace Outbreak.Launcher;
 // and mouse (mouse looks, WASD walks relative to the camera, right button aims,
 // left button is cross, wheel zooms, C frees the cursor). L3 (Z) switches
 // between third and first person (Modern control layout: hold R3); R3 (X) puts the camera
-// behind the character (the shoulder is chosen here). Moving swings the camera behind her
+// behind the character (the shoulder is chosen here). Moving swings the camera behind the character
 // (Follow); aiming shows a crosshair and the gun follows where the camera looks.
 public sealed class ModernCameraOptions {
     // The three launcher choices. Fixed is the game's original camera angles.
@@ -48,8 +48,8 @@ public sealed class ModernCameraOptions {
     // Vertical field of view in degrees, walking and aiming (the rooms' own is about 40).
     public int Fov { get; set; } = 50;
     public int AimFov { get; set; } = 40;
-    // Follow camera: moving the character swings the camera behind her; a look with the right
-    // stick or mouse holds it off for a moment. R3 (X) puts it straight behind her.
+    // Follow camera: moving the character swings the camera behind the character; a look with the right
+    // stick or mouse holds it off for a moment. R3 (X) puts it straight behind the character.
     public bool Follow { get; set; } = true;
     // Walk slowly with the weapon raised (the original game stands still while aiming).
     public bool MoveWhileAiming { get; set; } = true;
@@ -83,10 +83,12 @@ public static class ModernCamera {
     // Present in a game executable built with the native room camera and its TPS mod.
     public const string BuildMarker = "REO_CAMERA_MOD";
 
-    // Game process environment. Empty when the camera is off.
-    public static IReadOnlyDictionary<string, string> Environment(ModernCameraOptions options) {
+    // Game process environment. Empty when the camera is off, unless liveSwitch: then the
+    // camera's hooks are installed with the camera switched off (REO_CAMERA_VIEW=fixed, the game's
+    // own camera), so the in-game Modern settings can switch it on and off during play (File #1).
+    public static IReadOnlyDictionary<string, string> Environment(ModernCameraOptions options, bool liveSwitch = false) {
         var o = options.Clamped();
-        if (!o.Enabled) return new Dictionary<string, string>();
+        if (!o.Enabled && !liveSwitch) return new Dictionary<string, string>();
         string F(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
         double mouse = 0.06 * o.MouseSensitivity / 100.0, stick = o.StickSpeed / 100.0;
         bool left = o.ShoulderSide == "left";
@@ -94,7 +96,7 @@ public static class ModernCamera {
             ["REO_NATIVE_ROOM_CAMERA"] = "1",
             ["REO_CAMERA_MOD"] = "tps",
             ["REO_CAMERA_MOUSE"] = o.MouseLook ? "1" : "0",
-            ["REO_CAMERA_VIEW"] = o.View,
+            ["REO_CAMERA_VIEW"] = o.Enabled ? o.View : ModernCameraOptions.Fixed,
             ["REO_CAMERA_TPS"] = $"distance={o.Distance},side={(left ? -o.Shoulder : o.Shoulder)},mouse_sens={F(mouse)}," +
                                  $"yaw_speed={F(4 * stick)},pitch_speed={F(3 * stick)},invert_y={(o.InvertY ? 1 : 0)}," +
                                  $"crosshair={(o.Crosshair ? 1 : 0)},r3=0,pivot={o.Height},aim_pivot={o.Height + 5}," +

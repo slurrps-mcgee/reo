@@ -311,8 +311,8 @@ class ResidentDxgiPresenter {
     uint32_t depthBase_ = 0, depthStride_ = 0, depthPsm_ = 0, depthSourceWidth_ = 0, depthSourceHeight_ = 0;
     uint32_t depthWidth_ = 0, depthHeight_ = 0;  // dimensions of the current snapshot (0: none)
     Vulkan::BufferHandle depthBuffer_;
-    // Modern settings panel (runtime/input/modern_settings.h): present_menu.glsl reads its
-    // text grid at binding 3. Rebuilt only when the text changes or the panel hides.
+    // Modern settings panel and HUD (runtime/input/modern_settings.h, hud.h): present_menu.glsl
+    // reads their words at binding 3. Rebuilt only when the text changes or the panel hides.
     // Three host buffers in turn (frames in flight may still read the last one); one is
     // written only when the text changes.
     std::array<Vulkan::BufferHandle, 3> menuBuffers_;
@@ -321,7 +321,7 @@ class ResidentDxgiPresenter {
     void bindMenu(Vulkan::CommandBuffer& cmd) {
         std::array<uint32_t, reo::modern_settings::overlay_word_count> words{};
         reo::modern_settings::overlay_words(words.data());
-        const uint32_t key = words[0] ? reo::modern_settings::overlay_version.load(std::memory_order_relaxed) | 1u : 0u;
+        const uint32_t key = reo::modern_settings::overlay_key(words.data());
         if (!menuBuffers_[0]) {
             Vulkan::BufferCreateInfo info{};
             info.domain = Vulkan::BufferDomain::Host;

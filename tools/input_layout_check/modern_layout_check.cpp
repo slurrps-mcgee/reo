@@ -87,23 +87,43 @@ int main() {
         r = translate(aim, s, o, true);
         check(r.camera == (R1 | R3), "camera sees aim and recentre together");
     }
-    {   // Quick attack: R1 at once, Cross after the delay, released with RT.
+    {   // Quick attack: R1 at once, Cross once the aim is up, released with RT.
         State s; Options o; o.enabled = true;
         Pad in; in.pressed = R2;
         auto r = translate(in, s, o, true);
         check(r.game.pressed == R1 && r.game_aim, "quick attack raises the weapon first");
-        for (unsigned i = 0; i < quick_attack_delay; ++i) r = translate(in, s, o, true);
-        check(r.game.pressed == (R1 | CROSS), "quick attack then attacks");
+        for (unsigned i = 0; i < 20; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == R1, "quick attack waits while the weapon is raised");
+        in.aim_ready = true;
+        r = translate(in, s, o, true);
+        check(r.game.pressed == (R1 | CROSS), "quick attack attacks once the aim is up");
         for (unsigned i = 0; i < quick_attack_fire; ++i) r = translate(in, s, o, true);
         check(r.game.pressed == R1 && r.game_aim, "quick attack lets go of Cross and keeps the stance");
-        for (unsigned i = 0; i < quick_attack_total; ++i) r = translate(in, s, o, true);
+        for (unsigned i = 0; i < quick_attack_after; ++i) r = translate(in, s, o, true);
         check(r.game.pressed == 0 && !r.game_aim, "one quick attack per press, even with RT held");
-        in.pressed = 0;
+        for (unsigned i = 0; i < 200; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == 0 && !r.game_aim, "holding RT does not attack again");
+        in.pressed = 0; in.aim_ready = false;
         r = translate(in, s, o, true);
         check(r.game.pressed == 0 && !r.game_aim, "quick attack ends with RT");
         in.pressed = R2;
         r = translate(in, s, o, true);
         check(r.game.pressed == R1, "a new quick attack waits again");
+        in.aim_ready = true;
+        for (unsigned i = 1; i < quick_attack_min - 1; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == R1, "a ready aim still holds R1 a few samples first");
+        r = translate(in, s, o, true);
+        check(r.game.pressed == (R1 | CROSS), "then attacks");
+    }
+    {   // Quick attack without a ready aim (no weapon, or a stance the check does not know):
+        // Cross after quick_attack_wait samples.
+        State s; Options o; o.enabled = true;
+        Pad in; in.pressed = R2;
+        Result r;
+        for (unsigned i = 1; i < quick_attack_wait; ++i) r = translate(in, s, o, true);
+        check(r.game.pressed == R1, "quick attack waits for the aim");
+        r = translate(in, s, o, true);
+        check(r.game.pressed == (R1 | CROSS), "quick attack gives up waiting and attacks");
     }
     {   // Sprint toggle.
         State s; Options o; o.enabled = true;
@@ -158,24 +178,47 @@ int main() {
         t(true, 0);
         check(t(true, R1) == 0 && block && ms::panel().focused, "panel: RB opens it and takes the controller and sticks");
         t(true, 0);
-        const auto generation = ms::generation.load();
-        t(true, RIGHT); t(true, 0);  // without the modern camera the first row is Control layout
-        check(ms::get().modern && ms::generation.load() == generation + 1, "panel: Right changes the selected value");
-        t(true, DOWN); t(true, 0); t(true, DOWN); t(true, 0);
+        // Without the modern camera's hooks (no REO_CAMERA_MOD) the first row is Auto aim.
+        check(ms::panel().row == 12, "panel: without the modern camera it starts at Auto aim");
         t(true, CROSS); t(true, 0);
-        check(!ms::get().auto_aim, "panel: Down moves to Auto aim and A toggles it");
+        check(!ms::get().auto_aim, "panel: A toggles Auto aim");
+        const auto generation = ms::generation.load();
+        t(true, DOWN); t(true, 0); t(true, RIGHT); t(true, 0);
+        check(ms::get().modern && ms::generation.load() == generation + 1,
+              "panel: Move while aiming is hidden without the camera; Right changes Control layout");
+        t(true, DOWN); t(true, 0); t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0);
+        check(ms::get().hud_virus && !ms::get().hud_health, "panel: the HUD virus gauge toggles");
+        t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0); t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0);
+        check(ms::get().hud_health && ms::get().hud_weapon, "panel: health and weapon toggles");
+        t(true, DOWN); t(true, 0); t(true, RIGHT); t(true, 0);
+        check(ms::get().chatter == 1, "panel: partner chatter Normal -> Less");
+        t(true, RIGHT); t(true, 0);
+        check(ms::get().chatter == 2, "panel: Less -> Off");
+        t(true, RIGHT); t(true, 0);
+        check(ms::get().chatter == 0, "panel: Off -> Normal");
         for (int i = 0; i < 24; ++i) t(true, DOWN);  // one step, then a repeat after 18 samples
         t(true, 0);
-        check(ms::panel().row == 12, "panel: a held direction repeats and wraps within the visible rows");
+        check(ms::panel().row == 14, "panel: a held direction repeats and wraps within the visible rows");
         check(t(true, CIRCLE) == 0 && !ms::panel().focused, "panel: B closes it");
         check(t(true, CIRCLE) == 0, "panel: the closing B does not reach the game's menu while held");
         t(true, 0);
         check(t(true, CROSS) == CROSS, "panel: after closing, the PAUSE menu gets its buttons again");
         ms::Values v;
         v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.modern = true; v.sprint_hold = true;
+        v.hud_virus = true; v.hud_weapon = true; v.chatter = 2;
         const auto round = ms::parse(ms::format(v).c_str());
-        check(ms::format(round) == ms::format(v) && round.left && round.first_person && round.distance == 420,
+        check(ms::format(round) == ms::format(v) && round.left && round.first_person && round.distance == 420 &&
+              round.hud_virus && !round.hud_health && round.hud_weapon && round.chatter == 2,
               "settings text round-trips");
+        ms::Values c;  // Camera row: Fixed -> Third -> First -> Fixed, and back
+        c = ms::changed(c, 0, 1);
+        check(c.camera && !c.first_person, "camera row: Fixed -> Third person");
+        c = ms::changed(c, 0, 0);
+        check(c.camera && c.first_person, "camera row: A steps on to First person");
+        c = ms::changed(c, 0, 1);
+        check(!c.camera, "camera row: First person -> Fixed");
+        c = ms::changed(c, 0, -1);
+        check(c.camera && c.first_person, "camera row: Left goes back to First person");
         const auto wild = ms::parse("distance=9999,fov=1,stick=abc,layout=modern,sprint=hold,bogus=1");
         check(ms::clamped(wild).distance == 600 && ms::clamped(wild).fov == 30 && wild.modern && wild.sprint_hold,
               "settings text is clamped and unknown keys are ignored");

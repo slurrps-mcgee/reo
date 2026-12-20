@@ -37,9 +37,9 @@ public partial class MainWindow {
         string mode = SelectedCameraMode();
         bool enabled = mode != ModernCameraOptions.Fixed;
         ModernCameraModeHint.Text = mode switch {
-            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character. R3 (X) puts it behind her; L3 (Z), or holding R3 with the Modern control layout, switches to first person.",
-            ModernCameraOptions.FirstPerson => "View from the character's eyes. L3 (Z), or holding R3 with the Modern control layout, switches to third person.",
-            _ => "The game's original fixed camera angles."
+            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character. R3 (X) puts it behind the character; L3 (Z), or holding R3 with the Modern control layout, switches to first person.",
+            ModernCameraOptions.FirstPerson => "View from the character's eyes; while aiming, the hands and gun sit in the lower right. L3 (Z), or holding R3 with the Modern control layout, switches to third person.",
+            _ => "The game's original fixed camera angles. The Original control layout is recommended with this camera. In game, PAUSE (Back) then RB switches camera without leaving play (File #1)."
         };
         foreach (var control in new Avalonia.Controls.Control[] {
                      ModernCameraMouse, ModernCameraInvert, ModernCameraCrosshair, ModernCameraMouseSensitivity,

@@ -40,7 +40,7 @@ so settings written by older launchers keep their choice.
 
 ## Follow camera and free look
 
-Moving the character (left stick, or the D-pad keys) swings the camera behind her, as in the
+Moving the character (left stick, or the D-pad keys) swings the camera behind the character, as in the
 Resident Evil 2 and 4 remakes; the right stick or the mouse orbits and tilts the camera on its
 own. After a look, the camera stays where you put it for `look_hold` (1.2) seconds of moving
 before it starts following again. Walking toward the camera (more than 135 degrees from its
@@ -109,10 +109,23 @@ byte is cleared only while the game's scene draw (submain 0x371BA0) runs and res
 after, so the game's logic never sees it. The weapon is a separate model and stays drawn, so it
 floats in front of the camera; this is why the near plane is the default.
 
+While aiming, the eye rises and moves back and to the left of the head (`fp_aim_up` 26,
+`fp_aim_back` 18, `fp_aim_side` -12) and the near plane moves out to 40 units (`fp_aim_near`), so
+the hands and gun sit in the lower right and the middle of the screen stays clear, in the style
+of recent first-person Resident Evil games. The near plane returns to `fp_near` when the aim ends.
+
 The view controls the aim: while aiming, the character and gun turn to the crosshair and the
 shot lands on it (the game's auto-aim turn is replaced every frame). Small crosshair changes
 (under `steady_aim`, 0.6°, with the sticks still) keep the last aim, so an idle camera does not
 make the character re-aim.
+
+Kevin's Pot-Shot (the power shot of the .45 Auto: hold the aim still until his stance steadies,
+then fire) charges only while the aim's elevation rests on one of the game's aim poses (level,
+up or down). The game counts down character `+0x10` from 15 once the aim is ready (substate
+`+0x9` = 1) and arms the shot (`+0xBA5` = 9) about a second after it reaches 0; any other
+elevation restarts the count. So when the aim has been steady for 10 updates and the crosshair
+is in the level band (between `aim_up` and `aim_down`), the camera hands the game the level pose
+instead of the exact angle. The shot still goes where the crosshair points within that band.
 
 ## Auto aim
 
@@ -134,6 +147,12 @@ playing: `runtime/input/modern_settings.h` bumps a generation number, and the ca
 values onto its parameters at the next update (distance, shoulder side and offset, height,
 fields of view, follow, move while aiming, crosshair, invert, stick and mouse speeds, auto aim
 and the view).
+
+The panel's **Camera** row switches between Fixed, Third person and First person during play
+(File #1). The launcher always installs the camera for File #1 builds that contain it
+(`REO_CAMERA_MOD=tps`, with `REO_CAMERA_VIEW=fixed` when Fixed is chosen); while Fixed is
+selected the camera hook runs the game's own room camera and gives the right stick and mouse
+back to the game. The panel recommends the Original control layout with the Fixed camera.
 
 ## Modern TPS facing
 
@@ -171,13 +190,13 @@ selections (doors, events) hand the camera back to the game only after they last
   with two File #2 clients: identical values on both after settling).
 
 Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
-`REO_CAMERA_MOD=tps`, `REO_CAMERA_MOUSE=0|1`, `REO_CAMERA_VIEW=third|first`,
+`REO_CAMERA_MOD=tps`, `REO_CAMERA_MOUSE=0|1`, `REO_CAMERA_VIEW=third|first|fixed`,
 `REO_CAMERA_TPS=distance=…,side=…,mouse_sens=…,yaw_speed=…,pitch_speed=…,invert_y=…`
 (also `crosshair`, `r3`, `pivot`, `pitch`, `aim_distance`, `aim_side`, `aim_pivot`, `gun_height`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
 `yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`,
-`hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`).
+`fp_aim_side`, `fp_aim_near`, `hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`).
 `REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
 update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
 check sets it and fails if the eye moves 40 units or more away from the character in one

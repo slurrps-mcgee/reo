@@ -532,7 +532,49 @@
                 <compat:Rc1TextBlock x:Name="AutoAimLabel" Text="Auto aim" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <CheckBox x:Name="AutoAim" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Auto aim" AutomationProperties.LabeledBy="{Binding ElementName=AutoAimLabel}" Classes="ToggleSwitch" ToolTip.Tip="Aiming turns the camera onto the nearest enemy; LB switches enemy." />
               </Grid>
-              <compat:Rc1TextBlock Text="Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. Also in game: PAUSE (Back), then RB for Modern settings." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. With the fixed camera, the game's own aim always targets the nearest enemy." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="HUD" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="HudVirusLabel" Text="Virus gauge always on" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="HudVirus" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Virus gauge always on" AutomationProperties.LabeledBy="{Binding ElementName=HudVirusLabel}" Classes="ToggleSwitch" ToolTip.Tip="Shows your virus level all the time during play, not only on the status screen." />
+              </Grid>
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="HudHealthLabel" Text="Health" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="HudHealth" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Health" AutomationProperties.LabeledBy="{Binding ElementName=HudHealthLabel}" Classes="ToggleSwitch" ToolTip.Tip="Shows your health in the lower right during play, coloured like the status screen." />
+              </Grid>
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="HudWeaponLabel" Text="Weapon and ammo" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="HudWeapon" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Weapon and ammo" AutomationProperties.LabeledBy="{Binding ElementName=HudWeaponLabel}" Classes="ToggleSwitch" ToolTip.Tip="Shows the equipped weapon in the lower right with its loaded rounds and the matching ammo you carry." />
+              </Grid>
+              <compat:Rc1TextBlock Text="File #1. Lower right, in the style of the Code: Veronica X enhanced port: the virus level in percent; health as a ring coloured by condition (green Fine, orange Caution, red Danger); the equipped item with a firearm&apos;s loaded rounds in the ring and the rounds you carry beside it. Hidden in menus, the status screen and cutscenes." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="PARTNERS" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="PartnerChatterLabel" Text="Partner chatter" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <ComboBox x:Name="PartnerChatter" SelectionChanged="SettingChanged" Grid.Column="1" Width="150" AutomationProperties.Name="Partner chatter" AutomationProperties.LabeledBy="{Binding ElementName=PartnerChatterLabel}" ToolTip.Tip="How often the AI partners call out their ad-lib lines.">
+                  <ComboBoxItem Content="Normal" />
+                  <ComboBoxItem Content="Less" />
+                  <ComboBoxItem Content="Off" />
+                </ComboBox>
+              </Grid>
+              <compat:Rc1TextBlock Text="File #1. How often the AI partners call out (&quot;Help!&quot;, &quot;Over here!&quot;). Less lets each partner speak at most once every 20 seconds; Off keeps them quiet. Your own ad-libs and story dialogue are not changed." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="IN-GAME SETTINGS" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <compat:Rc1TextBlock Text="File #1, always available during play: press Back (Select) for the PAUSE screen, then RB (R1). Camera (fixed, third or first person), aiming, control layout, HUD and partner chatter can be changed without leaving the game; your changes are kept for the next launch." FontSize="14" TextWrapping="Wrap" Classes="Hint" />
             </StackPanel>
             <StackPanel x:Name="PageController" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
               <Grid Margin="0,3,0,14">

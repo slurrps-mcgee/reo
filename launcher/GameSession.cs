@@ -180,10 +180,14 @@ public sealed class GameSession {
         if (File.Exists(stringPlan)) Set("REO_EXECUTABLE_STRINGS", stringPlan);
         Set("REO_AUDIO_LEVELS", AudioLevels.From(settings).LaunchValue);
         Set("REO_SUBTITLES", settings.ShowSubtitles ? "1" : "0");
-        // Modern camera: File #1 and File #2 builds that contain the native camera.
-        bool modernCamera = selectedGame.Id is "file1" or "file2" && settings.ModernCamera.Enabled && ModernCamera.Supported(image);
-        if (modernCamera)
-            foreach (var (name, value) in ModernCamera.Environment(settings.ModernCamera))
+        // Modern camera: File #1 and File #2 builds that contain the native camera. File #1 always
+        // installs its hooks (switched off for the fixed camera): the in-game Modern settings
+        // switch between the fixed and the modern camera during play.
+        bool cameraBuild = selectedGame.Id is "file1" or "file2" && ModernCamera.Supported(image);
+        bool modernCamera = cameraBuild && settings.ModernCamera.Enabled;
+        bool liveCamera = cameraBuild && selectedGame.Id == "file1";
+        if (modernCamera || liveCamera)
+            foreach (var (name, value) in ModernCamera.Environment(settings.ModernCamera, liveCamera))
                 Set(name, value);
         controller.AnalogKeyboardMovement = modernCamera;
         if (SubtitleMapName != null) Set("REO_SUBTITLE_MAP", SubtitleMapName);
