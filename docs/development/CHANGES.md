@@ -1,0 +1,224 @@
+# Changes in this fork
+
+Each section is one pull request on
+[slurrps-mcgee/reo](https://github.com/slurrps-mcgee/reo/pulls), in the order they were merged.
+Every section says what changed, why, how it was built, and how it was checked, so a later change
+can find where a feature lives and what it relies on. File #1 is the North American v2.00 disc
+(NTSC-U); File #2 follows later unless a section says otherwise.
+
+## PR #1: camera mode selector, igorgum's online improvements, manual releases, Linux build
+
+**Why:** start the fork from upstream `develop` (which had the modern camera) plus igorgum's
+online work, and make the game playable on Linux.
+
+**How:**
+- Merged upstream `develop` after fast-forwarding `igorgum/main`. For the two conflicting files
+  (`network/native/native_netcode.cpp`, `network/server/native/protocol.py`) we took develop's
+  reviewed version; `launcher/Settings.cs` kept both `GameRate60` and `SoftwareRendering`.
+- **Camera mode** (Controls > Camera) is one box: Fixed, Third person, First person. It replaces a
+  switch and a view box. The old `Enabled` and `View` settings are still read and written, so
+  saved settings keep their choice; `Mode` is computed and not saved.
+- **Manual releases**: *Prepare Windows release* can publish from **Run workflow** with *publish*
+  ticked. It creates the version tag and never moves an existing one. Game build kits can come
+  from another repository's release (`inputs_repository`). See [../CI.md](../CI.md).
+- **Linux build of File #1**: `tools/linux/build.py` follows the macOS developer build (same pins,
+  patches, local code generation) with clang, raylib/GLFW pinned to X11 and the existing Vulkan
+  Xlib presenter. Runtime patch `0138` passes the presenter the X11 window.
+  `runtime/input/linux_input.cpp` reads the keyboard and pads with the launcher's bindings. The
+  launcher offers **Build game** once a verified ISO is chosen.
+- Fixes found while porting: the CD worker's mutex and condition variable are never destroyed
+  (glibc blocked in `pthread_cond_destroy` at exit, so the game never quit), `network/native`
+  sources leave unity batches (duplicate file-local names), and the Linux/macOS presenters
+  match the current SMAA and push-constant layout.
+
+**Checked:** cross-tests, keyboard check, reference check, headless check with a real ISO (Build
+game end to end), runtime check reaching gameplay on Fedora 44 with an RX 7900 XT.
+
+## PR #2: Windows CI reads launcher reference files as UTF-8
+
+**Why:** the Windows launcher job failed at `check_reference.py` with "page copy changed:
+PageGraphics" while Linux and macOS passed.
+
+**How:** the Graphics page text contains `×` and `…`. `Path.read_text()` uses the locale encoding,
+which is cp1252 on Windows, so the expected text decoded wrongly. Both reads now pass
+`encoding='utf-8'`.
+
+**Checked:** reproduced the failure by forcing cp1252, then passed with cp1252 and UTF-8.
+
+## PR #3: Linux SDL controllers, camera in the game build, mouse look, Rebuild game
+
+**Why:** on Linux the controller did nothing, third and first person did not work, and there was
+no way to rebuild after an update.
+
+**How:**
+- GLFW had no mapping for newer Xbox Elite Series 2 firmware, so every input read zero. Pads now
+  go through SDL2's controller database, the same one the launcher uses, with rumble. The
+  keyboard and controllers always work together (`REO_LINUX_INPUT_DEVICE=auto`).
+- The Linux build never compiled the camera. `build.py` builds `game/native`'s scenario, world
+  and actor libraries, and `recomp/CMakeLists.txt` adds the room camera, analog control and input
+  adapters when `REO_LINUX_NATIVE_DIR` is set (Linux only).
+- Patch `0138` forwards mouse look (click to capture, **C** to free, focus loss releases).
+- **Rebuild game** in Game files reruns the build. When the runtime patch series changes after a
+  pull, `build.py` undoes the old series and applies the new one.
+- New opt-in checks: `REO_CHECK_CAMERA=third|first` (runtime check) and `REO_CHECK_REBUILD=1`
+  (headless check).
+
+**Checked:** both camera runtime checks with an Elite 2 connected, Build plus Rebuild game.
+Rumble and mouse look need a person and were not automated.
+
+## PR #4: Game options page
+
+**Why:** **Start at the main menu** sat on the Launcher page and was easy to miss.
+
+**How:** new page `PageGameOptions` below Audio (`Shell.axaml`, `MainWindow.Navigation.cs`). It
+is a game page, disabled until a game is installed. The `SkipIntro` switch moved there unchanged
+and now defaults to off, so new installs see the logos, intro and title; saved settings keep
+their value. The UI reference (`Shell.reference.json`) gained the page: 13 pages.
+
+**Checked:** headless check visits the page and verifies `REO_SKIP_INTRO` follows the switch.
+
+## PR #5: smooth aiming, walls and first person
+
+**Why:** the modern camera felt janky.
+
+**How:** measured first with a new per-update camera trace (`REO_CAMERA_TPS_LOG=frames`) in the
+runtime check. Walking was already smooth; three cuts caused the jank, each replaced by a glide
+in `room_camera_adapter.cpp`:
+
+| Cause | Before | After | Tuning key |
+| --- | --- | --- | --- |
+| Aim on or off | eye cut about 80 units in one frame | walking and aiming rigs blend | `aim_blend` |
+| Wall behind the camera | pushed in, then jumped back | moves in at once, glides back out | `wall_return` |
+| First person | followed the animated head, up to 11 units of shake | follows a smoothed head | `head_smoothing` |
+
+Glides run from the game's frame step, so 30 and 60 FPS look the same.
+
+**Checked:** runtime checks measure the largest outward camera step per frame and fail at 40
+units.
+
+## PR #6: third-person crosshair, first-person aim view
+
+**Why:** playtest: the crosshair should always show, and in first person the gun should follow
+the view.
+
+**How:** the crosshair shows whenever the modern camera is on. In first-person aiming, the view
+controls the aim (the game's auto-aim turn is replaced every frame) and the eye glides up and back
+(`fp_aim_up`, `fp_aim_back`). On Linux, `REO_GPU_SHOT_EVERY_SECONDS` was implemented in the Xlib
+presenter, so runtime checks can take screenshots. The runtime check also gained `REO_PAD_SCRIPT`
+for scripted button presses.
+
+**Checked:** runtime check screenshots in both views.
+
+## PR #7: Modern / Original control layout
+
+**Why:** play with a modern shooter layout (Resident Evil 2 remake style).
+
+**How:** **Controls > Control layout** (Original by default) and **Sprint (L3)** (click to toggle,
+or hold). The game still reads PS2 buttons: the input bridge `recomp/overrides/reo_hw_bridge.cpp`
+passes each controller sample through `runtime/input/modern_layout.h`, a pure translation with no
+game access, so it can be tested on its own. The launcher sets `REO_CONTROL_LAYOUT` and
+`REO_SPRINT`. Full button table: [../CONTROL_LAYOUT.md](../CONTROL_LAYOUT.md).
+
+**Checked:** new `tools/input_layout_check` (36 cases, added to the Source checks CI job);
+runtime check with `REO_PAD_SCRIPT_AS_CONTROLLER=1`, which sends scripted presses through the
+layout.
+
+## PR #8: follow camera, FOV, first person at the head, in-game settings, auto aim
+
+**Why:** playtest feedback on camera and controls.
+
+**How:**
+- **Follow camera** (ideas from [REO-ModernCam](https://github.com/RaccoonRecomp/REO-ModernCam),
+  MIT): moving swings the camera behind the character; after a look it holds for 1.2 s. R3 tap
+  recentres, hold switches the view. New settings: field of view, aiming field of view, height,
+  camera follows, move while aiming.
+- **First person at the head**: the player's body was briefly left out of the scene draw (render
+  byte cleared only during submain `0x371BA0`), later replaced by a near plane that clips the
+  head, arms and gun.
+- **Modern layout with the keyboard selected**: the bridge translates controllers alone and adds
+  keyboard keys unchanged.
+- **In-game Modern settings**: on PAUSE, RB opens a panel (`runtime/input/modern_settings.h`).
+  The panel text goes to the presenters in a storage buffer at binding 3 and is drawn by
+  `present_menu.glsl`. Changes are saved to the file named by `REO_LIVE_SETTINGS`;
+  `launcher/LiveSettings.cs` reads it back when the game exits.
+- **Auto aim**: LT glides the camera onto the enemy the game targets (character `+0x24`; enemy
+  records from `0x42EB00`). While the sticks are still the game's own aim holds the target.
+- **Back** tap pauses, hold plays an ad-lib; **RT** alone is one quick attack.
+
+**Checked:** layout check, keyboard check, cross-tests, reference check, runtime checks in all
+three cameras, Rebuild game.
+
+## PR #9: HUD, partner chatter, in-game camera switch, readback crash
+
+**Why:** the second playtest list (12 items).
+
+**How:**
+- **Quick shot**: RT alone holds R1 until the game reports the aim ready (character `+0x8` == 2
+  and `+0x9` == 1, read by `pad2AimReady`), then presses Cross. Before, a fixed delay sometimes
+  fired before the weapon was up.
+- **Kevin's Pot-Shot with LT**: RAM dumps taken during RB and LT aims showed the game counts down
+  character `+0x10` from 15 and arms the shot (`+0xBA5` = 9) only while the aim elevation rests on
+  a pose. The camera's free aim never did. When the aim has been steady for 10 updates near
+  level, the camera now hands the game the level pose.
+- **First-person aim view**: compared twelve eye and near-plane settings in runtime check
+  screenshots against the reference images. Chosen: up 26, back 18, left 12, near plane 40
+  (`fp_aim_side`, `fp_aim_near`). Hands and gun sit in the lower right.
+- **In-game settings**: always available; rows are shown by rule (always, camera installed,
+  camera on) and scroll when they do not fit. The **Camera** row switches live: for File #1 the
+  launcher always installs the camera (`REO_CAMERA_VIEW=fixed` when Fixed is chosen), and while
+  Fixed is selected the camera hook runs the game's own room camera.
+- **Partner chatter**: hooks `o2 0x6B7930`, which builds one ad-lib line for a character record.
+  The caller clears the trigger whatever happens, so a dropped line is not retried. Partners are
+  the character records `0x4A5C30 + n * 0x10E0` other than the player (`0x4BADED`). Only single
+  play is changed (session mode byte `0x3243F2` == 0). An earlier guess (record byte 2 as an AI
+  flag, `0x3243FB` as an online flag) was disproved by logging every call before filtering.
+- **HUD** (`runtime/input/hud.h`): read on the controller thread from guest RAM. Health from
+  record `+0x544/+0x546`; virus percent from `+0xBAC` divided by the limit table `0x71ADB0`
+  (as the status screen's `0x667F90` does); equipped item `+0xC7C`; loaded rounds from the item
+  row (`0x3C5630 + id * 60`, `+0x24`); carried rounds from the weapon's ammo pairings
+  (`0x74C970`, codes 1 and 12); names from the game's own table (`o2 0x6DF550`, bytes XOR 0xFF).
+  The values go in a block after the menu text and are drawn by `hudOverlay` in
+  `present_menu.glsl`.
+- **Crash when mashing buttons**: a 1,900-press random script reproduced it. The log showed
+  `[GS-BACKEND-FAIL] Pinned GPU readback shader missing`: Linux builds compiled none of the six
+  GPU helper shaders, which only the Windows release kits shipped. `recomp/CMakeLists.txt` now
+  compiles them into `reo-gpu-present`.
+- **Performance**: presents are evenly paced; the dips are game updates waiting on VU1 work
+  (about 10 to 13 ms a frame), which this fork did not add. The HUD shader skips pixels outside
+  its corner.
+- The runtime check can keep playing with the fixed camera (`REO_CHECK_PLAY_SECONDS`), and
+  `PlatformRuntime.Stop` waits for a killed game to exit.
+
+**Checked:** layout check (75), keyboard check (67), cross-tests (2003), reference check,
+publication audit, runtime checks (fixed with the in-game switch, third, first, button mash in
+both layouts), Rebuild game.
+
+## PR #10: HUD flicker, experimental labels, Fixed camera uses Original controls
+
+**Why:** the third playtest (screencast): the HUD's virus and weapon values jumped, a freeze was
+reported, the hands hopped in first person, and the Fixed camera should use the Original
+controls until a hybrid exists.
+
+**How:**
+- **HUD flicker**: logging the HUD's inputs every 16 ms showed `0x4BADED` cycling 0, 1, 2 many
+  times a second. The game sets it to each character it updates, so the controller thread read
+  whichever one was current (Kevin's .45 one sample, Mark's handgun the next). In single play the
+  player is now the active record with `+0xFF0` == 0 (nonzero means computer-controlled, see
+  `SYMBOLS_ACTOR_RECIPROCAL_CONTROL_627770.md`); online, a vote over the last 16 samples of
+  `0x4BADED`. `hud::update` stores it in `hud::current_player`, which the quick shot's aim check
+  (`pad2AimReady`) also uses. Partner chatter tests `+0xFF0` directly.
+- **Freeze**: no lock-order problem (each mutex in `modern_settings.h` is taken alone). 90-second
+  random button mashes in Modern with the HUD on and off (third person) and in first person with
+  the HUD ran to the end with the game updating throughout. The user's own sessions show windows
+  where each update takes two vblanks (30 Hz) with higher DMA wait: VU1 load from the modern
+  camera's wider view, not a stop. Comparing 1x and 4x internal resolution showed no difference.
+- **Pot-Shot level snap removed** (`room_camera_adapter.cpp`): the snap alternated between the
+  level pose and the exact elevation each time the aim settled or moved, making the first-person
+  hands hop.
+- **Fixed camera**: `modern_settings::modern_active()` is Modern and a modern camera;
+  `pad2LayoutOptions` uses it. The launcher's text and the panel say so.
+- **Release kits**: `export_kit.py` prefers the helper shaders `recomp/CMakeLists.txt` builds.
+
+**Checked:** layout check (79), keyboard check (67), cross-tests, reference check, publication
+audit, repository check, local build tool tests (134), Rebuild game, runtime checks (HUD on the
+.45, 90 s mashes with and without the HUD, first person, Fixed camera with Modern chosen).

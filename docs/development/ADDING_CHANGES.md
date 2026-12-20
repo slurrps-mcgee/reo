@@ -1,0 +1,184 @@
+# Adding a feature or fix
+
+This is the working method used for every pull request in [CHANGES.md](CHANGES.md). The general
+rules (licensing, formatting, what never to commit) are in
+[../../CONTRIBUTING.md](../../CONTRIBUTING.md); this page is the practical side.
+
+## 1. Workflow
+
+1. **One small section per pull request.** Split a large request into sections, each with its
+   own branch and PR. Open the next one only after the previous one is merged, so each review
+   stays small and nothing drifts.
+2. **Branch from an up-to-date `main`**: `feature/<short-name>` for features,
+   `fix/<short-name>` for fixes.
+3. **File #1 first.** Build and verify a feature in File #1; port it to File #2 in a later PR.
+   Code that reads game memory is guarded with `#if defined(REO_GAME_FILE2)` (or installed only
+   in the File #1 block of `recomp/reo_bootstrap.cpp`) until it is ported, and the launcher
+   text says "File #1" for it.
+4. **Measure before changing.** Reproduce the problem in a runtime check (section 4) and read
+   the log or screenshots before writing a fix. Several fixes in this fork turned out different
+   from the first guess (the "crash" when mashing buttons was a missing shader; the partner
+   "AI flag" was not one).
+5. **Open the PR** with three parts: what changes, the checks that ran (with numbers), and what
+   was *not* tested. Keep measured results apart from expectations.
+
+## 2. Where the code goes
+
+Most features cross the same layers. Follow an existing feature (Auto aim, the HUD, Partner
+chatter) through them:
+
+| Layer | Files | What goes there |
+| --- | --- | --- |
+| Launcher setting | `launcher/Settings.cs` | A property with its default. Validate free-form values (see `ResolvedChatter`) |
+| Launcher page | `launcher/desktop/Views/Shell.axaml`, `launcher/desktop/MainWindow*.cs` | The control (named, so checks can find it), a short hint, loading it in an `Initialize…` method and storing it in `SaveSettings` |
+| Game environment | `launcher/GameSession.cs`, helpers such as `launcher/ModernCamera.cs` | The `REO_*` variables the game reads at start |
+| Live settings | `launcher/LiveSettings.cs`, `runtime/input/modern_settings.h` | The same value as a `key=value` in the in-game panel's text, its panel row, and reading it back when the game exits |
+| Game logic | `runtime/input/*.h` | Header-only, game-independent logic (`modern_layout.h`): easy to test without the game |
+| Game hooks | `recomp/overrides/*.h`, `*.cpp` | Code that reads guest RAM or replaces a game function, installed from `recomp/reo_bootstrap.cpp` |
+| Drawing over the picture | `tools/parallel_gs_backend/present_menu.glsl`, the Linux and Windows presenters | Data in the storage buffer at binding 3 (`modern_settings::overlay_words`), drawn by the final pass |
+| Build | `recomp/CMakeLists.txt` | New sources, shaders, files copied next to the game |
+
+### Hooking a game function
+
+Overlay code (the `o2` module and others) is replaced per function:
+
+```cpp
+runtime.registerOverlayFunction(0x570000, 0x336f574d, 4, 3, 0x6b7930, speak);
+```
+
+The arguments are the overlay base, its magic word, the offset of its id, the id (`o2` is 3), the
+entry address and the replacement. The replacement either calls the original
+(`o2_006B7930_0x6b7930(ram, ctx, runtime)`) or returns to the caller itself (set the return
+value register and `ctx->pc = GPR_U32(ctx, 31)`). Before skipping a function, check that its
+callers tolerate it (`reo_partner_chatter.h` explains why a dropped line is not retried).
+
+### Reading guest RAM
+
+`ram` is the PS2's 32 MiB of memory. Mask addresses with `& 0x1fffffff`, check bounds, and copy
+multi-byte values with `memcpy` (see `reo::hud::Ram`). The controller thread
+(`pad2FeederLoop` in `reo_hw_bridge.cpp`, every 16 ms) is a good place for reads that feed the
+HUD or the input layout; gate them on `pad2InPlay` so menus and cutscenes are left alone.
+
+## 3. Finding game data
+
+1. **Search the symbol notes first.** `docs/SYMBOLS_*.md`, `docs/FUNCTION_INDEX.md` and
+   `docs/native-gameplay/` name thousands of functions and fields, for example the SPK speech
+   system, inventory and character records.
+2. **Read the generated code.** Every function in `recomp/config/output*/` carries its MIPS
+   disassembly as comments, so a small function (an item name decoder, a predicate) can be read
+   directly.
+3. **Dump RAM at known moments.** Add a temporary block in the controller loop that writes the
+   32 MiB to a file at chosen times, run a runtime check with a pad script that sets up the
+   situation (equip a weapon, aim, take damage), and compare dumps in Python. The Pot-Shot
+   charge counter and the HUD's virus formula were found this way.
+4. **Log every call before filtering.** When hooking, first log each call with the values you
+   plan to test, and only then add the condition.
+5. **Check against the game's own screens.** Values shown on the status screen (virus percent,
+   remaining rounds) confirm a formula.
+6. **Mark temporary code** with `// TEMP` and search for it before committing:
+   `git grep -n TEMP -- recomp runtime launcher`. Pass-through variables added to
+   `GameSession.cs` for research must be removed too.
+
+## 4. Testing
+
+### Fast checks (run all before every push)
+
+```bash
+c++ -std=c++17 -Wall -Wextra -Werror -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/modern-layout-check && /tmp/modern-layout-check
+```
+
+```bash
+dotnet run --project tools/keyboard_input_check
+```
+
+```bash
+dotnet run --project launcher/cross-tests
+```
+
+```bash
+python3 tools/launcher/check_reference.py
+```
+
+```bash
+python3 tools/publication_audit.py
+```
+
+- New in-game panel rows or layout behaviour need cases in `modern_layout_check.cpp`.
+- New launcher settings need cases in `launcher/KeyboardInputTests.cs` (defaults, environment,
+  the live-settings text and reading it back).
+- `check_reference.py` compares every page's text and the named controls with
+  `launcher/desktop/Views/Shell.reference.json`. When you change launcher text, update the
+  page's `pageCopy` entry; add new named controls to `requiredControls`.
+
+### Building
+
+```bash
+cmake --build build-linux/game --target reo_recomp --parallel 16
+```
+
+```bash
+dotnet publish launcher/desktop -c Release -r linux-x64 --self-contained -o build-launcher/linux-x64
+```
+
+Publishing rewrites `launcher/desktop/packages.lock.json`; do not commit that change.
+
+### Runtime checks (the real game, scripted)
+
+```bash
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/my-check
+```
+
+The check starts the game through the launcher's real game session, follows a scripted route to
+gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Variables:
+
+| Variable | Effect |
+| --- | --- |
+| `REO_CHECK_CAMERA=third\|first` | Play with the modern camera and check its motion |
+| `REO_CHECK_PLAY_SECONDS=10..120` | How long to keep playing (also with the fixed camera) |
+| `REO_CHECK_FPS=60` | Frame rate |
+| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
+| `REO_CONTROL_LAYOUT=modern` | Modern control layout |
+| `REO_PAD_SCRIPT="31.0:START:0.3,32.2:DOWN:0.2"` | Press buttons: `seconds:BUTTON:hold seconds`, comma separated |
+| `REO_PAD_SCRIPT_AS_CONTROLLER=1` | Send the script through the control layout as a controller |
+| `REO_CHECK_HUD=1`, `REO_CHECK_CHATTER=normal\|less\|off` | Turn on the HUD or set partner chatter |
+
+Useful scripts (File #1, gameplay starts at about 24.5 s):
+
+- Equip Kevin's .45 Auto (Original layout):
+  `31.0:START:0.3,32.2:DOWN:0.2,33.0:DOWN:0.2,34.0:CROSS:0.15,35.0:CROSS:0.15,36.2:START:0.2`.
+  With the Modern layout as a controller, use `TRIANGLE` for the first `START`.
+- Open the in-game panel: `31.0:SELECT:0.2,33.0:R1:0.2`.
+- Stress input: generate a long random script (several buttons at once every 40 to 100 ms)
+  and check the game is still running at the end.
+
+The test route presses buttons by itself when no input is given; stray aims and shots in the log
+can come from it.
+
+### Launcher build check
+
+```bash
+REO_CHECK_ISO_FILE1=/path/to/file1.iso REO_CHECK_REBUILD=1 build-launcher/linux-x64/Outbreak.Launcher --headless-check build-linux/my-headless
+```
+
+It visits every launcher page, presses **Build game** and **Rebuild game**, and waits for "Ready
+to play". Run it when the build, CMake or shaders change.
+
+## 5. What to update with each change
+
+- **Player-facing doc** for the feature ([../CONTROL_LAYOUT.md](../CONTROL_LAYOUT.md),
+  [../MODERN_CAMERA.md](../MODERN_CAMERA.md), [../LINUX.md](../LINUX.md)).
+- **README**: the "What's new" table and the feature's section.
+- **CHANGELOG.md**: a line under *Unreleased*.
+- **[CHANGES.md](CHANGES.md)**: a section for the PR (why, how, checked).
+- **Launcher hints** next to the controls, and `Shell.reference.json`.
+
+Write about the player's character as "the character", never "he" or "she": it can be any of
+the cast.
+
+## 6. Never commit
+
+- The `third_party/PS2Recomp` submodule pointer when it only carries local changes.
+- Generated game code, discs, BIOS files, RAM dumps, saves or screenshots of copyrighted
+  material beyond what the docs already hold.
+- `launcher/desktop/packages.lock.json` changes from a local publish.
+- Temporary research code (section 3).

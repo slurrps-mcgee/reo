@@ -457,7 +457,11 @@
     "ModernCameraAimFov",
     "ModernCameraFollow",
     "ModernCameraMoveAiming",
-    "AutoAim"
+    "AutoAim",
+    "HudVirus",
+    "HudHealth",
+    "HudWeapon",
+    "PartnerChatter"
   ],
   "pageCopy": {
     "PagePlay": [
@@ -521,7 +525,17 @@
       "On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch.",
       "AIMING",
       "Auto aim",
-      "Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. Also in game: PAUSE (Back), then RB for Modern settings."
+      "Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. With the fixed camera, the game's own aim always targets the nearest enemy.",
+      "HUD (EXPERIMENTAL)",
+      "Virus gauge always on",
+      "Health",
+      "Weapon and ammo",
+      "Experimental, File #1. Lower right, in the style of the Code: Veronica X enhanced port: the virus level in percent; health as a ring coloured by condition (green Fine, orange Caution, red Danger); the equipped item with a firearm's loaded rounds in the ring and the rounds you carry beside it. Hidden in menus, the status screen and cutscenes.",
+      "PARTNERS",
+      "Partner chatter",
+      "File #1. How often the AI partners call out (\"Help!\", \"Over here!\"). Less lets each partner speak at most once every 20 seconds; Off keeps them quiet. Your own ad-libs and story dialogue are not changed.",
+      "IN-GAME SETTINGS",
+      "File #1, always available during play: press Back (Select) for the PAUSE screen, then RB (R1). Camera (fixed, third or first person), aiming, control layout, HUD and partner chatter can be changed without leaving the game; your changes are kept for the next launch."
     ],
     "PageController": [
       "Control configuration",

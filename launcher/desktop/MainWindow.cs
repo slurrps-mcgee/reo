@@ -71,6 +71,7 @@ public partial class MainWindow : Window {
         Fullscreen.IsChecked = settings.Fullscreen;
         SkipIntro.IsChecked = settings.SkipIntro;
         AutoAim.IsChecked = settings.ModernCamera.AutoAim;
+        InitializeGameplayOptions();
         PerformanceOverlay.IsChecked = settings.PerformanceOverlay;
         AsyncVif.IsChecked = settings.AsyncVif;
         GpuMovies.IsChecked = settings.GpuMoviesChoice ?? false;
@@ -200,6 +201,14 @@ public partial class MainWindow : Window {
         InitializeModernCamera();
         InitializeControlLayout();
         AutoAim.IsChecked = settings.ModernCamera.AutoAim;
+        InitializeGameplayOptions();
+    }
+    // Game options > HUD and Partners.
+    void InitializeGameplayOptions() {
+        HudVirus.IsChecked = settings.HudVirus;
+        HudHealth.IsChecked = settings.HudHealth;
+        HudWeapon.IsChecked = settings.HudWeapon;
+        PartnerChatter.SelectedIndex = Array.IndexOf(Settings.ChatterChoices, settings.ResolvedChatter);
     }
     void SaveSettings(object? sender, RoutedEventArgs e) {
         if (!initialized)
@@ -228,6 +237,11 @@ public partial class MainWindow : Window {
         settings.Fullscreen = Fullscreen.IsChecked == true;
         settings.SkipIntro = SkipIntro.IsChecked == true;
         settings.ModernCamera.AutoAim = AutoAim.IsChecked == true;
+        settings.HudVirus = HudVirus.IsChecked == true;
+        settings.HudHealth = HudHealth.IsChecked == true;
+        settings.HudWeapon = HudWeapon.IsChecked == true;
+        if (PartnerChatter.SelectedIndex >= 0 && PartnerChatter.SelectedIndex < Settings.ChatterChoices.Length)
+            settings.PartnerChatter = Settings.ChatterChoices[PartnerChatter.SelectedIndex];
         settings.PerformanceOverlay = PerformanceOverlay.IsChecked == true;
         settings.AsyncVif = AsyncVif.IsChecked == true;
         if (ReferenceEquals(sender, GpuMovies)) {

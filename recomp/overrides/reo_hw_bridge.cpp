@@ -52,6 +52,7 @@
 #include "reo_pad_tap.h"
 #include "runtime/input/modern_layout.h"
 #include "runtime/input/modern_settings.h"
+#include "runtime/input/hud.h"
 #include "runtime/gs/performance.h"
 #include "runtime/gs/gs_renderer.h"
 #include "runtime/vu/vu_interpreter.h"
@@ -2603,11 +2604,12 @@ struct Pad2Layout {
     uint8_t right_x = 0x80, right_y = 0x80;  // right stick for the camera
 };
 // Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
-// layout and the sprint mode during play.
+// layout, the camera and the sprint mode during play. Modern needs the Third or First person
+// camera; the Fixed camera plays with the Original controls.
 reo::modern_layout::Options pad2LayoutOptions() {
     const auto live = reo::modern_settings::get();
     reo::modern_layout::Options o;
-    o.enabled = live.modern;
+    o.enabled = reo::modern_settings::modern_active(live);  // Original with the Fixed camera
     o.sprint_hold = live.sprint_hold;
     return o;
 }
@@ -2639,6 +2641,22 @@ bool pad2InPlay(uint8_t* rd) {
     const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
     return byte(0x4badd0) == 2 && !byte(0x4badee) && !byte(0x755ec4) && !byte(0x4badf8) &&
            byte(0x4baded) < 4;
+#endif
+}
+// The player's aim is up: aim stance (character record +8 == 2) with the weapon
+// raised (+9 == 1, after the raise substate 0). A quick attack waits for it before Cross.
+bool pad2AimReady(uint8_t* rd) {
+#if defined(REO_GAME_FILE2)
+    (void)rd;
+    return false;
+#else
+    if (!rd) return false;
+    const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    // Not 0x4BADED: from this thread it cycles through the characters the game updates.
+    const int player = reo::hud::current_player.load(std::memory_order_relaxed);
+    if (player < 0) return false;
+    const uint32_t actor = 0x4a5c30u + uint32_t(player) * 0x10e0u;
+    return byte(actor + 8) == 2 && byte(actor + 9) == 1;
 #endif
 }
 // controller: the controllers alone; merged: controllers and keyboard (the pad the game reads
@@ -2676,7 +2694,8 @@ Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShoc
     const auto pad = uint16_t(held & ~latched);
     const auto keys = uint16_t((uint16_t)~merged.buttons & ~pad);  // pressed on the keyboard only
     const bool key_look = merged.right_x != controller.right_x || merged.right_y != controller.right_y;
-    const reo::modern_layout::Pad in{pad, controller.right_x, controller.right_y, controller.left_x, controller.left_y};
+    const reo::modern_layout::Pad in{pad, controller.right_x, controller.right_y, controller.left_x, controller.left_y,
+                                     pad2AimReady(rd)};
     const bool camera_right = reo_pad_tap::consume_right_stick.load(std::memory_order_relaxed);
     const auto result = reo::modern_layout::translate(in, state, options, camera_right);
     out.game = uint16_t(result.game.pressed | keys);
@@ -2740,6 +2759,8 @@ void pad2FeederLoop() {
                 in->update_controllers_only();
                 return in->get_pad(0);
             };
+            // HUD (Game options > HUD): read on this thread, drawn by the presenter.
+            reo::hud::update(routeRam, pad2InPlay(routeRam));
             pressed |= pad2TestRoute(routeRam, now);
             pressed |= pad2SkipIntro(routeRam, now);
             pressed |= pad2NetworkVeil(routeRam, now);

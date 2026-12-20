@@ -172,13 +172,17 @@ std::atomic<std::int64_t> hide_actor_ms{0};
 // Measured (2026-11-16): +Y is up; actor yaw (signed halfword +0x92) is 0x10000
 // per turn and forward = (sin, 0, cos) of it.
 struct ThirdPerson {
-    bool enabled{}, log{}, frames_log{}, mouse{true}, first_person{};
+    // enabled: the modern camera's hooks are installed (REO_CAMERA_MOD=tps). start_fixed: it
+    // starts switched off (REO_CAMERA_VIEW=fixed), the game's own camera, until the in-game
+    // Modern settings switch it on (modern_settings::Values::camera).
+    bool enabled{}, log{}, frames_log{}, mouse{true}, first_person{}, start_fixed{};
     float mouse_sens{0.06f}, zoom_step{20.f};
     // First person: eye height above the actor's feet and how far ahead of the face.
     float eye_height{standing_head_height - 12.f}, eye_ahead{8.f};  // first person: at the eyes
-    // First person while aiming: the eye rises and moves back (behind the raised gun, so the gun
-    // sits low in view and points at the crosshair instead of filling the screen).
-    float fp_aim_up{0.f}, fp_aim_back{0.f};
+    // First person while aiming: the eye rises, moves back and to the left of the raised gun, so
+    // the hands and gun sit in the lower right and the centre of the view stays clear (measured
+    // 2026-12-19 with Kevin's .45: the eyes' own height put the arm across the middle).
+    float fp_aim_up{26.f}, fp_aim_back{18.f}, fp_aim_side{-12.f};
     // Aim height from camera pitch: above +down degrees aims low, below -up aims high.
     float aim_up{-12.f}, aim_down{16.f};
     // Moving while aiming (the original game stands still): units per second,
@@ -193,7 +197,9 @@ struct ThirdPerson {
     // First person: the character's own body stays drawn and the near plane (fp_near) clips
     // the head, arms and gun around the eye, so nothing floats in view. hide_body 1 instead
     // leaves the body out of the scene draw (the weapon is a separate model and then floats).
-    float hide_body{0.f}, fp_near{25.f};
+    // fp_aim_near: the near plane while aiming, which clips the head and upper arm the raised eye
+    // would otherwise see and keeps the hands and gun.
+    float hide_body{0.f}, fp_near{25.f}, fp_aim_near{40.f};
     // Auto aim: when LT aims, and again when LB switches target, the camera glides onto the
     // enemy the game's own targeting picked (character +0x24); then the crosshair aims freely.
     float auto_aim{1.f}, lock_time{0.06f}, lock_height{110.f};
@@ -231,7 +237,10 @@ struct ThirdPerson {
             t.log = t.frames_log || !std::strcmp(log, "1");
         }
         if (const char* mouse = std::getenv("REO_CAMERA_MOUSE")) t.mouse = std::strcmp(mouse, "0") != 0;
-        if (const char* view = std::getenv("REO_CAMERA_VIEW")) t.first_person = !std::strcmp(view, "first");
+        if (const char* view = std::getenv("REO_CAMERA_VIEW")) {
+            t.first_person = !std::strcmp(view, "first");
+            t.start_fixed = !std::strcmp(view, "fixed");
+        }
         if (const char* tune = std::getenv("REO_CAMERA_TPS")) {
             const struct { const char* key; float* value; } keys[] = {
                 {"distance", &t.distance}, {"pivot", &t.pivot}, {"pitch", &t.pitch}, {"side", &t.side},
@@ -243,9 +252,9 @@ struct ThirdPerson {
                 {"aim_down", &t.aim_down}, {"strafe", &t.strafe}, {"strafe_speed", &t.strafe_speed},
                 {"gun_height", &t.gun_height}, {"crosshair", &t.crosshair}, {"r3", &t.r3}, {"face", &t.face}, {"turn_rate", &t.turn_rate}, {"yield_delay", &t.yield_delay},
                 {"body_radius", &t.body_radius}, {"aim_blend", &t.aim_blend}, {"wall_return", &t.wall_return},
-                {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back},
+                {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back}, {"fp_aim_side", &t.fp_aim_side},
                 {"follow", &t.follow}, {"follow_time", &t.follow_time}, {"look_hold", &t.look_hold},
-                {"recentre_time", &t.recentre_time}, {"fov", &t.fov}, {"aim_fov", &t.aim_fov}, {"hide_body", &t.hide_body}, {"fp_near", &t.fp_near},
+                {"recentre_time", &t.recentre_time}, {"fov", &t.fov}, {"aim_fov", &t.aim_fov}, {"hide_body", &t.hide_body}, {"fp_near", &t.fp_near}, {"fp_aim_near", &t.fp_aim_near},
                 {"auto_aim", &t.auto_aim}, {"lock_time", &t.lock_time}, {"lock_height", &t.lock_height}, {"steady_aim", &t.steady_aim}};
             const char* at = tune;
             while (*at) {
@@ -276,6 +285,7 @@ struct ThirdPersonState {
     std::uint64_t shoulder_switches{}, face_frames{}, forward_frames{}, free_move_frames{}, ceiling_frames{}, held_frames{}, brief_selections{};
     std::uint32_t selection_frames{};
     bool first_person{}, view_initialised{};
+    bool live{}, live_known{}, was_live{};  // the modern camera is switched on now (live_known: decided once)
     std::uint64_t view_switches{}, first_person_frames{}, strafe_frames{}, strafe_blocked{};
     std::uint64_t free_aim_frames{};
     // Follow camera and recentre.
@@ -316,7 +326,7 @@ struct Mismatch { const char* field; unsigned index; std::uint32_t native, origi
 struct Counts {
     std::uint64_t calls{}, compared{}, mismatched{}, refused{}, native_completed{}, fallback{}, imports{},
         import_refused{}, no_records{}, unexpected_write_calls{};
-    std::uint64_t refused_projection{}, refused_unavailable{}, refused_numeric{};
+    std::uint64_t refused_projection{}, refused_unavailable{}, refused_numeric{}, fixed_frames{};
     bool first_refusal_logged{};
 };
 struct WriteRange { std::uint32_t at{}; std::uint32_t mask{}; std::uint64_t hits{}; };  // 32-byte block, byte mask
@@ -703,9 +713,13 @@ public:
         return std::min(front, back);
     }
 
-    void third_person_override(const Guest& g, R5900Context* ctx) {
+    // Whether the modern camera draws this frame: its hooks are installed and the player has it
+    // switched on (launcher: Controls > Camera; in game: PAUSE > RB > Camera). Switched off, the
+    // game's own camera runs untouched and everything the modern camera asked for is let go.
+    bool camera_live() {
         auto& tp = third_person;
-        if (!tp.enabled && !tp.log) return;
+        if (!tp.enabled) return false;
+        if (!tps.live_known) { tps.live_known = true; tps.live = !tp.start_fixed; tps.settings_generation = 0; }
         // The in-game Modern settings panel (runtime/input/modern_settings.h): the same values the
         // launcher turns into REO_CAMERA_TPS (launcher/ModernCamera.cs), applied live.
         if (const auto generation = reo::modern_settings::generation.load(std::memory_order_relaxed);
@@ -723,7 +737,27 @@ public:
             tp.mouse_sens = 0.06f * float(v.mouse) / 100.f;
             tp.auto_aim = v.auto_aim ? 1.f : 0.f;
             if (v.first_person != tps.first_person) { tps.first_person = v.first_person; tps.smoothed = false; ++tps.view_switches; }
+            if (generation != 0) tps.live = v.camera;
         }
+        if (tps.live != tps.was_live) {
+            tps.was_live = tps.live;
+            reo_pad_tap::consume_right_stick.store(tps.live);
+            if (tp.mouse) ps2HostSetMouseLook(tps.live);
+            if (!tps.live) {
+                tps.active = false; tps.smoothed = false; tps.view_initialised = true;
+                hide_actor.store(0); free_aim_ms.store(0);
+                reo::performance::request_crosshair(false); reo_pad_tap::set_aim_left(-1);
+                reo::performance::warp::clear();
+            }
+            std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-LIVE] %s\n", tps.live ? (tps.first_person ? "first" : "third") : "fixed");
+        }
+        return tps.live;
+    }
+
+    void third_person_override(const Guest& g, R5900Context* ctx) {
+        auto& tp = third_person;
+        if (!tp.enabled && !tp.log) return;
+        if (tp.enabled && !camera_live()) return;
         const auto& state = sequences.snapshot();
         const auto actor = state.actor;
         if (actor >= primary_actors) return;
@@ -915,7 +949,8 @@ public:
         t::Vector eye{};
         if (tps.first_person) {
             const float ahead = tp.eye_ahead - mix(0.f, tp.fp_aim_back);
-            eye = {head.x + flat.x * ahead, target_y, head.z + flat.z * ahead};
+            const float side = mix(0.f, tp.fp_aim_side);
+            eye = {head.x + flat.x * ahead + right.x * side, target_y, head.z + flat.z * ahead + right.z * side};
             tps.aim_origin = eye; tps.have_aim_origin = true;
             tps.smoothed = false; tps.snapped = false;
             ++tps.first_person_frames;
@@ -1016,11 +1051,15 @@ public:
             } else {
                 tps.held_face = face_units; tps.held_elevation = elevation_units; tps.have_held = true;
             }
+            const float elevation_degrees = elevation / degrees;
+            // The game's aim charges a power shot (Kevin's Pot-Shot) only while the elevation rests
+            // on one of its three poses; the exact camera elevation here never does, so free aim
+            // has no Pot-Shot (RB, the game's own aim, has). Snapping a steady aim onto the level
+            // pose made the hands hop in first person each time the aim settled or moved.
             g.put<std::int16_t>(base + actor_yaw, face_units);
             free_aim_units.store(elevation_units); free_aim_yaw.store(face_units); free_aim_actor.store(base);
             free_aim_ms.store(reo_pad_tap::steady_ms());
             // Nearest of the game's three aim poses (the shot itself uses the exact elevation).
-            const float elevation_degrees = elevation / degrees;
             reo_pad_tap::set_aim_left(elevation_degrees > -tp.aim_up ? 0x00 : elevation_degrees < -tp.aim_down ? 0xff : 0x80);
             ++tps.aim_frames;
             camera_move(sx, sy);
@@ -1068,7 +1107,8 @@ public:
         if (tps.first_person && tp.hide_body != 0.f) { hide_actor.store(base); hide_actor_ms.store(reo_pad_tap::steady_ms()); }
         else {
             hide_actor.store(0);
-            if (tps.first_person && tp.fp_near > parameters.near_plane) parameters.near_plane = std::min(tp.fp_near, 60.f);
+            const float near = mix(tp.fp_near, tp.fp_aim_near);
+            if (tps.first_person && near > parameters.near_plane) parameters.near_plane = std::min(near, 60.f);
         }
         parameters.pose.eye = eye;
         parameters.pose.aim = add(eye, forward, 400.f);
@@ -1294,6 +1334,14 @@ void camera_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
     ++b->counts.calls;
     if (b->counts.calls % 1000 == 0) b->counters();  // survives a killed process
     if (!b->records) { ++b->counts.no_records; lock.unlock(); run_original_camera(ram, ctx, rt); return; }
+    if (b->mode == Mode::native && b->third_person.enabled && !b->camera_live()) {
+        // Fixed camera chosen in game: the original camera, exactly as without the mod.
+        b->have_native_state = false;
+        ++b->counts.fixed_frames;
+        lock.unlock();
+        run_original_camera(ram, ctx, rt);
+        return;
+    }
     const auto saved = *ctx;
     const auto entry_sp = GPR_U32(ctx, 29);
     reo_source_instrumentation::EntryScope scope(rt, ctx);
@@ -1413,7 +1461,10 @@ bool install_before_run(PS2Runtime& rt, Mode mode) noexcept {
         rt.registerOverlayFunction(overlay_base, overlay_magic, overlay_id_offset, overlay_o2, camera_entry, camera_hook);
         if (mode != Mode::native) rt.registerFunction(renderer_command, renderer_recorder);
         if (mode == Mode::native && owned->third_person.enabled) {
-            reo_pad_tap::consume_right_stick.store(true);
+            // The right stick and mouse look follow camera_live(): the in-game settings can
+            // switch the modern camera on and off.
+            reo_pad_tap::consume_right_stick.store(!owned->third_person.start_fixed);
+            owned->tps.was_live = !owned->third_person.start_fixed;
             rt.registerOverlayFunction(overlay_base, overlay_magic, overlay_id_offset, overlay_o2, aim_update_entry,
                                        aim_update_hook);
 #if !defined(REO_GAME_FILE2)
@@ -1422,7 +1473,7 @@ bool install_before_run(PS2Runtime& rt, Mode mode) noexcept {
                                            scene_draw_hook);
 #endif
             if (owned->third_person.mouse) {
-                ps2HostSetMouseLook(true);
+                ps2HostSetMouseLook(!owned->third_person.start_fixed);
                 reo_pad_tap::mouse_buttons_source.store(&ps2HostMouseButtons);
             }
         }

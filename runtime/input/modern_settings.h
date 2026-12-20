@@ -1,7 +1,7 @@
 #pragma once
-// Modern settings, live in game (File #1): the launcher's controller and camera choices
-// (Controls > Control layout, Controls > Camera, Game options > Auto aim), changeable on the
-// game's PAUSE screen (Back / Select). While PAUSE is open a hint shows "RB  Modern settings";
+// Modern settings, live in game (File #1): the launcher's controller, camera, HUD and partner
+// choices (Controls > Control layout, Controls > Camera, Game options > Aiming, HUD, Partners),
+// changeable on the game's PAUSE screen (Back / Select). While PAUSE is open a hint shows "RB  Modern settings";
 // RB opens the panel, which takes the controller until B or RB closes it. Changes apply at once
 // (the camera and the control layout read generation()) and are written to REO_LIVE_SETTINGS
 // for the launcher to keep (launcher/LiveSettings.cs).
@@ -9,7 +9,7 @@
 // REO_MODERN_SETTINGS (from the launcher) and the saved file use the same text:
 //   camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,
 //   follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,
-//   layout=modern,sprint=toggle
+//   layout=modern,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal
 // The panel is drawn by the present shader (tools/parallel_gs_backend/present_menu.glsl) from
 // overlay_words(): a header and a text grid, four characters a word.
 #include <algorithm>
@@ -22,6 +22,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace reo::modern_settings {
 
@@ -36,7 +37,12 @@ struct Values {
     bool auto_aim = true;
     bool modern = false;       // Modern control layout
     bool sprint_hold = false;  // Modern sprint: hold L3 (else click to toggle)
+    // HUD (runtime/hud/hud.h): the virus gauge always on, health and the weapon with its ammo
+    // in the lower right.
+    bool hud_virus = false, hud_health = false, hud_weapon = false;
+    int chatter = 0;           // AI partners' ad-lib lines: 0 normal, 1 less, 2 off
 };
+inline const char* chatter_name(int c) { return c == 2 ? "off" : c == 1 ? "less" : "normal"; }
 
 inline Values clamped(Values v) {
     v.distance = std::clamp(v.distance, 60, 600);
@@ -81,18 +87,24 @@ inline Values parse(const char* text, Values v = {}) {
         else if (key == "auto_aim") v.auto_aim = on;
         else if (key == "layout") v.modern = value == "modern";
         else if (key == "sprint") v.sprint_hold = value == "hold";
+        else if (key == "hud_virus") v.hud_virus = on;
+        else if (key == "hud_health") v.hud_health = on;
+        else if (key == "hud_weapon") v.hud_weapon = on;
+        else if (key == "chatter") v.chatter = value == "off" ? 2 : value == "less" ? 1 : 0;
     }
     return clamped(v);
 }
 
 inline std::string format(const Values& v) {
-    char text[384];
+    char text[480];
     std::snprintf(text, sizeof text,
                   "camera=%d,view=%s,distance=%d,shoulder=%d,side=%s,height=%d,fov=%d,aim_fov=%d,follow=%d,"
-                  "move_aiming=%d,crosshair=%d,invert_y=%d,stick=%d,mouse=%d,auto_aim=%d,layout=%s,sprint=%s",
+                  "move_aiming=%d,crosshair=%d,invert_y=%d,stick=%d,mouse=%d,auto_aim=%d,layout=%s,sprint=%s,"
+                  "hud_virus=%d,hud_health=%d,hud_weapon=%d,chatter=%s",
                   int(v.camera), v.first_person ? "first" : "third", v.distance, v.shoulder, v.left ? "left" : "right",
                   v.height, v.fov, v.aim_fov, int(v.follow), int(v.move_aiming), int(v.crosshair), int(v.invert_y),
-                  v.stick, v.mouse, int(v.auto_aim), v.modern ? "modern" : "original", v.sprint_hold ? "hold" : "toggle");
+                  v.stick, v.mouse, int(v.auto_aim), v.modern ? "modern" : "original", v.sprint_hold ? "hold" : "toggle",
+                  int(v.hud_virus), int(v.hud_health), int(v.hud_weapon), chatter_name(v.chatter));
     return text;
 }
 
@@ -102,17 +114,35 @@ inline Values& stored() {
     static Values v = [] {
         // The layout's own switches win: the launcher sets them from the same settings, and
         // checks override them (REO_CONTROL_LAYOUT=modern).
-        Values initial = parse(std::getenv("REO_MODERN_SETTINGS"), Values{});
+        const char* settings = std::getenv("REO_MODERN_SETTINGS");
+        Values initial = parse(settings, Values{});
+        // Without the launcher's text (checks): the camera as the launcher's switches set it.
+        if (!settings) {
+            const char* mod = std::getenv("REO_CAMERA_MOD");
+            const char* view = std::getenv("REO_CAMERA_VIEW");
+            initial.camera = mod && !std::strcmp(mod, "tps") && !(view && !std::strcmp(view, "fixed"));
+            initial.first_person = view && !std::strcmp(view, "first");
+        }
         if (const char* layout = std::getenv("REO_CONTROL_LAYOUT")) initial.modern = !std::strcmp(layout, "modern");
         if (const char* sprint = std::getenv("REO_SPRINT")) initial.sprint_hold = !std::strcmp(sprint, "hold");
         return initial;
     }();
     return v;
 }
+// The game was started with the modern camera's hooks (REO_CAMERA_MOD=tps): the Camera row can
+// switch between the fixed camera and the modern one. Without them the row is not shown.
+inline bool camera_installed() {
+    static const bool installed = [] { const char* m = std::getenv("REO_CAMERA_MOD"); return m && !std::strcmp(m, "tps"); }();
+    return installed;
+}
 // Bumped by every change from the panel; 0 = the launcher's values (already in the camera's
 // REO_CAMERA_TPS and the layout's environment).
 inline std::atomic<std::uint32_t> generation{0};
 inline Values get() { std::lock_guard lock(value_mutex()); return stored(); }
+// The Modern layout applies only with the Third or First person camera. With the Fixed camera the
+// game uses the Original controls (a fixed-camera hybrid comes later); the choice is kept, so
+// switching back to a modern camera brings Modern back.
+inline bool modern_active(const Values& v) { return v.modern && v.camera; }
 inline void save(const Values& v) {
     const char* path = std::getenv("REO_LIVE_SETTINGS");
     if (!path || !*path) return;
@@ -142,8 +172,10 @@ inline void set(const Values& changed) {
 // ---- Overlay text ------------------------------------------------------------------------
 // Header words: 0 visible, 1 columns, 2 rows, 3 highlighted row (or 0xFFFFFFFF), 4 anchor
 // (0 centred panel, 1 bottom-right hint), 5 title rows, 6/7 reserved; then the text grid.
+// After it, hud_words for the HUD (runtime/input/hud.h writes them; same shader).
 constexpr unsigned columns = 44, max_rows = 24, header_words = 8;
-constexpr unsigned overlay_word_count = header_words + columns * max_rows / 4;
+constexpr unsigned hud_at = header_words + columns * max_rows / 4, hud_words = 32;
+constexpr unsigned overlay_word_count = hud_at + hud_words;
 inline std::mutex& overlay_mutex() { static std::mutex m; return m; }
 inline std::array<std::uint32_t, overlay_word_count>& overlay_store() {
     static std::array<std::uint32_t, overlay_word_count> words{};
@@ -151,6 +183,7 @@ inline std::array<std::uint32_t, overlay_word_count>& overlay_store() {
 }
 inline std::atomic<std::uint32_t> overlay_version{0};
 inline std::atomic<std::int64_t> overlay_ms{0};  // last time the panel or hint was wanted
+inline std::atomic<std::int64_t> hud_ms{0};      // last time the HUD was written
 inline std::int64_t steady_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -159,7 +192,14 @@ inline std::int64_t steady_ms() {
 inline void overlay_words(std::uint32_t* out) {
     std::lock_guard lock(overlay_mutex());
     std::memcpy(out, overlay_store().data(), sizeof(std::uint32_t) * overlay_word_count);
-    if (steady_ms() - overlay_ms.load() > 200) out[0] = 0;
+    const auto now = steady_ms();
+    if (now - overlay_ms.load() > 200) out[0] = 0;
+    if (now - hud_ms.load() > 200) out[hud_at] = 0;
+}
+// For the presenter: changes whenever what overlay_words() gives would draw differently; 0 when
+// nothing is drawn.
+inline std::uint32_t overlay_key(const std::uint32_t* words) {
+    return words[0] || words[hud_at] ? overlay_version.load(std::memory_order_relaxed) | 1u : 0u;
 }
 
 // ---- Panel ---------------------------------------------------------------------------------
@@ -167,33 +207,48 @@ enum : std::uint16_t {  // active-high, pad2ButtonBit order
     B_UP = 1u << 4, B_RIGHT = 1u << 5, B_DOWN = 1u << 6, B_LEFT = 1u << 7,
     B_R1 = 1u << 11, B_CIRCLE = 1u << 13, B_CROSS = 1u << 14
 };
+enum class Show : std::uint8_t { always, camera_installed, camera_on };
 struct Row {
     const char* section;  // starts a section (printed above the row), or nullptr
     const char* label;
-    bool camera;          // shown only with the modern camera
+    Show show;
 };
-inline constexpr std::array<Row, 16> rows{{
-    {"CAMERA", "View", true},
-    {nullptr, "Distance", true},
-    {nullptr, "Shoulder", true},
-    {nullptr, "Shoulder offset", true},
-    {nullptr, "Height", true},
-    {nullptr, "Field of view", true},
-    {nullptr, "Aiming field of view", true},
-    {nullptr, "Camera follows", true},
-    {nullptr, "Crosshair", true},
-    {nullptr, "Invert vertical look", true},
-    {nullptr, "Stick look speed", true},
-    {nullptr, "Mouse sensitivity", true},
-    {"CONTROLS", "Control layout", false},
-    {nullptr, "Sprint (L3)", false},
-    {nullptr, "Auto aim", false},
-    {nullptr, "Move while aiming", false},
+inline constexpr std::array<Row, 20> rows{{
+    {"CAMERA", "Camera", Show::camera_installed},
+    {nullptr, "Distance", Show::camera_on},
+    {nullptr, "Shoulder", Show::camera_on},
+    {nullptr, "Shoulder offset", Show::camera_on},
+    {nullptr, "Height", Show::camera_on},
+    {nullptr, "Field of view", Show::camera_on},
+    {nullptr, "Aiming field of view", Show::camera_on},
+    {nullptr, "Camera follows", Show::camera_on},
+    {nullptr, "Crosshair", Show::camera_on},
+    {nullptr, "Invert vertical look", Show::camera_on},
+    {nullptr, "Stick look speed", Show::camera_on},
+    {nullptr, "Mouse sensitivity", Show::camera_on},
+    {"AIMING", "Auto aim", Show::always},
+    {nullptr, "Move while aiming", Show::camera_on},
+    {"CONTROLS", "Control layout", Show::always},
+    {nullptr, "Sprint (L3)", Show::always},
+    {"HUD (EXPERIMENTAL)", "Virus gauge always on", Show::always},
+    {nullptr, "Health", Show::always},
+    {nullptr, "Weapon and ammo", Show::always},
+    {"PARTNERS", "Partner chatter", Show::always},
 }};
+inline bool row_visible(unsigned i, const Values& v) {
+    switch (rows[i].show) {
+        case Show::camera_installed: return camera_installed();
+        case Show::camera_on: return camera_installed() && v.camera;
+        default: return true;
+    }
+}
+inline const char* camera_text(const Values& v) {
+    return !v.camera ? "Fixed" : v.first_person ? "First person (experimental)" : "Third person";
+}
 inline std::string value_text(const Values& v, unsigned row) {
     char t[32];
     switch (row) {
-        case 0: return v.first_person ? "First person" : "Third person";
+        case 0: return camera_text(v);
         case 1: std::snprintf(t, sizeof t, "%d", v.distance); return t;
         case 2: return v.left ? "Left" : "Right";
         case 3: std::snprintf(t, sizeof t, "%d", v.shoulder); return t;
@@ -205,10 +260,14 @@ inline std::string value_text(const Values& v, unsigned row) {
         case 9: return v.invert_y ? "On" : "Off";
         case 10: std::snprintf(t, sizeof t, "%d%%", v.stick); return t;
         case 11: std::snprintf(t, sizeof t, "%d%%", v.mouse); return t;
-        case 12: return v.modern ? "Modern" : "Original";
-        case 13: return v.sprint_hold ? "Hold" : "Click to toggle";
-        case 14: return v.auto_aim ? "On" : "Off";
-        case 15: return v.move_aiming ? "On" : "Off";
+        case 12: return v.auto_aim ? "On" : "Off";
+        case 13: return v.move_aiming ? "On" : "Off";
+        case 14: return !v.modern ? "Original" : v.camera ? "Modern" : "Modern (third/first)";
+        case 15: return v.sprint_hold ? "Hold" : "Click to toggle";
+        case 16: return v.hud_virus ? "On" : "Off";
+        case 17: return v.hud_health ? "On" : "Off";
+        case 18: return v.hud_weapon ? "On" : "Off";
+        case 19: return v.chatter == 2 ? "Off" : v.chatter == 1 ? "Less" : "Normal";
     }
     return "";
 }
@@ -216,7 +275,13 @@ inline std::string value_text(const Values& v, unsigned row) {
 inline Values changed(Values v, unsigned row, int step) {
     const int d = step == 0 ? 1 : step;
     switch (row) {
-        case 0: v.first_person = !v.first_person; break;
+        case 0: {  // Fixed -> Third person -> First person
+            const int mode = (!v.camera ? 0 : v.first_person ? 2 : 1) + d;
+            const int next = (mode % 3 + 3) % 3;
+            v.camera = next != 0;
+            if (next != 0) v.first_person = next == 2;
+            break;
+        }
         case 1: v.distance += 10 * d; break;
         case 2: v.left = !v.left; break;
         case 3: v.shoulder += 5 * d; break;
@@ -228,10 +293,14 @@ inline Values changed(Values v, unsigned row, int step) {
         case 9: v.invert_y = !v.invert_y; break;
         case 10: v.stick += 10 * d; break;
         case 11: v.mouse += 10 * d; break;
-        case 12: v.modern = !v.modern; break;
-        case 13: v.sprint_hold = !v.sprint_hold; break;
-        case 14: v.auto_aim = !v.auto_aim; break;
-        case 15: v.move_aiming = !v.move_aiming; break;
+        case 12: v.auto_aim = !v.auto_aim; break;
+        case 13: v.move_aiming = !v.move_aiming; break;
+        case 14: v.modern = !v.modern; break;
+        case 15: v.sprint_hold = !v.sprint_hold; break;
+        case 16: v.hud_virus = !v.hud_virus; break;
+        case 17: v.hud_health = !v.hud_health; break;
+        case 18: v.hud_weapon = !v.hud_weapon; break;
+        case 19: v.chatter = ((v.chatter + d) % 3 + 3) % 3; break;
     }
     return clamped(v);
 }
@@ -248,7 +317,7 @@ inline void publish(const std::array<std::string, max_rows>& lines, unsigned cou
                     unsigned anchor, unsigned titles, unsigned width) {
     std::lock_guard lock(overlay_mutex());
     auto& w = overlay_store();
-    w.fill(0);
+    std::fill(w.begin(), w.begin() + hud_at, 0u);
     w[0] = 1; w[1] = width; w[2] = count; w[3] = highlight; w[4] = anchor; w[5] = titles;
     for (unsigned r = 0; r < count; ++r)
         for (unsigned c = 0; c < width; ++c) {
@@ -268,20 +337,38 @@ inline void draw(const Panel& p, const Values& v) {
         publish(lines, count, highlight, 1, 0, unsigned(lines[0].size()));
         return;
     }
-    lines[count++] = "MODERN SETTINGS";
-    for (unsigned i = 0; i < rows.size() && count < max_rows - 1; ++i) {
-        if (rows[i].camera && !v.camera) continue;
-        if (rows[i].section) lines[count++] = std::string(" ") + rows[i].section;
+    // Every visible row (with its section line); then a window of them that keeps the selected
+    // row in view when they do not all fit.
+    std::vector<std::string> body;
+    unsigned selected_line = 0;
+    for (unsigned i = 0; i < rows.size(); ++i) {
+        if (!row_visible(i, v)) continue;
+        if (rows[i].section) body.push_back(std::string(" ") + rows[i].section);
         std::string line = std::string("   ") + rows[i].label;
         const std::string value = value_text(v, i);
         const bool selected = i == p.row;
         const size_t value_at = columns - 2 - value.size();
         if (line.size() < value_at) line.append(value_at - line.size(), ' ');
         line += selected ? "<" + value + ">" : " " + value + " ";
-        if (selected) highlight = count;
-        lines[count++] = line;
+        if (selected) selected_line = unsigned(body.size());
+        body.push_back(line);
     }
-    lines[count++] = " Up/Down choose  Left/Right change  B back";
+    std::vector<std::string> footer;
+    if (camera_installed() && !v.camera && v.modern) footer.push_back(" Fixed camera uses the Original controls");
+    footer.push_back(" Up/Down choose  Left/Right change  B back");
+    const unsigned room = max_rows - 1 - unsigned(footer.size());
+    unsigned first = 0;
+    if (body.size() > room) {
+        const unsigned half = room / 2;
+        first = selected_line > half ? selected_line - half : 0;
+        first = std::min(first, unsigned(body.size()) - room);
+    }
+    lines[count++] = body.size() > room ? "MODERN SETTINGS  (more: Up/Down)" : "MODERN SETTINGS";
+    for (unsigned k = first; k < body.size() && count < 1 + room; ++k) {
+        if (k == selected_line) highlight = count;
+        lines[count++] = body[k];
+    }
+    for (const auto& f : footer) lines[count++] = f;
     publish(lines, count, highlight, 0, 1, columns);
 }
 
@@ -304,8 +391,12 @@ inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t l
     const std::uint16_t edge = std::uint16_t(nav & ~p.previous);
     p.previous = nav;
     const Values v = get();
-    const auto visible = [&](unsigned i) { return !rows[i].camera || v.camera; };
-    if (!visible(p.row)) p.row = 12;
+    const auto visible = [&](unsigned i) { return row_visible(i, v); };
+    if (!visible(p.row)) {
+        unsigned first = 0;
+        while (first + 1 < rows.size() && !visible(first)) ++first;
+        p.row = first;
+    }
     if (!p.focused) {
         if (edge & B_R1) { p.focused = true; p.repeat = 0; }
         draw(p, v);

@@ -11,7 +11,7 @@
 //   Y        Start     status (items)
 //   LT       R1        aim (the camera aims: free aim)
 //   RT       Cross     fire while aiming; alone, one quick attack or shot at the nearest enemy
-//                      per press (R1, then Cross, then the weapon goes down)
+//                      per press (R1 until the aim is up, then Cross, then the weapon goes down)
 //   RB       R1        aim at the nearest enemy (the game's own targeting)
 //   LB       L1 while aiming (switch target), L2 otherwise (change call set)
 //   L3       Circle    sprint: click to toggle (until the left stick centres) or hold
@@ -46,10 +46,12 @@ struct Options {
 struct Pad {
     std::uint16_t pressed = 0;  // active-high
     std::uint8_t right_x = 0x80, right_y = 0x80, left_x = 0x80, left_y = 0x80;
+    bool aim_ready = false;  // the game's aim is up: the character can fire or swing now
 };
 struct State {
     bool sprinting = false, previous_l3 = false, sprint_moved = false;
     unsigned quick_attack_samples = 0;  // samples RT has been held without an aim button
+    unsigned quick_attack_fired = 0;    // the sample the quick attack's Cross started (0: not yet)
     unsigned back_samples = 0;          // samples Back has been held
     bool back_used = false;             // this hold already played the ad-lib line
     unsigned select_pulse = 0, adlib_pulse = 0;  // samples left of a Select / Square press
@@ -64,12 +66,13 @@ struct Result {
     bool game_aim = false;      // the game aims on its own (RB, quick attack): the camera leaves
                                 // the character's facing alone
 };
-// Samples (16 ms apart) RT holds R1 before a quick attack's Cross: the game needs the aim
-// stance before it accepts the attack.
-constexpr unsigned quick_attack_delay = 6;
-// Then Cross for quick_attack_fire samples, and R1 stays until quick_attack_total so the shot or
-// swing plays out; holding RT longer does nothing more (one quick attack per press).
-constexpr unsigned quick_attack_fire = 6, quick_attack_total = 36;
+// A quick attack holds R1 (the game aims at the nearest enemy) until the aim is up (Pad::aim_ready),
+// at least quick_attack_min samples (16 ms apart) and at most quick_attack_wait: the game ignores
+// Cross while the weapon is still being raised. Then Cross for quick_attack_fire samples, and R1
+// stays quick_attack_after samples more so the shot or swing plays out; holding RT longer does
+// nothing more (one quick attack per press).
+constexpr unsigned quick_attack_min = 4, quick_attack_wait = 90;
+constexpr unsigned quick_attack_fire = 6, quick_attack_after = 24;
 // Samples R3 is held before it switches the view (about 0.45 s), and how long a camera button
 // press lasts, so a camera running at 30 frames a second sees it.
 constexpr unsigned r3_hold_samples = 28, camera_pulse_samples = 4;
@@ -103,18 +106,24 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     bool quick_attack = false;
     if (rt && aiming) {
         out |= CROSS;
-        s.quick_attack_samples = 0;
+        s.quick_attack_samples = 0; s.quick_attack_fired = 0;
     } else if (rt) {
-        const unsigned n = ++s.quick_attack_samples;
-        if (n <= quick_attack_total) {
-            quick_attack = true;
-            out |= R1;
-            if (n > quick_attack_delay && n <= quick_attack_delay + quick_attack_fire) out |= CROSS;
-        } else {
-            s.quick_attack_samples = quick_attack_total + 1;
+        constexpr unsigned done = ~0u;
+        if (s.quick_attack_samples != done) {
+            const unsigned n = ++s.quick_attack_samples;
+            if (!s.quick_attack_fired && n >= quick_attack_min && (in.aim_ready || n >= quick_attack_wait))
+                s.quick_attack_fired = n;
+            const unsigned fired = s.quick_attack_fired;
+            if (fired && n >= fired + quick_attack_fire + quick_attack_after) {
+                s.quick_attack_samples = done;
+            } else {
+                quick_attack = true;
+                out |= R1;
+                if (fired && n < fired + quick_attack_fire) out |= CROSS;
+            }
         }
     } else {
-        s.quick_attack_samples = 0;
+        s.quick_attack_samples = 0; s.quick_attack_fired = 0;
     }
     // Sprint: Circle while the left stick moves the character.
     const bool l3 = held(L3), moving = deflected(in.left_x, in.left_y);

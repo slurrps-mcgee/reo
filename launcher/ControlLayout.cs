@@ -24,8 +24,9 @@ public static class ControlLayout {
 
     // The Modern layout, as shown under the selector.
     public const string ModernSummary =
-        "LT aim · RT fire (alone: one quick attack or shot at the nearest enemy) · A interact · B cancel · X reload · Y items · " +
-        "Start map · Back options (hold: ad-lib) · RB aim at nearest enemy · LB switch target (aiming) or change call · " +
-        "L3 sprint · R3 camera behind you (hold: third/first person) · D-pad calls · right stick camera (fixed camera: aims while aiming). " +
-        "Keyboard keys keep their own bindings.";
+        "LT aim · RT fire (alone: aims at the nearest enemy, then one shot or swing) · A interact · " +
+        "B cancel · X reload · Y items · Start map · Back pause (then RB: Modern settings; hold: ad-lib) · RB aim at nearest enemy · " +
+        "LB switch target (aiming) or change call · L3 sprint · R3 camera behind you (hold: third/first person) · D-pad calls · " +
+        "right stick camera. Applies with the third and first person camera; the fixed camera plays with the Original " +
+        "controls. Keyboard keys keep their own bindings.";
 }

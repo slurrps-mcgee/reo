@@ -1021,6 +1021,30 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         endforeach()
 
         set(_present_modules "${_present_output}/present_opaque.vert.spv" "${_present_output}/present_native.frag.spv" "${_present_output}/present_smaa_edge.frag.spv" "${_present_output}/present_smaa_weights.frag.spv" "${_present_output}/present_smaa_blend.frag.spv")
+
+        # GPU helper shaders the game loads from reo-gpu-present (shader_location.hpp): movies,
+        # IMAGE uploads, context clears and GS readbacks. Release kits carry prebuilt copies;
+        # without them the first readback (LOCAL_TO_HOST transfer) stops the game.
+        set(_helper_source "${_present_source}/resident_gs/shaders")
+        foreach(_helper IN ITEMS "movie_ipu_csc_nv12|${_present_source}/movie_runtime/assets/movie_ipu_csc_nv12.comp|-DREO_HELPER"
+                                 "resident_image_upload|${_helper_source}/resident_image_upload.comp|-DREO_HELPER"
+                                 "resident_readback|${_helper_source}/resident_readback.comp|-DREO_HELPER"
+                                 "clear_setup|${_helper_source}/clear_context.comp|-DCLEAR_PHASE=0"
+                                 "clear_bounds|${_helper_source}/clear_context.comp|-DCLEAR_PHASE=1"
+                                 "clear_write|${_helper_source}/clear_context.comp|-DCLEAR_PHASE=2")
+            string(REPLACE "|" ";" _helper "${_helper}")
+            list(GET _helper 0 _helper_name)
+            list(GET _helper 1 _helper_file)
+            list(GET _helper 2 _helper_define)
+            add_custom_command(OUTPUT "${_present_output}/${_helper_name}.spv"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${_present_output}"
+                COMMAND "${REO_GLSLANG_VALIDATOR}" -V --target-env vulkan1.2 -S comp ${_helper_define}
+                        "-I${REO_PARALLEL_GS_SOURCE}/gs/shaders"
+                        -o "${_present_output}/${_helper_name}.spv" "${_helper_file}"
+                COMMAND "${REO_SPIRV_VAL}" --target-env vulkan1.2 "${_present_output}/${_helper_name}.spv"
+                DEPENDS "${_helper_file}" VERBATIM)
+            list(APPEND _present_modules "${_present_output}/${_helper_name}.spv")
+        endforeach()
         add_custom_target(${TARGET_NAME}_gpu_present_shaders DEPENDS ${_present_modules})
 
         add_dependencies(${TARGET_NAME} ${TARGET_NAME}_gpu_present_shaders)
