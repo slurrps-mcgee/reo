@@ -4,6 +4,11 @@ Start with a small change and a reproducible problem. File #1 gameplay and
 native co-op are active work. Four-client local movement is verified; item/door
 interactions, reconnects and LAN/WAN testing remain open. File #2 is a placeholder.
 
+For this fork's working method (one small PR per section, File #1 first, where code goes,
+finding game data, runtime checks) see
+[docs/development/ADDING_CHANGES.md](docs/development/ADDING_CHANGES.md); every merged change
+and how it was built is in [docs/development/CHANGES.md](docs/development/CHANGES.md).
+
 ## Setup and validation
 
 - Follow [the build guide](docs/BUILDING.md). Supply your own game data locally.
