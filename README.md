@@ -19,9 +19,9 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera | File #1, File #2 |
 | [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera | File #1, File #2 |
 | [Modern control layout](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
-| [Quick shot, auto aim, Kevin's Pot-Shot with LT](#modern-controls-file-1) | Game options > Aiming | File #1 |
+| [Quick shot, auto aim, special actions](#modern-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE, then RB | File #1 |
-| [HUD](#hud-file-1): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
+| [HUD](#hud-file-1) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
@@ -39,7 +39,7 @@ How each of these was built, PR by PR, is in
 > | --- | --- |
 > | **Fixed (original angles)** | The game's own fixed cameras (default) |
 > | **Third person** | An over-the-shoulder camera with mouse or right-stick look |
-> | **First person** | The camera at the character's eyes |
+> | **First person** (experimental) | The camera at the character's eyes |
 >
 > - **Follow camera**: moving swings the third-person camera behind the character, while the
 >   right stick or mouse looks around freely. **R3** (X) puts it straight behind you.
@@ -61,10 +61,12 @@ How each of these was built, PR by PR, is in
 > RT fires, RB aims at the nearest enemy, LB switches target, A interacts, B cancels,
 > X reloads, Y opens the status screen, Start opens the map, Back pauses (hold it for an
 > ad-lib), L3 sprints (click to toggle, or hold) and the D-pad makes calls. RT on its own is a quick attack: the character raises the weapon
-> at the nearest enemy, shoots or swings, and lowers it. Holding LT still charges Kevin's
-> Pot-Shot as in the original game. **Auto aim** turns the modern camera onto the enemy the
-> game targets when you aim. Menus, the status screen and cutscenes keep the original
-> buttons. The Fixed camera plays best with the Original layout. Details:
+> at the nearest enemy, shoots or swings, and lowers it. LT + B is the character's special
+> action (kick, guard, tackle, dodge, play dead), and holding RB still charges Kevin's
+> Pot-Shot. **Auto aim** turns the modern camera onto the enemy the game targets when you
+> aim. Menus, the status screen and cutscenes keep the original buttons. Modern applies with
+> the Third and First person camera; the Fixed camera plays with the Original controls.
+> Details:
 > [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
 
 ## In-game settings (File #1)
@@ -74,7 +76,7 @@ How each of these was built, PR by PR, is in
 > control layout, sprint, the HUD and partner chatter while you play. Changes apply at once,
 > and the launcher keeps them when the game exits.
 
-## HUD (File #1)
+## HUD (File #1, experimental)
 
 > **Game options > HUD** adds a lower-right HUD, in the style of the Code: Veronica X enhanced
 > port, with three separate toggles: the virus gauge always on, health as a ring coloured by

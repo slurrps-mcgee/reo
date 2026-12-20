@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+- HUD: the virus gauge, weapon and ammo no longer flicker between characters. The HUD now follows the character you play (the one that is not computer-controlled) instead of the game's "current character" byte, which changes several times a frame as the game updates each character. The HUD and First person are marked **experimental** in the launcher, the in-game settings and the docs.
+- The **Fixed camera plays with the Original controls**, whatever the Control layout says. The choice is kept, so switching to the Third or First person camera brings Modern back. The in-game Control layout row shows "Modern (third/first)" while the Fixed camera is on.
+- First person: a steady aim no longer snaps onto the game's level pose, which made the hands hop. LT no longer charges Kevin's Pot-Shot; RB, the game's own aim, still does.
+- Release kits take the GPU helper shaders from the game build when it has them, so the Windows and Linux kits ship the same shaders.
+- Runtime check: `REO_CHECK_RESOLUTION=2|4` renders at that internal resolution.
+
 - **HUD** (Game options > HUD, File #1): the virus gauge always on, health as a ring coloured by condition, and the equipped weapon with its loaded and carried rounds, each a separate toggle (off by default).
 - **Partner chatter** (Game options > Partners, File #1): Normal, Less (one ad-lib per AI partner every 20 seconds) or Off, in single play.
 - In-game settings: always available on the PAUSE screen (RB), whatever the layout or camera. New rows: **Camera** (Fixed, Third or First person, switched during play in File #1), Auto aim on its own, the HUD toggles and Partner chatter. With the Fixed camera it recommends the Original layout.
-- Quick shot: RT alone fires as soon as the weapon is raised. Holding LT still now charges Kevin's Pot-Shot with the third- and first-person camera.
+- Quick shot: RT alone fires as soon as the weapon is raised.
 - First-person aiming: the hands and gun sit in the lower right and the centre of the screen stays clear.
 - Linux: the game build compiles the GPU helper shaders (movies, context clears, readbacks). Before, the first graphics readback stopped the game, most often when many buttons were pressed with the fixed camera.
 - Launcher: stopping the game waits until a killed game has exited.

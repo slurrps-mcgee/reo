@@ -301,7 +301,6 @@ struct ThirdPersonState {
     bool have_aim_origin{};
     int held_face{}, held_elevation{};
     bool have_held{};
-    unsigned steady_updates{};  // updates the free aim has kept the held aim
     // After a lock the game's own aim keeps the target (its shot, readjust and Pot-Shot as with
     // RB) until the player looks or moves; looked = free aim until the next target.
     bool looked_after_lock{}, target_live{};
@@ -1049,21 +1048,16 @@ public:
                 std::abs(int(std::int16_t(face_units - std::int16_t(tps.held_face)))) <= steady &&
                 std::abs(elevation_units - tps.held_elevation) <= steady) {
                 face_units = std::int16_t(tps.held_face); elevation_units = tps.held_elevation;
-                ++tps.steady_updates;
             } else {
                 tps.held_face = face_units; tps.held_elevation = elevation_units; tps.have_held = true;
-                tps.steady_updates = 0;
             }
             const float elevation_degrees = elevation / degrees;
-            // Held still at about level, the game gets its own level pose (elevation 0): its aim
-            // only charges a power shot (Kevin's Pot-Shot) while the elevation rests on one of its
-            // three poses, and an exact camera elevation never does. Moving the aim resets the
-            // charge, as in the original.
-            constexpr unsigned settle_updates = 10;
-            const bool level = elevation_degrees <= -tp.aim_up && elevation_degrees >= -tp.aim_down;
-            const int game_elevation = level && tps.steady_updates >= settle_updates ? 0 : elevation_units;
+            // The game's aim charges a power shot (Kevin's Pot-Shot) only while the elevation rests
+            // on one of its three poses; the exact camera elevation here never does, so free aim
+            // has no Pot-Shot (RB, the game's own aim, has). Snapping a steady aim onto the level
+            // pose made the hands hop in first person each time the aim settled or moved.
             g.put<std::int16_t>(base + actor_yaw, face_units);
-            free_aim_units.store(game_elevation); free_aim_yaw.store(face_units); free_aim_actor.store(base);
+            free_aim_units.store(elevation_units); free_aim_yaw.store(face_units); free_aim_actor.store(base);
             free_aim_ms.store(reo_pad_tap::steady_ms());
             // Nearest of the game's three aim poses (the shot itself uses the exact elevation).
             reo_pad_tap::set_aim_left(elevation_degrees > -tp.aim_up ? 0x00 : elevation_degrees < -tp.aim_down ? 0xff : 0x80);

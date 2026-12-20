@@ -219,6 +219,16 @@ int main() {
         check(!c.camera, "camera row: First person -> Fixed");
         c = ms::changed(c, 0, -1);
         check(c.camera && c.first_person, "camera row: Left goes back to First person");
+        ms::Values m;  // Modern applies only with a modern camera; the choice is kept
+        m.modern = true;
+        check(!ms::modern_active(m) && ms::value_text(m, 14) == "Modern (third/first)",
+              "fixed camera: Modern chosen, the Original controls apply, and the panel says so");
+        m.camera = true;
+        check(ms::modern_active(m) && ms::value_text(m, 14) == "Modern", "third or first person: Modern applies");
+        m.modern = false;
+        check(!ms::modern_active(m) && ms::value_text(m, 14) == "Original", "Original chosen: Original");
+        m.first_person = true;
+        check(ms::value_text(m, 0) == "First person (experimental)", "first person is marked experimental");
         const auto wild = ms::parse("distance=9999,fov=1,stick=abc,layout=modern,sprint=hold,bogus=1");
         check(ms::clamped(wild).distance == 600 && ms::clamped(wild).fov == 30 && wild.modern && wild.sprint_hold,
               "settings text is clamped and unknown keys are ignored");

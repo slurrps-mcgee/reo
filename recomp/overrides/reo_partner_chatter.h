@@ -5,8 +5,9 @@
 // o2 0x6B7930 builds one SPK line, its voice and text, for a character record (a0)
 // (docs/SYMBOLS_SPK_SEQUENCE_CONSTRUCTION_AND_DISPATCH.md). 0x6B8440 calls it for the character's
 // pending trigger and clears the trigger whatever it returns, so a line left out here is not
-// tried again. The partners are the other three character records (0x4A5C30 + 0x10E0 each); the
-// player's own (0x4BADED) always speaks, as do the other characters of a scene. Normal keeps every
+// tried again. The partners are the character records (0x4A5C30 + 0x10E0 each) the computer
+// controls (+0xFF0 nonzero, the test the partner AI makes); the player's own lines and the other
+// characters of a scene always play. Not 0x4BADED: the game sets it to each character it updates. Normal keeps every
 // line, Less one per partner every less_interval_ms, Off none. Only single play (session mode
 // byte 0x3243F2 == 0, as 0x1B02D0 tests; measured 0 in single play) is changed: online, the other
 // characters are people.
@@ -23,7 +24,7 @@ extern void o2_006B7930_0x6b7930(uint8_t*, R5900Context*, PS2Runtime*);
 namespace reo::partner_chatter {
 inline constexpr uint32_t speak_entry = 0x6b7930u;
 inline constexpr uint32_t overlay_base = 0x570000u, overlay_magic = 0x336f574du, overlay_id_offset = 4u, overlay_o2 = 3u;
-inline constexpr uint32_t session_mode = 0x3243f2u, local_player = 0x4badedu;
+inline constexpr uint32_t session_mode = 0x3243f2u, computer_controlled = 0xff0u;
 inline constexpr uint32_t characters_at = 0x4a5c30u, character_stride = 0x10e0u, characters = 4;
 inline constexpr std::int64_t less_interval_ms = 20000;
 
@@ -34,7 +35,7 @@ inline void speak(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime) {
         const bool single_play = ram[session_mode] == 0;
         const bool character = actor >= characters_at && actor < characters_at + characters * character_stride &&
                                (actor - characters_at) % character_stride == 0;
-        const bool partner = character && (actor - characters_at) / character_stride != ram[local_player];
+        const bool partner = character && ram[actor + computer_controlled] != 0;
         if (chatter != 0 && single_play && partner) {
             bool drop = chatter == 2;
             if (chatter == 1) {
