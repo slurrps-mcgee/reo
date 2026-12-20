@@ -20,5 +20,25 @@ internal static class ControlLayoutTests {
         check(ControlLayout.Resolved("unknown") == ControlLayout.Original, "unknown layouts fall back to Original");
         var saved = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
         check(saved.ControlLayout == ControlLayout.Modern && !saved.SprintToggle, "layout and sprint survive saving");
+        // The Button map guide (ControlLayout.Buttons / Moves / Specials).
+        foreach (bool isModern in new[] { false, true }) {
+            string name = isModern ? "Modern" : "Original";
+            var buttons = ControlLayout.Buttons(isModern);
+            check(buttons.Select(r => r.Button).Distinct().Count() == buttons.Count, name + " guide: each button listed once");
+            check(buttons.Concat(ControlLayout.Moves(isModern)).Concat(ControlLayout.Specials(isModern))
+                         .All(r => r.Button.Length > 0 && r.Action.Length > 0), name + " guide: no empty rows");
+            var specials = ControlLayout.Specials(isModern);
+            check(specials.Count == 8 && new[] { "Kevin", "Mark", "Jim", "George", "David", "Alyssa", "Yoko", "Cindy" }
+                      .All(c => specials.Any(r => r.Button.StartsWith(c))), name + " guide: every character's special action");
+            var moves = ControlLayout.Moves(isModern).Select(r => r.Button).ToHashSet();
+            check(new[] { "Attack", "Special action", "Quick turn", "Run", "Reload", "Second set of calls" }
+                      .All(m => moves.Contains(m) || buttons.Any(b => b.Action.Contains(m))), name + " guide: every basic move explained");
+        }
+        var modernButtons = ControlLayout.Buttons(true).Select(r => r.Button).ToHashSet();
+        check(new[] { "Left stick", "L3", "Right stick", "R3", "D-pad", "LT", "RB", "RT", "LB", "A", "B", "X", "Y", "Start", "Back" }
+                  .All(modernButtons.Contains), "Modern guide: every controller button");
+        check(ControlLayout.Specials(true).All(r => r.Action.Contains("LT") && r.Action.Contains("B")) &&
+              ControlLayout.Specials(false).All(r => r.Action.Contains("R1") && r.Action.Contains("Circle")),
+              "special actions: LT + B in Modern, R1 + Circle in Original");
     }
 }

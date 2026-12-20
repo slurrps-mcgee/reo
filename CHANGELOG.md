@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Controls guide**: Controls > Button map now explains, under the bindings, what each button does, how to do every move (attack, special action, quick turn, run, low attack, Kevin's Pot-Shot, carrying a partner, calls) and each character's special action. It follows the Control layout and switches between Original and Modern as soon as you change it.
+- Modern layout: every original action now has its own input. **RB is the forward stance** (the original R2: aim where you face, the left stick tilts the aim); LT stays the aim stance. **LT + B** (or RB + B) is each character's special action. An **LB tap** is the Wait call (the original R3), and LB held with the D-pad or R3 gives the second set of calls. Left stick back + B is the quick turn.
+- Modern layout: sprint (L3) no longer holds Circle while aiming or during a quick attack, so it cannot set off a special action such as Mark's guard or Jim's play dead. Aiming ends a toggled sprint.
+- Runtime checks: `REO_TEST_CHARACTER=0-7` picks the character, `REO_ACTOR_LOG=1` logs the player's action bytes, and pad scripts can push the left stick (`LUP`, `LDOWN`, `LLEFT`, `LRIGHT`).
+
 - **HD texture packs** (new **Texture packs** page below Cheats, File #1): load PCSX2-format texture packs from a `.zip` (no need to unzip) or a folder, choose and order them per game, and see Kevin with the selected pack in the Graphics preview. Import .zip, Import folder and Open texture packs folder buttons. Partly used textures (drawn from a clamped region), mipmapped textures and GPU-drawn effects are not replaced yet; the page says so. See [docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md).
 - **4K output** (Graphics): Image scaling adds Bicubic and Lanczos, a new Sharpening choice (Off, Low, Medium, High) and PS2 dithering Off for smooth gradients at 2× and 4×. The 4× internal resolution (2560 × 1792) is labelled as the 1440p / 4K choice.
 - HUD: the virus gauge, weapon and ammo no longer flicker between characters. The HUD now follows the character you play (the one that is not computer-controlled) instead of the game's "current character" byte, which changes several times a frame as the game updates each character. The HUD and First person are marked **experimental** in the launcher, the in-game settings and the docs.

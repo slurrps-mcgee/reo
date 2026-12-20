@@ -23,25 +23,105 @@ Original layout for now. Buttons are named by position on an Xbox controller; on
 controller A is Cross, B is Circle, X is Square, Y is Triangle, LB/RB are L1/R1 and LT/RT are
 L2/R2.
 
+## Where to see the controls
+
+**Controls > Button map** explains, under the bindings, what each button does, how to do every
+move and each character's special action. It shows the layout chosen in **Control layout** and
+switches as soon as you change it.
+
+## Original layout
+
+The PS2 buttons. The bindings on the Button map tab choose which controller button or key presses
+each one; by default A is Cross, B Circle, X Square, Y Triangle, LB/RB L1/R1, LT/RT L2/R2, Back
+Select.
+
+| PS2 button | Action |
+|---|---|
+| Left stick / D-pad | Move (tank controls: up walks forward, left and right turn); the cursor in menus |
+| Cross | Action: examine, open doors, climb, pick up, carry an injured partner. In a stance: attack |
+| Circle | Cancel, put a partner down. Held while moving: run. In a stance: special action |
+| Square | Ad-lib (your character speaks: hints, call-outs) |
+| Triangle | Map |
+| Start | Status screen (items, files, personal item); the game keeps running |
+| Select | Options (pauses) |
+| R1 (hold) | Aim stance, facing the nearest enemy |
+| R2 (hold) | Forward stance, aiming where you face (break boxes and doors) |
+| L1 | Reload. In a stance: switch target |
+| L2 (hold) | With the right stick or R3: the second set of calls |
+| Right stick | Calls: up Go, down Come on, left Help, right Thanks |
+| R3 | Wait call |
+
+Moves: attack = R1 or R2, then Cross (up or down tilts the aim, Down + Cross attacks low);
+special action = R1 or R2, then Circle; quick turn = Down + Circle; run = hold Circle while moving;
+Kevin's Pot-Shot = hold the stance still with the .45 Auto until it steadies, then Cross.
+
 ## Modern layout
 
 | Button | Action | Original button sent to the game |
 |---|---|---|
-| LT (hold) | Aim. With the Third or First person camera the aim follows the camera and crosshair; with **Auto aim** the camera first turns onto the enemy the game targets (see below). Keep holding still for Kevin's Pot-Shot (see below) | R1 |
-| RT | Fire or swing while aiming. Without LT or RB: one quick attack per press. The character raises the weapon at the nearest enemy (the game's own targeting), shoots or swings as soon as the aim is ready, then lowers it; holding RT does nothing more | Cross while aiming; R1, then Cross |
-| RB (hold) | Aim at the nearest enemy (the game's own targeting) | R1 |
-| LB | While aiming: switch target (Auto aim turns the camera onto it). Otherwise: change the call set | L1 / L2 |
+| Left stick | Move; the camera follows. Pulled back with B: quick turn | Left stick |
+| L3 | Sprint (see below). Never while aiming, so it cannot start a special action | Circle while moving |
+| Right stick | Look around | none |
+| R3 | Tap: camera behind you. Hold (about half a second): switch third / first person. With LB held: the second set's Wait | none / R3 |
+| D-pad | Calls: up Go, down Come on, left Help, right Thanks | Right stick |
+| LT (hold) | Aim stance. The aim follows the camera and crosshair; with **Auto aim** the camera first turns onto the enemy the game targets (see below) | R1 |
+| RB (hold) | Forward stance: aim where the character faces; the left stick tilts the aim | R2 |
+| RT | Attack while aiming. Without LT or RB: one quick attack per press. The character raises the weapon at the nearest enemy (the game's own targeting), shoots or swings as soon as the aim is ready, then lowers it; holding RT does nothing more | Cross while aiming; R1, then Cross |
+| LB | While aiming: switch target (Auto aim turns the camera onto it). Tap on its own: Wait call. Held with the D-pad or R3: the second set of calls | L1 / R3 / L2 |
 | A | Interact, confirm | Cross |
-| B | Cancel, stop a special action, put down a carried partner | Circle |
+| B | Cancel, put down a carried partner. Held while moving: run. Pulled back on the left stick: quick turn. While aiming (LT or RB): the character's special action | Circle |
 | X | Reload | L1 |
 | Y | Status screen (items) | Start |
 | Start | Map | Triangle |
 | Back | Tap: PAUSE options (controller, sound, screen, and RB for Modern settings). Hold (about half a second): ad-lib line | Select, on release / Square |
-| L3 | Sprint (see below) | Circle while moving |
-| R3 | Tap: camera behind you. Hold (about half a second): switch third / first person | none |
-| D-pad | Calls (the original game's right-stick commands) | Right stick |
-| Left stick | Move | Left stick |
-| Right stick | Look (Third or First person). With the Fixed camera: turns the aim while aiming | Left stick while aiming |
+
+Every original action has a Modern input, and no two share one:
+
+| Original action | Original | Modern |
+|---|---|---|
+| Move | Left stick / D-pad | Left stick |
+| Quick turn | Down + Circle | Left stick back + B |
+| Run | Hold Circle while moving | L3, or hold B while moving |
+| Action / confirm | Cross | A |
+| Cancel / put down | Circle | B |
+| Map | Triangle | Start |
+| Status screen | Start | Y |
+| Options | Select | Back (tap) |
+| Ad-lib | Square | Back (hold) |
+| Aim stance (nearest enemy) | R1 | LT (with Auto aim: the camera turns onto it) |
+| Forward stance | R2 | RB |
+| Attack | Cross in a stance | RT while aiming, or RT alone (quick attack) |
+| Low attack | Down + Cross in a stance | LT and look down, then RT; or RB, left stick back, RT |
+| Reload | L1 | X |
+| Switch target | L1 in a stance | LB while aiming |
+| Special action | Circle in a stance | B while aiming (LT + B, or RB + B) |
+| Calls | Right stick | D-pad |
+| Wait call | R3 | LB tap |
+| Second set of calls | L2 + right stick / R3 | LB + D-pad / LB + R3 |
+
+### Special actions
+
+Each character's special action is **LT + B** (or RB + B), the original R1 (or R2) + Circle:
+
+| Character | Special action | Modern |
+|---|---|---|
+| Kevin Ryman | Kick | LT + B |
+| Mark Wilkins | Guard: blocks heavy hits | Hold LT, press B repeatedly |
+| Jim Chapman | Play dead: enemies ignore him, the virus rises faster | Hold LT, hold B |
+| George Hamilton | Tackle: best right after an enemy attacks | LT + B |
+| David King | Wrench throw | LT + B |
+| Alyssa Ashcroft | Back step: dodges an attack | LT + B |
+| Yoko Suzuki | Escape: slips past enemies | Hold LT, hold B |
+| Cindy Lennox | Duck: time it before an attack | LT + B |
+
+Personal items (Kevin's .45 Auto, Mark's handgun, George's Medical Set, David's Tool Belt,
+Alyssa's Picking Tool, Yoko's Knapsack, Cindy's Herb Case, Jim's coin) are used from the status
+screen (Y), as in the original. Pushing objects (Mark) and crawling through vents (Jim) use A.
+
+Kevin's Pot-Shot charges in the forward stance: hold **RB** with the .45 Auto without moving
+until his stance steadies (about two seconds), then press RT. Free aim with LT does not charge it
+(the game charges it only while the aim rests on one of its three poses; snapping the camera's
+aim onto the level pose made the hands hop in first person, so that was removed).
 
 ### Sprint
 
@@ -49,19 +129,11 @@ L2/R2.
 
 - **Click to toggle** (default): click L3 and the character runs until the left stick returns
   to centre. Click again to walk. Clicking while standing still starts running at the next move.
+  Aiming (LT, RB or a quick attack) ends the sprint.
 - **Hold**: run only while L3 is held.
 
-### Kevin's Pot-Shot and special actions
-
-Kevin's power shot with his .45 Auto charges with **RB**, the game's own aim: hold RB without
-moving until his stance steadies (about two seconds), then press RT. Free aim with LT does not
-charge it (the game charges it only while the aim rests on one of its three poses; snapping the
-camera's aim onto the level pose made the hands hop in first person, so that was removed). A
-dedicated ability input for the Modern layout is planned.
-
-The characters' special actions (Kevin's kick, Mark's guard, George's tackle, Alyssa's back step,
-Yoko's dodge, Cindy's duck, Jim's play dead) are ready + Circle in the original game, which is
-LT + B in the Modern layout.
+Sprint holds the game's Circle while moving, so it never runs while aiming: there Circle would
+start the special action (Mark's guard, Jim's play dead).
 
 ### Auto aim
 
@@ -70,7 +142,7 @@ works with the Third and First person cameras. With the Fixed camera the game's 
 turns to the nearest enemy. When LT starts an aim, the game picks its own target (the
 nearest enemy in front, in range) and the camera glides onto it in about a tenth of a second.
 While the right stick (or mouse) and the left stick stay still, the game's own aim keeps the
-character on that target, as RB does, so shots, the aim readjust and Kevin's Pot-Shot behave as
+character on that target, as the original R1 does, so shots, the aim readjust and Kevin's Pot-Shot behave as
 in the original game. Looking with the right stick or mouse, or moving, hands the aim back to
 the crosshair (free aim) until LB switches to the next target, which the camera turns onto
 again. With no enemy in range the aim starts where the camera looks.
@@ -129,10 +201,12 @@ The game reads the original PS2 buttons. With Modern, the game's input bridge
 `REO_CONTROL_LAYOUT=modern` and `REO_SPRINT=toggle|hold`. The bridge reads the controllers on
 their own and translates only them; keys pressed on the keyboard are added unchanged. The
 modern camera gets its own buttons: LT aims it, an R3 tap recentres it and an R3 hold switches
-the view. While RB or a quick attack aims, the game's own targeting turns the character.
+the view. While RB (forward stance) or a quick attack aims, the game turns the character itself.
 
-`tools/input_layout_check/modern_layout_check.cpp` checks every button, sprint, the quick
-attack (one per press), Back's tap and hold, the D-pad calls and the fixed-camera aim. It runs in the Source checks CI job:
+`tools/input_layout_check/modern_layout_check.cpp` checks every button, the special action from
+both stances, the quick turn, the Wait call and the second call set on LB, sprint (and that it
+never runs while aiming), the quick attack (one per press), Back's tap and hold, the D-pad calls
+and the fixed-camera aim. It runs in the Source checks CI job:
 
 ```bash
 c++ -std=c++17 -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/modern-layout-check && /tmp/modern-layout-check
@@ -140,4 +214,8 @@ c++ -std=c++17 -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/mode
 
 Runtime checks can press controller buttons through the layout with
 `REO_CONTROL_LAYOUT=modern REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT=...`, where the script
-names the original buttons in their controller positions (for example `L2` is LT).
+names the original buttons in their controller positions (for example `L2` is LT), and
+`LUP`/`LDOWN`/`LLEFT`/`LRIGHT` push the left stick. `REO_TEST_CHARACTER=0-7` picks the character
+(Right that many times on the character screen) and `REO_ACTOR_LOG=1` logs the player's
+character id and action bytes (record `+0x8..+0x17`; stance `+8`, substate `+9`) whenever they
+change, which shows a special action starting.

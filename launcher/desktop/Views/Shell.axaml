@@ -631,7 +631,7 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <compat:Rc1TextBlock x:Name="ControlLayoutLabel" Text="Control layout" FontSize="18" VerticalAlignment="Center" />
-                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern uses LT to aim, RT to fire, L3 to sprint and R3 to switch camera view.">
+                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern is a shooter layout for the third and first person camera: LT aim, RT attack, LT + B special action. The Button map tab explains every button.">
                   <ComboBoxItem Content="Original" />
                   <ComboBoxItem Content="Modern" />
                 </ComboBox>
@@ -679,6 +679,17 @@
                   <compat:Rc1TextBlock Text="PS2 button mapping" FontSize="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
                   <Button x:Name="ResetBindingsButton" Click="ResetBindings" Grid.Column="1" Content="Reset bindings" VerticalAlignment="Center" />
                 </Grid>
+                <!-- Guide for the chosen Control layout (ControlLayout.cs), rebuilt when it changes. -->
+                <StackPanel x:Name="ControlGuidePanel" Margin="0,18,0,0">
+                  <compat:Rc1TextBlock x:Name="ControlGuideTitle" FontSize="18" Margin="0,0,0,6" />
+                  <compat:Rc1TextBlock x:Name="ControlGuideNote" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,12" Classes="Hint" />
+                  <compat:Rc1TextBlock Text="WHAT EACH BUTTON DOES" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
+                  <StackPanel x:Name="ControlGuideButtons" Margin="0,0,0,16" />
+                  <compat:Rc1TextBlock Text="HOW TO" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
+                  <StackPanel x:Name="ControlGuideMoves" Margin="0,0,0,16" />
+                  <compat:Rc1TextBlock Text="SPECIAL ACTIONS" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
+                  <StackPanel x:Name="ControlGuideSpecials" />
+                </StackPanel>
               </StackPanel>
               <StackPanel x:Name="InputLayoutPanel" IsVisible="false">
                 <StackPanel x:Name="StickSettings">

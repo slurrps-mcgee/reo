@@ -19,7 +19,8 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera | File #1, File #2 |
 | [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera | File #1, File #2 |
 | [Modern control layout](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
-| [Quick shot, auto aim, special actions](#modern-controls-file-1) | Game options > Aiming | File #1 |
+| [Button guide](#modern-controls-file-1): every button and each character's special action, for Original or Modern | Controls > Button map | File #1, File #2 |
+| [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE, then RB | File #1 |
 | [HUD](#hud-file-1) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
@@ -58,17 +59,26 @@ How each of these was built, PR by PR, is in
 
 ## Modern controls (File #1)
 
-> **Controls > Control layout > Modern** gives controllers a modern shooter layout: LT aims,
-> RT fires, RB aims at the nearest enemy, LB switches target, A interacts, B cancels,
-> X reloads, Y opens the status screen, Start opens the map, Back pauses (hold it for an
-> ad-lib), L3 sprints (click to toggle, or hold) and the D-pad makes calls. RT on its own is a quick attack: the character raises the weapon
-> at the nearest enemy, shoots or swings, and lowers it. LT + B is the character's special
-> action (kick, guard, tackle, dodge, play dead), and holding RB still charges Kevin's
-> Pot-Shot. **Auto aim** turns the modern camera onto the enemy the game targets when you
-> aim. Menus, the status screen and cutscenes keep the original buttons. Modern applies with
-> the Third and First person camera; the Fixed camera plays with the Original controls.
-> Details:
-> [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
+> **Controls > Control layout > Modern** gives controllers a modern shooter layout, in the
+> style of the Resident Evil 2 remake. Every original action has its own Modern input:
+>
+> | Modern | Action |
+> |---|---|
+> | Left stick / L3 | Move (the camera follows) / sprint |
+> | Right stick / R3 | Look / tap: camera behind you, hold: third or first person |
+> | LT / RB | Aim stance (Auto aim turns onto the nearest enemy) / forward stance |
+> | RT | Attack while aiming; alone, a quick attack at the nearest enemy |
+> | LT + B | The character's special action: Kevin's kick, Mark's guard, Jim's play dead, George's tackle, David's wrench throw, Alyssa's back step, Yoko's escape, Cindy's duck |
+> | Left stick back + B | Quick turn |
+> | A / B / X / Y | Interact / cancel (held while moving: run) / reload / status screen |
+> | LB | Switch target while aiming; tap: Wait call; hold with the D-pad: second set of calls |
+> | D-pad | Calls: Go, Come on, Help, Thanks |
+> | Start / Back | Map / options (hold: ad-lib) |
+>
+> **Controls > Button map** explains every button for the chosen layout, Original or Modern,
+> and switches when you change it. Modern applies with the Third and First person camera while
+> you control the character; the Fixed camera, menus and cutscenes use the original buttons.
+> Details: [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
 
 ## In-game settings (File #1)
 

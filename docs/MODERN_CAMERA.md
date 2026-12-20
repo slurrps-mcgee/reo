@@ -124,7 +124,7 @@ then fire) charges only while the aim's elevation rests on one of the game's aim
 up or down). The game counts down character `+0x10` from 15 once the aim is ready (substate
 `+0x9` = 1) and arms the shot (`+0xBA5` = 9) about a second after it reaches 0; any other
 elevation restarts the count. Free aim writes the exact camera elevation, so it does not charge;
-RB (the game's own aim) does. An earlier version snapped a steady free aim onto the level pose,
+RB (the forward stance, the game's own aim) does. An earlier version snapped a steady free aim onto the level pose,
 but in first person the hands hopped each time the aim settled or moved, so it was removed.
 
 ## Auto aim
@@ -134,7 +134,7 @@ target switch, glide the camera onto the enemy the game targets (character `+0x2
 the aim stance `+0x8` is entered; enemy records from 0x42EB00, 0xD90 apart, position at
 `+0x38`) in `lock_time` (0.06), aiming `lock_height` (110) units above its feet. While the right
 stick, the mouse and the left stick stay still, the game's own aim keeps the character on the
-target (as with RB) and the camera follows it. A look or a move returns to free aim until the
+target (as the original R1 does) and the camera follows it. A look or a move returns to free aim until the
 next target. Each aim writes a `[NATIVE-ROOM-CAMERA-AIM]` line (frames, frames the game held the
 aim, locks, target, the character substates seen) when `REO_CAMERA_TPS_LOG` is set. File #2's
 enemy records are not mapped yet, so it has no auto aim.
