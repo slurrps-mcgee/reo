@@ -1,5 +1,5 @@
 """Package verified existing game inputs and the Linux/macOS source-build packages;
-publish for a pushed version tag or a manual publish run."""
+publish from a manual (workflow_dispatch) run with publish ticked."""
 import argparse
 import hashlib
 import io
@@ -68,21 +68,17 @@ def options(tag, prerelease, publication):
 
 
 def requested_options():
-    """A pushed version tag publishes that tag; a manual run validates, or publishes when asked.
+    """Releases are manual: a dispatched run validates, or publishes when asked.
 
-    A manual run with PUBLISH=true creates its tag on the dispatched commit only after
-    every package check passed (see create_tag). Without it the run is a dry run.
-    The suffix decides the kind: v1.0.20-rc3 is a prerelease, v1.0.20 is stable.
+    A run with PUBLISH=true creates its tag on the dispatched commit only after every
+    package check passed (see create_tag). Without it the run is a dry run. Any other
+    event, such as a pushed tag, is refused. The suffix decides the kind: v2.0.0-rc1 is
+    a prerelease, v2.0.0 is stable.
     """
-    if os.environ.get('GITHUB_EVENT_NAME') == 'push':
-        ref = os.environ.get('GITHUB_REF', '')
-        if not ref.startswith('refs/tags/'):
-            raise ValueError('Releases are published only from a pushed version tag.')
-        tag = ref[len('refs/tags/'):]
-        match = re.fullmatch(TAG, tag)
-        if not match:
-            raise ValueError('Pushed tag is not a version tag (vMAJOR.MINOR.PATCH[-suffix]).')
-        return options(tag, bool(match[4]), 'publish')
+    event = os.environ.get('GITHUB_EVENT_NAME', 'workflow_dispatch')
+    if event != 'workflow_dispatch':
+        raise ValueError('Releases are manual: run Actions > Prepare release > Run workflow '
+                         f'(this run was started by {event!r}).')
     publication = 'publish' if os.environ.get('PUBLISH') == 'true' else 'validate-only'
     return options(os.environ['RELEASE_TAG'], os.environ['PRERELEASE'] == 'true', publication)
 
@@ -439,7 +435,25 @@ def prepare(root, work):
                       'inputsRepository': inputs_repo, 'inputsRelease': seed, 'gameInputsChanged': False}))
 
 
-def finalize(work):
+def patch_notes(root, tag):
+    """The PATCH_NOTES.md section for this tag (its '## <tag>' heading to the next '## '), or None."""
+    path = root / 'PATCH_NOTES.md'
+    if not path.is_file():
+        return None
+    section = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.startswith('## '):
+            if section:
+                break
+            heading = line[3:].strip()
+            if heading == tag or heading.startswith(tag + ' '):
+                section.append(line)
+        elif section:
+            section.append(line)
+    return '\n'.join(section).strip() or None
+
+
+def finalize(work, root=None):
     opts = json.loads((work / 'options.json').read_text())
     assets = work / 'assets'
     assets.mkdir()
@@ -457,7 +471,8 @@ def finalize(work):
         (assets / (name + '.sha256')).write_text(sha(assets / name) + '  ' + name + '\n', encoding='ascii')
     opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
     write_json(work / 'release-plan.json', opts)
-    notes = os.environ.get('RELEASE_NOTES', '').strip() or ('# RE: Outbreak ' + opts['tag'])
+    notes = (os.environ.get('RELEASE_NOTES', '').strip() or patch_notes(root or Path.cwd(), opts['tag']) or
+             '# RE: Outbreak ' + opts['tag'])
     notes += (f'\n\nBuilt from `{opts["source"]}`. Reuses unchanged, hash-verified File #1 and File #2 '
               f'game input kits and dependency sources from `{inputs_label(opts)}`. '
               'The launcher and package are rebuilt and checked in CI. Game compilation and gameplay '
@@ -515,7 +530,7 @@ def publish(work):
         print('Validate-only: no GitHub tag or release created.')
         return
     repo, tag = opts['repository'], opts['tag']
-    # The tag (pushed by a maintainer, or created by create_tag for a manual publish
+    # The tag (created by create_tag for this run, or one a maintainer pushed earlier
     # run) must still name the validated commit; CI never moves tags.
     ref = api(f'repos/{repo}/git/ref/tags/{tag}')['object']
     for _ in range(8):
@@ -560,7 +575,7 @@ if __name__ == '__main__':
             parser.error('attach needs --from')
         attach(args.work.resolve(), args.extra.resolve(), args.platform)
     elif args.command == 'finalize':
-        finalize(args.work.resolve())
+        finalize(args.work.resolve(), args.root.resolve())
     elif args.command == 'tag':
         create_tag(args.work.resolve())
     else:

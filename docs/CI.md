@@ -60,18 +60,9 @@ which needs the player's disc.
 
 ## Releases
 
-A release is published when a maintainer pushes a version tag, or from a manual
-run with **publish** ticked. Merges and branch pushes never create a tag,
+Releases are manual only. They are published from a run of **Prepare release** with
+**publish** ticked. Pushing a tag, merging or pushing a branch never creates a tag,
 prerelease or release, and CI never moves an existing tag.
-
-### From a pushed tag
-
-```
-git tag v1.0.20-rc3 <commit>
-git push origin v1.0.20-rc3
-```
-
-The tag push starts **Prepare release** for that commit.
 
 ### From the Actions tab
 
@@ -83,16 +74,18 @@ a dry run that packages and checks but creates nothing.
 
 | Input | Meaning |
 | --- | --- |
-| `tag` | Version, such as `v1.0.20-rc3` or `v1.0.20`. |
+| `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
 | `inputs_release` | Existing published release supplying both verified game kits and the matching dependency source archive. Defaults to `v1.0.20`. |
 | `inputs_repository` | Repository holding `inputs_release`, such as `Ninjacornix/reo`. Empty: this repository (or the `RELEASE_INPUTS_REPOSITORY` variable). A fork without releases of its own reuses its upstream's kits this way. |
-| `notes` | Optional release notes. CI appends the source commit, reused input release and validation limits. |
+| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit, reused input release and validation limits. |
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from
-the default branch; run from the default branch, or push the tag yourself as above.
+the default branch; run from the default branch, or create the tag yourself first
+(`git tag v2.0.0-rc1 <commit>` and push it). A pushed tag starts nothing; the publish run
+accepts an existing tag that names the selected commit.
 
 ### Common rules
 
@@ -111,7 +104,7 @@ complete Windows player ZIP and dependency-source ZIP with checksums, and tests
 the extracted player package. It does not compile owned games or rerun gameplay;
 missing game validation receipts remain pending rather than inheriting old passes.
 
-The publication job runs for a pushed version tag or a manual publish run, after
+The publication job runs only for a run with **publish** ticked, after
 successful packaging and UI checks. It verifies that the tag still names the
 validated commit, uploads to a draft release, verifies all uploaded asset hashes, then
 publishes it. Published release assets are not replaced on reruns; a failed
@@ -122,7 +115,7 @@ used instead.
 ### Linux and macOS packages
 
 Two more jobs build `RE-Outbreak-<tag>-Linux-x64.zip` (Ubuntu 24.04) and
-`RE-Outbreak-<tag>-macOS-arm64.zip` (macOS 15, Apple Silicon) from the same commit,
+`RE-Outbreak-<tag>-macOS-arm64.zip` (`macos-latest`, Apple Silicon) from the same commit,
 with the same tag, version and `main` checks (`release.py package`). These players
 compile the game from their own disc, so each zip is the commit's source tree
 (`git archive`) with the self-contained launcher and its controller bridge published in
@@ -130,10 +123,10 @@ compile the game from their own disc, so each zip is the commit's source tree
 no game kit and no `distribution.json`, so the launcher treats them as a source checkout.
 Each job unzips its package and runs the launcher's headless UI check from it.
 
-**The macOS job is currently commented out**: on this repository its `macos-15` job
-never received a runner and was cancelled after 15 minutes without running a step. To
-turn it on, uncomment `package-macos`, add it to `assemble`'s `needs` and add
-`--platform osx-arm64` to the attach step.
+The macOS jobs here and in **Universal launcher** use `macos-latest` (macOS 26 on Apple
+Silicon). On 2026-12-21 the `macos-15` and `macos-26` labels stopped receiving runners on
+this repository (jobs waited 15 minutes and were cancelled without running a step) and
+`macos-14` is retired; `macos-latest` started at once.
 
 The `assemble` job then re-verifies the platform zips and their checksums and adds them to the
 Windows release plan (`release.py attach`); it runs on dry runs too. Publication waits for

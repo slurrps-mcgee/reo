@@ -95,5 +95,7 @@
     <Compile Include="../GuestMemory.cs" Link="Shared/GuestMemory.cs" />
     <Compile Include="../GameArtwork.Download.cs" Link="Shared/GameArtwork.Download.cs" />
     <Compile Include="../GameArtwork.cs" Link="Shared/GameArtwork.cs" />
+    <Compile Include="../PatchNotes.cs" Link="Shared/PatchNotes.cs" />
+    <EmbeddedResource Include="../../PATCH_NOTES.md" LogicalName="Outbreak.Launcher.PATCH_NOTES.md" />
   </ItemGroup>
 </Project>

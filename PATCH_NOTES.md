@@ -1,0 +1,93 @@
+# RE: Outbreak patch notes
+
+What is new in each version. The complete technical history is in CHANGELOG.md on the
+project's GitHub page.
+
+## v2.0.0-rc1 (testing prerelease)
+
+Version 2.0 brings native Linux and macOS packages, a new Modern control layout,
+third-person and first-person cameras, an optional HUD, HD texture packs and 4K output.
+This is a testing prerelease: report problems on the issue tracker.
+
+### New platforms
+
+- Windows, Linux and macOS packages are published together on the GitHub release page, each with a .sha256 checksum file.
+- Native Linux build of File #1 (x86-64, Vulkan): choose your ISO on the Play tab and press Build game. The Linux package holds the source with the launcher already built; start it with StartLauncher.sh. Nothing is emulated and Wine is not used.
+- macOS package for Apple Silicon: the source with the shared launcher already built. Build the game from your disc with tools/macos/build.py, then open StartOutbreakMac.command. The launcher is not notarized, so macOS may ask you to allow it in System Settings > Privacy & Security.
+- Linux and macOS packages contain no game files: they compile the game from your own disc on your computer.
+
+### Controls
+
+- New Control layout choice (Controls): Original or Modern. Modern: LT aims, RT fires (alone, a quick attack), A interacts, B cancels, X reloads, Y opens the status screen, Start the map, Back the PAUSE options menu (hold it for an ad-lib line), LB switches target or changes the call set, L3 sprints and the D-pad makes calls.
+- Modern: RB is the forward stance (the original R2), LT + B (or RB + B) is each character's special action, an LB tap is the Wait call, and left stick back + B is the quick turn.
+- Modern: sprint no longer sets off special actions such as Mark's guard or Jim's play dead, and aiming ends a toggled sprint.
+- Quick shot: RT alone fires as soon as the weapon is raised.
+- Controls guide: Controls > Button map explains what each button does, how to do every move and each character's special action, for the layout you chose.
+- The Modern layout also works with the keyboard; keys keep their bindings. Title screens and menus keep the original buttons.
+- Controls respond a frame sooner on Linux (about 32 ms instead of 48 ms at 60 fps).
+- Linux controllers go through SDL2, so more pads work (for example newer Xbox Elite Series 2 firmware), with rumble.
+
+### Camera
+
+- Camera choice (Controls > Camera): Fixed (the original angles), Third person or First person.
+- Third person: an over-the-shoulder view with mouse and right-stick look, camera-relative movement, a crosshair, shoulder, height, distance and field-of-view settings, and a camera that follows the character. R3 puts the camera behind you; hold R3 to switch between third and first person.
+- First person: the camera sits at the head and the hands and gun stay in the lower right. First person is experimental.
+- Aiming glides in and out instead of cutting, and the camera stays inside rooms.
+- Auto aim (Game options, on by default): LT aims at the targeted enemy and the camera turns onto it; LB switches to the next enemy.
+- The Fixed camera always plays with the Original controls.
+
+### Graphics
+
+- HD texture packs (new Texture packs page, File #1): load PCSX2-format packs from a .zip or a folder, and choose and order them per game.
+- 4K output: Bicubic and Lanczos scaling, a Sharpening choice and PS2 dithering Off. The 4x internal resolution is the 1440p / 4K choice.
+- Picture options: Contrast and Saturation next to Brightness and Gamma, and screen overlays (Scanlines, CRT, Curved CRT, LCD grid) with a strength slider.
+- On, Off and Adaptive vertical sync.
+- 60 fps: busy scenes no longer stutter. When the game cannot keep 60, it holds a steady 30 for a few seconds instead of alternating every few frames.
+
+### Game options and HUD
+
+- New Game options page. Start at the main menu moved there and is now off by default, so the startup logos, intro movie and title screen play.
+- HUD (experimental): the virus gauge, health as a ring coloured by condition, and the equipped weapon with its rounds, each a separate toggle.
+- Partner chatter: Normal, Less or Off in single play.
+- In-game settings on the PAUSE screen (RB): camera, controls, HUD and partner chatter, applied at once and kept when the game exits.
+- QUIT GAME on the File #1 main menu, in place of the PS2's HDD INSTALL row.
+
+### Online
+
+- Network Game reaches the server or area list in about 10 seconds instead of about 40.
+- Full character select in online rooms, enemies that match the room owner's, instant door transitions and faster network menus.
+- Fix joining File #2 co-op when the host has no randomizer enabled.
+- Older hosted-server databases are migrated automatically, keeping accounts.
+
+### Cheats and unlocks
+
+- Unlock File #3 characters in File #2 solo play, including HUNK, with its own cheat toggle.
+- File #1 Unlock everything now grants only valid characters and costumes.
+
+### Launcher
+
+- Patch notes: this window.
+- Removing a texture pack or a mod no longer closes the launcher on Linux and macOS; items go to the system Trash.
+- Stopping the game waits until it has exited.
+- Clearer error details for OpenGL, GPU movie decoding and graphics backend failures.
+
+### Fixes
+
+- Paused music no longer plays under movies and cutscenes.
+- The HUD no longer flickers between characters.
+- The game no longer hangs on exit on Linux.
+- Linux: the crosshair, the screen shown while intros are skipped and the online connecting screen appear in the game window.
+
+### Before you update
+
+- Game build kits changed, so existing Windows installations rebuild the game once after updating.
+- Linux builds File #1 only so far. File #2 on Linux, full scenario runs and physical controllers on macOS still need testing.
+
+## v1.0.20
+
+- File #1 no longer freezes for up to half a second while reading from the disc image.
+- DualShock 4 support over USB and Bluetooth.
+- Fix joining a host through its public address.
+- Windows, macOS and Linux share one launcher. The Windows package bundles its .NET runtime.
+- Compiler downloads resume after interruptions and retry temporary connection failures.
+- Mods can show timed examine messages in both games.

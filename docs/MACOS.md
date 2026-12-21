@@ -12,10 +12,9 @@ service tools; no external .NET or Python installation is needed to run the app.
 Open `build-macos/common-launcher/Outbreak.app` or `StartOutbreakMac.command`.
 See [the common launcher implementation and checks](SHARED-LAUNCHER.md).
 
-The release workflow has a disabled job for `RE-Outbreak-<tag>-macOS-arm64.zip`: the
-source at that release with the common launcher published in `build-launcher/osx-arm64/`
-(no game files, not notarized); see [CI.md](CI.md#linux-and-macos-packages). With such a
-package, or a checkout, build the game from your disc with `python3 tools/macos/build.py --iso ...`,
+Releases carry `RE-Outbreak-<tag>-macOS-arm64.zip`: the source at that release with the
+common launcher published in `build-launcher/osx-arm64/` (no game files, not notarized);
+see [CI.md](CI.md#linux-and-macos-packages). With that package, or a checkout, build the game from your disc with `python3 tools/macos/build.py --iso ...`,
 then start `StartOutbreakMac.command`. macOS may ask you to allow the unsigned launcher in
 System Settings > Privacy & Security.
 
