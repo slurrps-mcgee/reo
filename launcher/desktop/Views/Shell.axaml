@@ -1186,7 +1186,7 @@
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <compat:Rc1TextBlock x:Name="DevFrameLabel" Text="Frame timing" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <CheckBox x:Name="DevFrameTiming" IsCheckedChanged="DeveloperSettingChanged" Grid.Column="1" AutomationProperties.Name="Record frame timing" AutomationProperties.LabeledBy="{Binding ElementName=DevFrameLabel}" AutomationProperties.HelpText="Write frame start, scan-out and presentation times to frames.csv in the session folder." Classes="ToggleSwitch" />
+                    <CheckBox x:Name="DevFrameTiming" IsCheckedChanged="DeveloperSettingChanged" Grid.Column="1" AutomationProperties.Name="Record frame timing" AutomationProperties.LabeledBy="{Binding ElementName=DevFrameLabel}" AutomationProperties.HelpText="Write frame start, scan-out and presentation times to frames.csv, and each game update and controller change to updates.csv and input.csv, in the session folder: frame rate, 1% lows and input latency from a real play session." Classes="ToggleSwitch" />
                   </Grid>
                   <Grid MinHeight="62">
                     <Grid.ColumnDefinitions>

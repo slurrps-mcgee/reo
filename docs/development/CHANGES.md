@@ -382,5 +382,33 @@ item menu laggy when selecting and moving the cursor.
 - Modern layout check (95), keyboard check (67), cross-tests (2063), reference check,
   publication audit.
 
-**Not tested:** File #2, co-op, a person playing with the menu.
+- **Played sessions recorded** (`runtime/diagnostics/play_timing.h`, on with Developer >
+  Record frame timing): `updates.csv` (each update's logic start, DMA wait end, flip, vblanks,
+  step, hold) and `input.csv` (each change of the pad the game reads: when the window thread's
+  poll saw it, when the pad feeder passed it on), written at exit next to `frames.csv`, whose
+  limit goes from 32,768 frames to 262,144 (70+ minutes). At 30 fps the same per-update hooks
+  are installed for timing only. `tools/play_timing/report.py` computes frame rate, 1% lows,
+  frame time, pacing, render latency (logic start to present) and input latency with stages.
+- **Input a frame sooner (Linux):** the user's 11-minute session showed a press waiting 7.8 ms
+  on average for the pad feeder's free-running 16 ms sleep and then 9 ms for the next update.
+  The feeder now runs right after each controller poll (`linux_input::waitForPoll`), 13-20 ms
+  apart so the Modern layout's tap and hold counts keep their length.
+
+**Played sessions** (the user, 4×, 60 fps):
+- Fixed camera, Original, 2.5 min: 57.9 fps, 1% low 22.9, 2.3% of updates held at 30.
+- Third person, Modern, pack, 11 min: 52.0 fps, 1% low 23.0, 14% held at 30 (89% in one
+  minute, likely the item menu), input 55 ms average (p95 85). In minutes 8-10 the graphics
+  worker fell more than 3 vblanks behind and the presenter retired 2,336 stale frames, about 20
+  new pictures a second on screen: a separate problem, not fixed here. GPU memory rose to
+  2.3 GB as the pack cached textures (2 GiB pack budget, least recently used dropped); no leak.
+
+**Input latency, light gameplay at 60 fps** (poll to present):
+
+| | Poll → feeder | Feeder → logic | Logic → present | Total |
+|---|---|---|---|---|
+| Before (session, first 2 min) | 7.8 ms | 9.0 ms | 31.5 ms | 48.4 ms (p95 50.2) |
+| After (runtime check, keys sent to the window) | 0.0 ms | 0.4 ms | 31.7 ms | 32.1 ms (p95 33.6) |
+
+**Not tested:** File #2, co-op, Windows and macOS input (their feeders keep the 16 ms sleep;
+Windows reads XInput on the feeder thread itself), a new played session with the feeder change.
 

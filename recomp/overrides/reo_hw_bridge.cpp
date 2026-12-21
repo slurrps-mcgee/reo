@@ -2759,8 +2759,21 @@ Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShoc
 void pad2FeederLoop() {
     try {
         uint32_t frame = 0;
+#if defined(__linux__) && !defined(__APPLE__)
+        auto pass = std::chrono::steady_clock::now();
+#endif
         while (!g_pad2.stop.load()) {
+#if defined(__linux__) && !defined(__APPLE__)
+            // Run right after the window thread's controller poll (once per presented frame,
+            // 60 a second) instead of on a free-running 16 ms sleep, which made a press wait
+            // 8 ms on average before the game could see it. Passes stay 13-20 ms apart: the
+            // Modern layout counts its taps and holds in passes of about 16 ms.
+            reo::linux_input::waitForPoll(pass + std::chrono::milliseconds(13),
+                                          pass + std::chrono::milliseconds(20));
+            pass = std::chrono::steady_clock::now();
+#else
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
+#endif
             const double now =
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - g_pad2.t0).count();
             uint16_t pressed = 0, scripted = 0;

@@ -4,6 +4,7 @@
 // same order as the launcher's (launcher/desktop/Platform/controllers_sdl.cpp), so
 // "xbox:N" in the launcher is slot N here. Structure mirrors macos_input.mm.
 #include "linux_input.h"
+#include "../diagnostics/play_timing.h"
 #include "raylib.h"
 #include <SDL2/SDL.h>
 #include <algorithm>
@@ -13,11 +14,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <condition_variable>
 #include <mutex>
 
 namespace reo::linux_input {
 namespace {
 std::mutex mutex;
+std::condition_variable polled;  // capture() finished; with mutex
+std::chrono::steady_clock::time_point lastPoll{};
 std::array<DualShock2State, 2> controllers{};
 DualShock2State keyboard{};
 bool focused = false;
@@ -257,6 +261,29 @@ void capture() {
     controllers = pads;
     keyboard = keyPad;
     focused = active;
+    lastPoll = std::chrono::steady_clock::now();
+    polled.notify_all();
+    // Developer > Record frame timing: note when the pad the game reads (read(0)) changes.
+    if (auto& timing = reo::play_timing::Recorder::get(); timing.on()) {
+        DualShock2State game;
+        game.reset();
+        if (active) {
+            game = controllers[0];
+            if (config().device < 0) {
+                game.buttons &= keyboard.buttons;
+                if (keyboard.right_x != 128) game.right_x = keyboard.right_x;
+                if (keyboard.right_y != 128) game.right_y = keyboard.right_y;
+            }
+        }
+        timing.seen(reo::play_timing::inputMask(game.buttons, game.left_x, game.left_y, game.right_x, game.right_y));
+    }
+}
+
+void waitForPoll(std::chrono::steady_clock::time_point not_before,
+                 std::chrono::steady_clock::time_point limit) {
+    std::unique_lock lock(mutex);
+    if (lastPoll.time_since_epoch().count() == 0) limit = not_before + std::chrono::milliseconds(3);
+    polled.wait_until(lock, limit, [&] { return lastPoll >= not_before; });
 }
 
 // Applied to the controllers by capture() on the window thread.
@@ -264,6 +291,7 @@ void rumble(uint32_t value) { motors.store(value, std::memory_order_relaxed); }
 
 DualShock2State read(int port, bool includeKeyboard) {
     std::lock_guard lock(mutex);
+    if ((port & 1) == 0) reo::play_timing::Recorder::get().fed();
     DualShock2State result;
     result.reset();
     if (!focused) return result;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Controls respond a frame sooner** (Linux). The game now gets each button press right after the controller is read, instead of up to 16 ms later, so a press reaches the screen in about 32 ms instead of 48 ms at 60 fps (measured from the game's controller poll).
+- Developer > Record frame timing also records each game update and controller change. `tools/play_timing/report.py` turns a played session into frame rate, frame time, 1% lows, pacing, render latency and input latency.
 - **60 fps: busy scenes no longer stutter** (File #1). When the game cannot keep 60 (the item menu, crowded rooms), it now holds a steady 30 for a few seconds instead of alternating 60 and 30 every few frames, then tries 60 again, waiting longer each time a scene stays busy. Game speed is unchanged. Measured: with the item menu open, late frames went from 39% to none; in J's Bar with a texture pack, from 3.8% to 1.8%. No memory leak was found: memory levels off within the first minute.
 - **Removing a texture pack no longer closes the launcher** on Linux and macOS. Remove (Texture packs) and Delete (Mods) used a Windows-only Recycle Bin call; both now move the item to the system Trash, like memory cards. On Linux desktops without `gio`, the launcher writes to the Trash folder itself, so the item can still be restored.
 - **Controls guide**: Controls > Button map now explains, under the bindings, what each button does, how to do every move (attack, special action, quick turn, run, low attack, Kevin's Pot-Shot, carrying a partner, calls) and each character's special action. It follows the Control layout and switches between Original and Modern as soon as you change it.

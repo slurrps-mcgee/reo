@@ -126,6 +126,14 @@ dotnet publish launcher/desktop -c Release -r linux-x64 --self-contained -o buil
 
 Publishing rewrites `launcher/desktop/packages.lock.json`; do not commit that change.
 
+The PS2 runtime (`third_party/PS2Recomp` and the `runtime/` files it compiles, such as
+`runtime/input/linux_input.cpp`) is a separate build that the game build only links. After
+changing those files, rebuild it first:
+
+```bash
+cmake --build build-linux/ps2recomp --target ps2_runtime --parallel 16
+```
+
 ### Runtime checks (the real game, scripted)
 
 ```bash
@@ -161,6 +169,22 @@ A controller plugged into the machine can stop the route at the title screen
 (`input retry limit` in the log, state `020202`). Hide it for the run, for example
 `SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00` for an Xbox Elite 2 (vendor/product ids from
 `/proc/bus/input/devices`).
+
+### Recording a played session
+
+Developer > Record frame timing writes `frames.csv` (presenter), `updates.csv` (each game update:
+logic start, DMA wait, flip) and `input.csv` (each controller change: when the window thread saw
+it and when the pad feeder passed it on) to the session folder when the game closes. Then:
+
+```bash
+python3 tools/play_timing/report.py ~/.local/share/OutbreakRecomp/sessions/<session>
+```
+
+It prints and saves (`play-timing.txt`, `play-timing.json`) frame rate, 1% and 0.1% lows, frame
+time, pacing (late frames, 60/30 switches, time held at 30), render latency, input latency with
+its stages, stalls and a per-minute table. Note roughly when you opened menus or reached busy
+rooms, to match the minutes. To drive keys in a runtime check, send them to the game's window
+only: `xdotool keydown --window <id> d` (`xdotool search --pid <pid>` gives the id).
 
 Frame pacing at 60 fps: `[GAME-RATE-STATS]` lines in `stderr.log` give, per 300 updates, the
 average update and DMA wait, how many updates took one or two vblanks, and `held-30`/`holds` for

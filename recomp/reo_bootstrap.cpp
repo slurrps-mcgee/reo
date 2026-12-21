@@ -68,6 +68,7 @@ namespace reo::native::input_adapter { bool install_before_run(PS2Runtime&, bool
 #include <cstdio>
 #include <cstring>
 #include "../runtime/timer/game_rate_hold.h"
+#include "../runtime/diagnostics/play_timing.h"
 namespace reo_game_rate {
 // REO_GAME_RATE=60: see the install in main. Per edition: frame-step byte (log2 vblanks per
 // update), requested/live flip interval, total vblank counter, per-update service and the two
@@ -87,6 +88,10 @@ inline std::chrono::steady_clock::time_point last_start{};
 inline double work_ms = 0, dma_ms = 0, end_ms = 0;
 inline uint32_t updates = 0, last_vblanks = 0, update_vblank = 0, fast_steps = 0, slow_steps = 0, held_steps = 0;
 inline reo::game_rate::Pacer pacer;
+// adjust: REO_GAME_RATE=60 sets the step and flip interval. Without it the hooks are installed
+// only to time updates for Developer > Record frame timing (runtime/diagnostics/play_timing.h).
+inline bool adjust = false, in_service = false;
+inline reo::play_timing::UpdateRow row;
 inline double ms_since(std::chrono::steady_clock::time_point t) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
 }
@@ -94,13 +99,37 @@ inline void timed_dma_wait(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime)
     const auto t = std::chrono::steady_clock::now();
     dma_wait(ram, ctx, runtime);
     dma_ms += ms_since(t);
+    if (in_service && !row.dmaDone) row.dmaDone = reo::play_timing::now();
 }
 inline void timed_frame_end(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime) {
     const auto t = std::chrono::steady_clock::now();
     frame_end(ram, ctx, runtime);
     end_ms += ms_since(t);
+    if (in_service && !row.flipped) row.flipped = reo::play_timing::now();
 }
+inline void adjust_step(uint8_t* ram);
 inline void service(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime) {
+    auto& timing = reo::play_timing::Recorder::get();
+    row = {};
+    row.start = timing.on() ? reo::play_timing::now() : 0;
+    if (adjust) {
+        adjust_step(ram);
+    } else {
+        uint32_t vblank_now;
+        std::memcpy(&vblank_now, ram + vblanks_at, 4);
+        row.vblanks = vblank_now - update_vblank;
+        update_vblank = vblank_now;
+    }
+    in_service = true;
+    previous(ram, ctx, runtime);
+    in_service = false;
+    if (timing.on()) {
+        row.end = reo::play_timing::now();
+        row.step = ram[step_at];
+        timing.update(row);
+    }
+}
+inline void adjust_step(uint8_t* ram) {
     const auto now = std::chrono::steady_clock::now();
     if (last_start.time_since_epoch().count()) work_ms += std::chrono::duration<double, std::milli>(now - last_start).count();
     last_start = now;
@@ -138,7 +167,8 @@ inline void service(uint8_t* ram, R5900Context* ctx, PS2Runtime* runtime) {
     const uint32_t interval = decision.interval;
     std::memcpy(ram + interval_at, &interval, 4);
     std::memcpy(ram + live_interval_at, &interval, 4);
-    previous(ram, ctx, runtime);
+    row.vblanks = elapsed;
+    row.held = decision.held ? 1 : 0;
 }
 }
 #if defined(_WIN32) && defined(REO_GAME_FILE1) && defined(REO_BUILD_NATIVE_HOST_MOVIE) && REO_BUILD_NATIVE_HOST_MOVIE
@@ -1829,7 +1859,10 @@ int main(int argc, char* argv[]) {
     // 30 Hz); gameplay scales timers by 1 << step. Flip interval 0 lets an update take one
     // vblank; the step follows the vblanks the previous update took, so game time stays real
     // time. Chained after the cheats on the per-update service.
-    if (const char* rate = std::getenv("REO_GAME_RATE"); rate && !std::strcmp(rate, "60") &&
+    // Developer > Record frame timing installs the same hooks at 30 fps, to time each update.
+    const char* rate = std::getenv("REO_GAME_RATE");
+    reo_game_rate::adjust = rate && !std::strcmp(rate, "60");
+    if ((reo_game_rate::adjust || reo::play_timing::Recorder::get().on()) &&
         std::strcmp(g.serial, reo_game_rate::serial) == 0) {
         reo_game_rate::previous = runtime.lookupFunction(reo_game_rate::service_at);
         reo_game_rate::dma_wait = runtime.lookupFunction(reo_game_rate::dma_wait_at);
@@ -1839,13 +1872,16 @@ int main(int argc, char* argv[]) {
         runtime.registerFunction(reo_game_rate::service_at, reo_game_rate::service);
         runtime.registerFunction(reo_game_rate::dma_wait_at, reo_game_rate::timed_dma_wait);
         runtime.registerFunction(reo_game_rate::frame_end_at, reo_game_rate::timed_frame_end);
-        std::fprintf(stderr, "[GAME-RATE] 60: flip interval 0, adaptive frame step%s (%s)\n",
+        if (reo_game_rate::adjust)
+            std::fprintf(stderr, "[GAME-RATE] 60: flip interval 0, adaptive frame step%s (%s)\n",
 #if defined(REO_GAME_FILE2)
-                     "",
+                         "",
 #else
-                     ", 30 Hz hold under load",
+                         ", 30 Hz hold under load",
 #endif
-                     reo_game_rate::serial);
+                         reo_game_rate::serial);
+        if (reo::play_timing::Recorder::get().on())
+            std::fprintf(stderr, "[PLAY-TIMING] recording updates.csv and input.csv next to frames.csv\n");
     }
 #ifdef _WIN32
     reo::ScopedTimerResolution timerPrecision;
