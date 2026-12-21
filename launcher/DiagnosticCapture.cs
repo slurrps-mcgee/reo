@@ -59,13 +59,15 @@ public static class DiagnosticCapture {
         string? problem = null;
         bool shot = false;
         try {
+            string? skipped = null;
             if (game is { HasExited: false } && OperatingSystem.IsWindows() &&
-                CaptureWindow(game) is { } image) {
+                CaptureWindow(game, out skipped) is { } image) {
                 File.WriteAllBytes(Path.Combine(folder, "screenshot.png"),
                                    Png(image.Width, image.Height, image.Bgra));
                 shot = true;
             } else
-                problem = "The game window could not be captured.";
+                problem = skipped != null ? "Screenshot skipped: " + skipped + "."
+                                          : "The game window could not be captured.";
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException or
                                                  InvalidOperationException or ExternalException) {
             problem = "Screenshot failed: " + error.Message;
@@ -129,7 +131,8 @@ public static class DiagnosticCapture {
     // The game presents through a DXGI/Vulkan flip swapchain that PrintWindow
     // cannot read; copy what the compositor shows for the client area instead.
     sealed record Image(int Width, int Height, byte[] Bgra);
-    static Image? CaptureWindow(Process game) {
+    static Image? CaptureWindow(Process game, out string? skipped) {
+        skipped = null;
         game.Refresh();
         nint window = game.MainWindowHandle;
         if (window == 0 || IsIconic(window) || !GetClientRect(window, out var client)) return null;
@@ -137,6 +140,10 @@ public static class DiagnosticCapture {
         if (width <= 0 || height <= 0 || width > 16384 || height > 16384) return null;
         var origin = new Point();
         if (!ClientToScreen(window, ref origin)) return null;
+        // Those are screen pixels: whatever is in front of the game would be saved too.
+        skipped = Covered(window, new Rect { Left = origin.X, Top = origin.Y,
+                                             Right = origin.X + width, Bottom = origin.Y + height });
+        if (skipped != null) return null;
         nint screen = GetDC(0);
         if (screen == 0) return null;
         nint memory = 0, bitmap = 0, previous = 0;
@@ -162,6 +169,25 @@ public static class DiagnosticCapture {
         }
     }
 
+    // Why the screen area of the game cannot be saved as the game's picture: the game is not
+    // the active window, or a visible window above it (a notification, chat, a password
+    // manager) overlaps it. Click-through layered windows (overlays) are not counted.
+    static string? Covered(nint window, Rect area) {
+        if (GetForegroundWindow() != window) return "the game was not the active window";
+        for (nint above = GetWindow(window, GwHwndPrev); above != 0; above = GetWindow(above, GwHwndPrev)) {
+            if (!IsWindowVisible(above) || IsIconic(above)) continue;
+            if (DwmGetWindowAttribute(above, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            int style = GetWindowLong(above, GwlExStyle);
+            if ((style & WsExLayered) != 0 && (style & WsExTransparent) != 0) continue;
+            if (GetWindowRect(above, out var r) && r.Left < area.Right && r.Right > area.Left &&
+                r.Top < area.Bottom && r.Bottom > area.Top)
+                return "another window was in front of the game";
+        }
+        return null;
+    }
+    const uint GwHwndPrev = 3;
+    const int GwlExStyle = -20, WsExLayered = 0x80000, WsExTransparent = 0x20, DwmwaCloaked = 14;
+
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)]
@@ -170,6 +196,12 @@ public static class DiagnosticCapture {
         public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ClrUsed, ClrImportant;
     }
     [DllImport("user32")] static extern bool IsIconic(nint window);
+    [DllImport("user32")] static extern nint GetForegroundWindow();
+    [DllImport("user32")] static extern nint GetWindow(nint window, uint command);
+    [DllImport("user32")] static extern bool IsWindowVisible(nint window);
+    [DllImport("user32")] static extern bool GetWindowRect(nint window, out Rect rect);
+    [DllImport("user32", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(nint window, int index);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
     [DllImport("user32")] static extern bool GetClientRect(nint window, out Rect rect);
     [DllImport("user32")] static extern bool ClientToScreen(nint window, ref Point point);
     [DllImport("user32")] static extern nint GetDC(nint window);

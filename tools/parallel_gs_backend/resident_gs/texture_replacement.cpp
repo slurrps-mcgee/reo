@@ -35,6 +35,9 @@
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
 #define STBI_NO_FAILURE_STRINGS
+// Packs come from the internet: stb rejects a larger PNG from its header, before it
+// allocates the decoded image (its default limit is 2^24 per side). MaxImageSide below.
+#define STBI_MAX_DIMENSIONS 8192
 #include "stb/stb_image.h"
 
 namespace ParallelGS
@@ -46,6 +49,9 @@ constexpr uint32_t VramMask = uint32_t(VramBytes - 1);
 constexpr size_t BlockBytes = 256;
 constexpr size_t NumBlocks = VramBytes / BlockBytes;
 constexpr uint32_t MaxImageSide = 8192;
+static_assert(MaxImageSide == STBI_MAX_DIMENSIONS, "stb_image's limit is the replacement size limit");
+// Deflate cannot expand data by more than 1032:1; a zip entry that claims more is not real.
+constexpr uint64_t MaxDeflateRatio = 1032;
 
 // PCSX2's texture name. Bits: PSM 0-5, TW 6-9, TH 10-13, (TCC 14, ignored), TEXA TA0 15-22,
 // AEM 23, TA1 24-31 for 24-bit colour only.
@@ -237,6 +243,27 @@ uint64_t file_size(FILE *file)
 	if (fseeko(file, 0, SEEK_END) != 0)
 		return 0;
 	return uint64_t(ftello(file));
+#endif
+}
+
+// std::filesystem's u8string() is std::string before C++20 and std::u8string after.
+template <typename Text>
+std::string as_string(const Text &text)
+{
+	return std::string(text.begin(), text.end());
+}
+
+// Pack paths are UTF-8 throughout. On Windows the narrow environment is in the ANSI code
+// page, which cannot hold every user's profile path, so read the UTF-16 one and convert.
+std::string env_utf8(const char *name)
+{
+#ifdef _WIN32
+	const std::wstring wide_name(name, name + std::strlen(name));
+	const wchar_t *value = _wgetenv(wide_name.c_str());
+	return value ? as_string(std::filesystem::path(value).u8string()) : std::string();
+#else
+	const char *value = std::getenv(name);
+	return value ? std::string(value) : std::string();
 #endif
 }
 
@@ -747,8 +774,9 @@ private:
 			{
 				if (!it->is_regular_file(error))
 					continue;
-				// Texture names are ASCII; the native narrow form is enough to parse them.
-				std::string relative = fs::relative(it->path(), root, error).generic_string();
+				// Texture names are ASCII, but other files in a pack may not be: the narrow
+				// form would throw for them on Windows.
+				std::string relative = as_string(fs::relative(it->path(), root, error).generic_u8string());
 				Entry entry;
 				entry.pack = pack;
 				entry.path = it->path();
@@ -877,6 +905,11 @@ private:
 			at += 46 + size_t(name_length) + extra_length + comment_length;
 			if ((method != 0 && method != 8) || uncompressed > (256u << 20) || compressed > (256u << 20) ||
 			    (le16(h + 8) & 1) /* encrypted */)
+				continue;
+			// Each entry is read into memory whole: its stored data must lie inside the archive,
+			// and its size must be one the stored data can expand to.
+			if (local >= size || compressed > size - local ||
+			    (method == 0 ? uncompressed != compressed : uncompressed > compressed * MaxDeflateRatio + 64))
 				continue;
 			Entry entry;
 			entry.pack = pack;
@@ -1098,10 +1131,10 @@ std::vector<std::string> split_lines(const char *text)
 TextureReplacement *TextureReplacement::get()
 {
 	static std::unique_ptr<Replacement> instance = []() -> std::unique_ptr<Replacement> {
-		const char *packs = std::getenv("REO_TEXTURE_PACKS");
-		if (!packs || !*packs)
+		const std::string packs = env_utf8("REO_TEXTURE_PACKS");
+		if (packs.empty())
 			return nullptr;
-		const char *serial = std::getenv("REO_TEXTURE_PACK_SERIAL");
+		const std::string serial = env_utf8("REO_TEXTURE_PACK_SERIAL");
 		size_t budget = size_t(2048) << 20;
 		if (const char *value = std::getenv("REO_TEXTURE_PACK_VRAM_MB"))
 		{
@@ -1109,7 +1142,7 @@ TextureReplacement *TextureReplacement::get()
 			if (megabytes >= 128 && megabytes <= 65536)
 				budget = size_t(megabytes) << 20;
 		}
-		auto replacement = std::make_unique<Replacement>(split_lines(packs), serial ? serial : "", budget);
+		auto replacement = std::make_unique<Replacement>(split_lines(packs.c_str()), serial, budget);
 		if (!replacement->texture_count())
 		{
 			std::fprintf(stderr, "[TEXTURE-PACK] no usable textures; replacement off\n");

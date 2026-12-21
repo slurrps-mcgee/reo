@@ -133,9 +133,32 @@ class Checks:
             return self.native.handle(data, endpoint)
 
         self.assertEqual([target for target, _ in enemy(2)], [self.guest[0]])
-        self.assertEqual(sum(bool(enemy(i)) for i in range(3, 122)), 118)
+        self.assertEqual(sum(bool(enemy(i)) for i in range(3, 122)), 79)
         self.now += .5
-        self.assertEqual(sum(bool(enemy(i)) for i in range(122, 168)), 45)
+        self.assertEqual(sum(bool(enemy(i)) for i in range(122, 168)), 30)
+        # Enemy frames draw on their own bucket: motion keeps its budget.
+        self.assertEqual(len(self.motion(self.host, sequence=168)), 1)
+
+    def test_enemy_capability_does_not_raise_motion_budget(self):
+        self.hello(self.host)
+        self.hello(self.guest)
+        self.start()
+        sent = sum(bool(self.motion(self.host, sequence=i)) for i in range(1, 200))
+        self.assertEqual(sent, 40)
+        self.now += .5
+        self.assertEqual(sum(bool(self.motion(self.host, i)) for i in range(200, 240)), 15)
+
+    def test_enemy_primary_action_out_of_range_is_rejected(self):
+        self.hello(self.host)
+        self.hello(self.guest)
+        self.start()
+        self.assertEqual(len(self.motion(self.host)), 1)
+        endpoint, sid = self.host
+        entry = bytearray(ENEMY_ENTRY.size)
+        entry[2] = 0xff  # primary action byte
+        body = ENEMY_HEADER.pack(10, 0, 1) + bytes(entry)
+        data = packet(ENEMY_STATE, sid, self.room, self.epoch, 2, 1000000, body)
+        self.assertEqual(self.native.handle(data, endpoint), [])
 
     def test_world_digest_and_requests_follow_authenticated_actor_authority(self):
         self.hello(self.host); self.hello(self.guest); self.start()

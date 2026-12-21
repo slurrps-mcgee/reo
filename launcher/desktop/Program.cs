@@ -6,6 +6,10 @@ namespace Outbreak.Launcher.Desktop;
 internal static class Program {
     [STAThread]
     public static int Main(string[] args) {
+        // The Vulkan driver check runs in a copy of the launcher, so a crashing driver
+        // cannot take the launcher down (VulkanProbe).
+        if (args.Length == 1 && args[0] == VulkanProbe.ChildSwitch)
+            return VulkanProbe.RunChild();
         if (args.Length == 2 && args[0] == "--slowdown-monitor")
             return SlowdownMonitor.Run(args[1]).GetAwaiter().GetResult();
         if (args.Length == 2 && args[0] == "--analyze-slowdown") {
