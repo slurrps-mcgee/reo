@@ -1,9 +1,31 @@
 ﻿using System.IO;
+using System.Text.Json;
 
 namespace Outbreak.Launcher;
 public static class AppLayout {
+    // An installed player package (updatable, no developer setup): Windows packages.
     public static bool Packaged(string root) => File.Exists(Path.Combine(root,
                                                                          "distribution.json"));
+    // The archive a source package compiles the game from: gameSource in a Windows
+    // distribution.json (build-inputs.zip there, the name v1.x updaters require) or in a
+    // Linux/macOS release.json (game-source.zip). Windows kit packages name none: their
+    // build-inputs.zip is a precompiled kit (LocalGameBuild).
+    public static string? GameSourceArchive(string root) {
+        bool packaged = Packaged(root);
+        string identity = Path.Combine(root, packaged ? "distribution.json" : "release.json");
+        try {
+            using var doc = JsonDocument.Parse(File.ReadAllText(identity));
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("gameSource", out var value) &&
+                value.ValueKind == JsonValueKind.String && value.GetString() is { } name &&
+                System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Za-z0-9][A-Za-z0-9_-]*\.zip$"))
+                return name;
+        } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) {
+        }
+        return packaged ? null : "game-source.zip";
+    }
+    // A Windows package that compiles the game from a precompiled kit.
+    public static bool KitPackage(string root) => Packaged(root) && GameSourceArchive(root) == null;
     public static string FindRoot(string start) {
         for (var folder = new DirectoryInfo(start); folder != null; folder = folder.Parent)
             // release.json marks a Linux/macOS release package (launcher plus game source archive).

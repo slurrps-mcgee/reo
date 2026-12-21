@@ -206,6 +206,20 @@ static class UpdateTests {
             var release =
                 Updates.ParseRelease(Release("sha256:" + sha), Updates.ParseVersion("0.1.0"))!;
             check(release.Package.Name == assetName, "Latest release selects its Windows package");
+            {
+                // 2.0 names its Windows package RE-Outbreak-Enhanced-Windows-x64-<tag>.zip; it wins over
+                // the Linux zip and the legacy name, and v1.x launchers take it as the only Windows zip.
+                string Asset(string name) => JsonSerializer.Serialize(new { name, browser_download_url =
+                    Updates.Repository + "/releases/download/v0.2.0/" + name, size = new FileInfo(zip).Length,
+                    digest = "sha256:" + sha });
+                string assets = string.Join(",", new[] { "RE-Outbreak-Enhanced-Linux-x64-v0.2.0.zip",
+                    "RE-Outbreak-Enhanced-Windows-x64-v0.2.0.zip" }.Select(Asset));
+                var enhanced = Updates.ParseRelease(
+                    $"{{\"tag_name\":\"v0.2.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{assets}]}}",
+                    Updates.ParseVersion("0.1.0"));
+                check(enhanced?.Package.Name == "RE-Outbreak-Enhanced-Windows-x64-v0.2.0.zip",
+                      "Latest release selects its RE-Outbreak-Enhanced Windows package");
+            }
             check(Updates.ParseRelease(Release("sha256:" + sha), Updates.ParseVersion("0.2.0")) ==
                           null &&
                       Updates.ParseRelease(Release("sha256:" + sha, true),

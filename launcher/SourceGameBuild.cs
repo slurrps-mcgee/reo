@@ -21,8 +21,10 @@ public static partial class SourceGameBuild {
     public static string Script(string root) => Path.Combine(root, "tools", Os, "build.py");
     public static string LogPath(string root) => Path.Combine(SourceRoot(root), BuildFolder, "launcher-build.log");
     static bool Checkout(string root) => OperatingSystem.IsLinux() && File.Exists(Script(root));
-    static string Archive(string root) => Path.Combine(root, SourceArchive);
-    static bool Package(string root) => File.Exists(Archive(root)) && !AppLayout.Packaged(root);
+    static string Archive(string root) => Path.Combine(root, AppLayout.GameSourceArchive(root) ?? SourceArchive);
+    static bool Package(string root) => AppLayout.GameSourceArchive(root) != null && File.Exists(Archive(root));
+    // A release package that compiles its games from source (not a checkout or a kit package).
+    public static bool IsPackage(string root) => Package(root);
 
     // Only File #1 has a source build script so far.
     public static bool Available(string root, string game) =>
@@ -44,12 +46,14 @@ public static partial class SourceGameBuild {
         }
     }
 
-    // release.json names the archive's SHA-256; without it, hash the archive (cached by size and time).
+    // release.json or distribution.json names the archive's SHA-256; without it, hash the archive
+    // (cached by size and time).
     static (string Path, long Length, DateTime Written, string Sha)? hashed;
     static string ArchiveSha(string root) {
         string archive = Archive(root);
         try {
-            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "release.json")));
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root,
+                AppLayout.Packaged(root) ? "distribution.json" : "release.json")));
             if (doc.RootElement.TryGetProperty("gameSourceSha256", out var value) &&
                 value.GetString() is { Length: 64 } recorded)
                 return recorded.ToLowerInvariant();
@@ -76,14 +80,14 @@ public static partial class SourceGameBuild {
         if (File.Exists(complete)) return source;
         string archive = Archive(root), expected = ArchiveSha(root);
         if (FileSha(archive) != expected)
-            throw new IOException("game-source.zip does not match this release. Extract the release zip again.");
+            throw new IOException(Path.GetFileName(archive) + " does not match this release. Extract the release zip again.");
         string parent = Path.GetDirectoryName(source)!;
         Directory.CreateDirectory(parent);
         string staging = Path.Combine(parent, ".unpack-" + Guid.NewGuid().ToString("N"));
         try {
             ZipFile.ExtractToDirectory(archive, staging);  // refuses entries outside the folder
             if (!File.Exists(Script(staging)))
-                throw new IOException($"game-source.zip has no tools/{Os}/build.py.");
+                throw new IOException($"{Path.GetFileName(archive)} has no tools/{Os}/build.py.");
             File.WriteAllText(Path.Combine(staging, ".reo-source-complete"), expected + "\n");
             if (Directory.Exists(source)) Directory.Delete(source, true);
             Directory.Move(staging, source);

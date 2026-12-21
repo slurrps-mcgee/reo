@@ -952,6 +952,23 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         target_compile_options(${TARGET_NAME} PRIVATE ${REO_MINGW_GAME_OPTIONS})
         # A windowed program, as the release kits link it: no console window opens with the game.
         target_link_options(${TARGET_NAME} PRIVATE -mwindows)
+        # The icon and manifest (UTF-8 code page) the release kits embedded. Game source
+        # packages carry these three launcher files; windres reads them from one folder.
+        set(_reo_resource_files "${CMAKE_SOURCE_DIR}/launcher/Assets/game-icon.rc"
+            "${CMAKE_SOURCE_DIR}/launcher/Assets/app-icon.ico" "${CMAKE_SOURCE_DIR}/launcher/native.manifest")
+        set(_reo_resources_present ON)
+        foreach(_reo_resource IN LISTS _reo_resource_files)
+            if(NOT EXISTS "${_reo_resource}")
+                set(_reo_resources_present OFF)
+            endif()
+        endforeach()
+        if(_reo_resources_present)
+            foreach(_reo_resource IN LISTS _reo_resource_files)
+                get_filename_component(_reo_resource_name "${_reo_resource}" NAME)
+                configure_file("${_reo_resource}" "${CMAKE_CURRENT_BINARY_DIR}/resources/${_reo_resource_name}" COPYONLY)
+            endforeach()
+            target_sources(${TARGET_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources/game-icon.rc")
+        endif()
         set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     endif()

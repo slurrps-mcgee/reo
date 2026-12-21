@@ -52,6 +52,38 @@ internal static class SourceGameBuildTests {
             // A Windows kit package (distribution.json) keeps its kit build even beside a stray archive.
             File.WriteAllText(Path.Combine(package, "distribution.json"), "{}");
             check(!SourceGameBuild.Available(package, "file1"), "Source package: a Windows kit package is not a source build");
+            check(AppLayout.KitPackage(package) && !SourceGameBuild.IsPackage(package), "Source package: distribution.json without gameSource is a kit package");
+        } finally { if (Directory.Exists(scratch)) Directory.Delete(scratch, true); }
+        WindowsSourcePackage(check);
+    }
+
+    // A Windows source package keeps the v1.x updater's layout: distribution.json and the game
+    // source as build-inputs.zip, named by gameSource.
+    static void WindowsSourcePackage(Action<bool,string> check) {
+        string scratch = Path.Combine(Path.GetTempPath(), "reo-windows-package-" + Guid.NewGuid().ToString("N"));
+        string package = Path.Combine(scratch, "package"), home = Path.Combine(scratch, "home");
+        try {
+            Directory.CreateDirectory(package);
+            string archive = Path.Combine(package, "build-inputs.zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create)) {
+                foreach (string name in new[] { "tools/linux/build.py", "tools/windows/build.py", "CMakeLists.txt" })
+                    using (var writer = new StreamWriter(zip.CreateEntry(name).Open())) writer.Write("x\n");
+            }
+            string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
+            File.WriteAllText(Path.Combine(package, "distribution.json"),
+                $"{{\"format\":2,\"installMode\":\"local-build\",\"gameSource\":\"build-inputs.zip\",\"gameSourceSha256\":\"{sha}\"}}");
+            check(AppLayout.Packaged(package) && !AppLayout.KitPackage(package), "Windows source package: packaged, not a kit package");
+            check(AppLayout.GameSourceArchive(package) == "build-inputs.zip", "Windows source package: gameSource names the archive");
+            bool sourceBuilds = OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
+            check(SourceGameBuild.Available(package, "file1") == sourceBuilds && SourceGameBuild.IsPackage(package),
+                  "Windows source package: File #1 builds from build-inputs.zip");
+            check(!SourceGameBuild.Available(package, "file2"), "Windows source package: File #2 has no source build yet");
+            string source = SourceGameBuild.PrepareSource(package, home);
+            check(source != package && File.Exists(Path.Combine(source, ".reo-source-complete")),
+                  "Windows source package: the archive unpacks into the data folder");
+            File.WriteAllText(Path.Combine(package, "distribution.json"),
+                "{\"format\":2,\"gameSource\":\"..\\\\elsewhere.zip\"}");
+            check(AppLayout.GameSourceArchive(package) == null, "Windows source package: a gameSource outside the package is ignored");
         } finally { if (Directory.Exists(scratch)) Directory.Delete(scratch, true); }
     }
 }

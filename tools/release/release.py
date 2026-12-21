@@ -1,5 +1,9 @@
-"""Package verified existing game inputs and the Linux/macOS source-build packages;
-publish from a manual (workflow_dispatch) run with publish ticked."""
+"""Package the Windows, Linux and macOS source-build releases; publish from a manual
+(workflow_dispatch) run with publish ticked.
+
+Every package holds the single-file launcher and this commit's game source as one archive.
+The launcher compiles the game from the player's own disc (tools/<os>/build.py); no package
+carries a game build."""
 import argparse
 import hashlib
 import io
@@ -14,27 +18,31 @@ import time
 import zipfile
 
 
-ELFS = {'file1': '06bd5fd7243144cd30cdd0c0023763a369738cb91b177b35e85f6a4782b4ca46',
-        'file2': '5c0411a26247ef9974cd94b844ac5aecbcbf4705db543f51814aeed89da0fd8d'}
-GAME_INPUTS = ('game/', 'media/', 'network/', 'runtime/', 'recomp/', 'src/',
-               'cmake/', 'deps/', 'third_party/', 'tools/local_build/', 'tools/parallel_gs_backend/',
-               'tools/vu_whole_aot/', 'tools/elf_analyze/')
-REPOSITORY = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}'
 TAG = r'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?'
 PRIVATE_SUFFIXES = ('.iso', '.elf', '.obj', '.db', '.ps2')
 PRIVATE_NAMES = ('reo_recomp', 'reo_recomp.exe', 'reo_recomp_file2', 'reo_recomp_file2.exe',
                  'reo_launcher_game.exe')
-# Linux and macOS players compile the game from their own disc with tools/<os>/build.py, so
-# their packages hold the single-file launcher and its controller bridge at the top and this
-# commit's game source as game-source.zip. They carry no sealed
-# kit and no distribution.json, which would switch the launcher to the Windows kit layout.
+# Players compile the game from their own disc with tools/<os>/build.py, so each package
+# holds the single-file launcher with its native helpers and this commit's game source as one
+# archive. Linux/macOS packages are marked by release.json. Windows packages are marked by
+# distribution.json and keep the v1.x updater's contract (launcher/Updates.Package.cs): install
+# mode "local-build", a package-manifest.json, and the game's build input as build-inputs.zip,
+# which here is the game source (gameSource in distribution.json), not a precompiled kit.
 PLATFORMS = {
-    'linux-x64': {'label': 'Linux-x64', 'bridge': 'libReo.Platform.so', 'start': 'StartLauncher.sh',
-                  'build': 'tools/linux/build.py', 'name': 'Linux x64'},
-    'osx-arm64': {'label': 'macOS-arm64', 'bridge': 'libReo.Platform.dylib',
-                  'start': 'StartOutbreakMac.command', 'build': 'tools/macos/build.py',
-                  'name': 'macOS (Apple Silicon)'},
+    'win-x64': {'label': 'Windows-x64', 'launcher': 'Outbreak.Launcher.exe', 'bridge': 'XINPUT1_4.dll',
+                'helpers': ('reo-movie-check.exe',), 'build': 'tools/windows/build.py',
+                'source': 'build-inputs.zip', 'identity': 'distribution.json', 'name': 'Windows x64'},
+    'linux-x64': {'label': 'Linux-x64', 'launcher': 'Outbreak.Launcher', 'bridge': 'libReo.Platform.so',
+                  'helpers': (), 'build': 'tools/linux/build.py', 'source': 'game-source.zip',
+                  'identity': 'release.json', 'name': 'Linux x64'},
+    'osx-arm64': {'label': 'macOS-arm64', 'launcher': 'Outbreak.Launcher', 'bridge': 'libReo.Platform.dylib',
+                  'helpers': (), 'build': 'tools/macos/build.py', 'source': 'game-source.zip',
+                  'identity': 'release.json', 'name': 'macOS (Apple Silicon)'},
 }
+# The updater accepts only packages naming this repository as their source (Updates.Repository).
+UPDATE_SOURCE = 'https://github.com/Ninjacornix/reo'
+# Windows packages also carry the player documents and the source-only network server.
+WINDOWS_DOCUMENTS = ('README.md', 'REQUIREMENTS.md', 'recomplauncher.json')
 
 
 def run(*args, cwd=None, input=None):
@@ -82,14 +90,6 @@ def requested_options():
     return options(os.environ['RELEASE_TAG'], os.environ['PRERELEASE'] == 'true', publication)
 
 
-def inputs_repository():
-    """Repository whose release supplies the game kits: this one unless another is named."""
-    repo = os.environ.get('INPUTS_REPOSITORY', '').strip() or os.environ['GITHUB_REPOSITORY']
-    if not re.fullmatch(REPOSITORY, repo) or '..' in repo:
-        raise ValueError('Name the input release repository as owner/name.')
-    return repo
-
-
 def sha(path):
     with Path(path).open('rb') as source:
         return hashlib.file_digest(source, 'sha256').hexdigest()
@@ -112,115 +112,6 @@ def entries(archive):
             raise ValueError('Duplicate archive path: ' + name)
         result[key] = item
     return {item.filename: item for item in result.values() if not item.is_dir()}
-
-
-def verify_files(archive, inventory, manifest_name):
-    members = entries(archive)
-    expected = {manifest_name}
-    if not inventory:
-        raise ValueError('Empty archive inventory.')
-    for item in inventory:
-        name = item['path']
-        if name in expected or name not in members:
-            raise ValueError('Invalid inventory member: ' + name)
-        expected.add(name)
-        with archive.open(members[name]) as source:
-            actual = hashlib.file_digest(source, 'sha256').hexdigest()
-        if actual != item['sha256']:
-            raise ValueError('Archive hash mismatch: ' + name)
-        if 'bytes' in item and item['bytes'] != members[name].file_size:
-            raise ValueError('Archive size mismatch: ' + name)
-    if set(members) != expected:
-        raise ValueError('Archive contains unlisted files.')
-
-
-def verify_kit_patches(archive, members, game):
-    for name in sorted(members):
-        if not name.endswith('.patch') or not name.startswith(('source/third_party/patches/ps2recomp/',
-                                                               'notices/source-updates/')):
-            continue
-        target = None
-        added = {}
-        for line in archive.read(name).decode('utf-8', errors='replace').splitlines():
-            if line.startswith('+++ b/'):
-                target = line[6:].strip()
-                added.setdefault(target, [])
-            elif target and line.startswith('+') and not line.startswith('+++'):
-                text = line[1:].strip()
-                if text:
-                    added[target].append(text)
-        for rel, lines in added.items():
-            if not rel.startswith(('ps2xRuntime/', 'ps2xRecomp/include/')):
-                continue
-            kit_path = 'source/third_party/PS2Recomp/' + rel
-            if kit_path not in members:
-                raise ValueError(f'Missing SDK target in {game} kit for {name}: {kit_path}')
-            body = archive.read(kit_path).decode('utf-8', errors='replace')
-            if any(line not in body for line in lines):
-                raise ValueError(f'Unapplied SDK patch in {game} kit: {name} -> {rel}')
-    audio_override = 'source/recomp/overrides/reo_audio.h'
-    if audio_override in members and b'pauseNow' in archive.read(audio_override):
-        for suffix in ('CriAudio.h', 'CriAudio.cpp'):
-            cri = 'source/third_party/PS2Recomp/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/' + suffix
-            if cri not in members or b'pauseNow' not in archive.read(cri):
-                raise ValueError(f'Audio override in {game} kit requires patched {suffix}.')
-
-
-def verify_kit(path, manifest_path, game):
-    with zipfile.ZipFile(path) as archive:
-        manifest_bytes = archive.read('build-kit.json')
-        manifest = json.loads(manifest_bytes)
-        if (manifest.get('format') != 1 or manifest.get('architecture') != 'win-x64' or
-                manifest.get('toolchain') != 'llvm-mingw' or manifest.get('elfSha256') != ELFS[game]):
-            raise ValueError('Incompatible sealed ' + game + ' kit.')
-        verify_files(archive, manifest['files'], 'build-kit.json')
-        members = entries(archive)
-        for name in members:
-            if (PurePosixPath(name).suffix.lower() in ('.iso', '.elf', '.obj', '.bin', '.ps2', '.db') or
-                    PurePosixPath(name).name.lower() in ('reo_recomp.exe', 'reo_recomp_file2.exe', 'reo_launcher_game.exe')):
-                raise ValueError('Private/game-derived content in input kit: ' + name)
-        verify_kit_patches(archive, members, game)
-        if manifest_path is not None:
-            Path(manifest_path).write_bytes(manifest_bytes)
-
-
-def check_reuse(changed):
-    # Server source is rebuilt separately; its edits do not change the game kits.
-    affected = [p for p in changed if not p.startswith('network/server/') and
-                (p.startswith(GAME_INPUTS) or p in ('CMakeLists.txt', '.gitmodules'))]
-    if affected:
-        raise ValueError('Refresh and validate the sealed game inputs before release; changed inputs: ' +
-                         ', '.join(affected[:12]))
-
-
-def verify_package(path, tag=None, prerelease=None, source=None):
-    with zipfile.ZipFile(path) as archive:
-        verify_files(archive, json.loads(archive.read('package-manifest.json').decode('utf-8-sig')),
-                     'package-manifest.json')
-        members = entries(archive)
-        required = {'Outbreak.Launcher.exe', 'XINPUT1_4.dll', 'reo-movie-check.exe',
-                    'build-inputs.zip', 'build-inputs-file2.zip', 'distribution.json',
-                    'network-server/server-manifest.json', 'THIRD-PARTY-NOTICES.txt',
-                    'recomplauncher.json'}
-        if not required <= set(members):
-            raise ValueError('Incomplete player package.')
-        recomp_launcher = json.loads(archive.read('recomplauncher.json').decode('utf-8-sig'))
-        if (recomp_launcher.get('format') != 1 or
-                'Outbreak.Launcher.exe' not in recomp_launcher.get('start', {}).get('program', [])):
-            raise ValueError('recomplauncher.json does not start the packaged launcher.')
-        for name in members:
-            if (PurePosixPath(name).suffix.lower() in ('.iso', '.elf', '.obj', '.db', '.ps2') or
-                    PurePosixPath(name).name.lower() in ('reo_recomp.exe', 'reo_recomp_file2.exe', 'reo_launcher_game.exe')):
-                raise ValueError('Private game content in player package.')
-        for game, kit_name in (('file1', 'build-inputs.zip'), ('file2', 'build-inputs-file2.zip')):
-            verify_kit(io.BytesIO(archive.read(kit_name)), None, game)
-        distribution = json.loads(archive.read('distribution.json').decode('utf-8-sig'))
-        if tag is not None and (distribution.get('releaseTag') != tag or
-                               distribution.get('prerelease') is not prerelease or
-                               distribution.get('revision') != source or
-                               distribution.get('version') != options(tag, prerelease, 'validate-only')['version']):
-            raise ValueError('Player package release identity mismatch.')
-        return distribution
 
 
 def release_source(root, opts):
@@ -248,7 +139,11 @@ def private_member(name):
 
 
 def platform_package_name(tag, platform):
-    return f'RE-Outbreak-{tag}-{PLATFORMS[platform]["label"]}.zip'
+    """RE-Outbreak-Enhanced-<OS>-<version>.zip, e.g. RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip.
+
+    v1.x launchers still find the Windows zip: with no RE-Outbreak-<tag>-Windows-x64.zip they
+    take a release's only .zip named RE-Outbreak-...Windows-x64... (Updates.ParseRelease)."""
+    return f'RE-Outbreak-Enhanced-{PLATFORMS[platform]["label"]}-{tag}.zip'
 
 
 def zip_member(archive, name, data, executable, date_time):
@@ -259,11 +154,12 @@ def zip_member(archive, name, data, executable, date_time):
     archive.writestr(info, data, compresslevel=9)
 
 
-# Linux/macOS packages hold only the built launcher and the game source it compiles from the
-# player's disc. The source is one archive; the launcher unpacks it into its data folder.
-GAME_SOURCE = 'game-source.zip'
+# The game source is one archive; the launcher unpacks it into its data folder.
 GAME_SOURCE_EXCLUDE = ('docs', 'launcher', 'examples', '.github', 'tools/release', 'tools/ci',
                        'tools/launcher')
+# The Windows game embeds the icon and UTF-8 manifest the kits embedded (recomp/CMakeLists.txt).
+GAME_SOURCE_LAUNCHER_FILES = ('launcher/native.manifest', 'launcher/Assets/game-icon.rc',
+                              'launcher/Assets/app-icon.ico')
 PACKAGE_NOTICES = ('LICENSE', 'NOTICE.md', 'PATCH_NOTES.md')
 # Besides the single-file launcher and its bridge, a published launcher carries these.
 LAUNCHER_EXTRAS = ('Assets/', 'examples/', 'MODDING.md')
@@ -271,59 +167,146 @@ LAUNCHER_EXTRAS = ('Assets/', 'examples/', 'MODDING.md')
 
 def verify_platform_package(path, tag, prerelease, source, platform):
     spec = PLATFORMS[platform]
+    windows = platform == 'win-x64'
     prefix = platform_package_name(tag, platform)[:-len('.zip')] + '/'
+    game_name = spec['source']
     with zipfile.ZipFile(path) as archive:
         members = entries(archive)
         if any(not name.startswith(prefix) for name in members):
             raise ValueError('Platform package files must sit in its top folder.')
         names = {name[len(prefix):] for name in members}
-        required = {'release.json', GAME_SOURCE, 'Outbreak.Launcher', spec['bridge'], *PACKAGE_NOTICES}
+        required = {spec['identity'], game_name, spec['launcher'], spec['bridge'], *spec['helpers'],
+                    *PACKAGE_NOTICES}
+        if windows:
+            required |= {'package-manifest.json', 'THIRD-PARTY-NOTICES.txt', *WINDOWS_DOCUMENTS,
+                         'network-server/server-manifest.json'}
         if not required <= names:
             raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
-        extra = {n for n in names - required if not n.startswith(('LICENSES/', *LAUNCHER_EXTRAS))}
+        allowed = ('LICENSES/', *LAUNCHER_EXTRAS, *(('network-server/',) if windows else ()))
+        extra = {n for n in names - required if not n.startswith(allowed)}
         if extra:
             raise ValueError('Platform package holds more than the launcher build: ' + ', '.join(sorted(extra)[:8]))
+        # The launcher finds its root and its build by these files.
+        foreign = {'native-build.json', 'CMakeLists.txt', 'build-inputs-file2.zip',
+                   'release.json' if windows else 'distribution.json'}
         for name in names:
             if private_member(name):
                 raise ValueError('Private game content in platform package: ' + name)
-            # The launcher finds its root by these files; release.json is this package's marker.
-            if PurePosixPath(name).name in ('distribution.json', 'native-build.json', 'CMakeLists.txt'):
-                raise ValueError('Platform package must not look like a Windows, prebuilt or source layout.')
-        if not (members[prefix + 'Outbreak.Launcher'].external_attr >> 16) & 0o100:
+            if PurePosixPath(name).name in foreign:
+                raise ValueError('Platform package must not look like another layout: ' + name)
+        if not windows and not (members[prefix + spec['launcher']].external_attr >> 16) & 0o100:
             raise ValueError('Platform package launcher is not executable.')
-        identity = json.loads(archive.read(prefix + 'release.json'))
-        expected = {'format': 1, 'layout': 'launcher-and-game-source', 'platform': platform, 'releaseTag': tag,
+        identity = json.loads(archive.read(prefix + spec['identity']).decode('utf-8-sig'))
+        expected = {'platform': platform, 'releaseTag': tag,
                     'version': options(tag, prerelease, 'validate-only')['version'],
-                    'prerelease': prerelease, 'revision': source,
-                    'gameSourceSha256': hashlib.sha256(archive.read(prefix + GAME_SOURCE)).hexdigest()}
+                    'prerelease': prerelease, 'revision': source, 'gameSource': game_name,
+                    'gameSourceSha256': hashlib.sha256(archive.read(prefix + game_name)).hexdigest()}
+        expected.update({'format': 2, 'updateFormat': 2, 'installMode': 'local-build',
+                         'layout': 'self-contained-single-file', 'source': UPDATE_SOURCE} if windows else
+                        {'format': 1, 'layout': 'launcher-and-game-source'})
         if any(identity.get(key) != value for key, value in expected.items()):
             raise ValueError('Platform package release identity mismatch.')
-        with zipfile.ZipFile(io.BytesIO(archive.read(prefix + GAME_SOURCE))) as game:
+        if windows:
+            listing = json.loads(archive.read(prefix + 'package-manifest.json').decode('utf-8-sig'))
+            listed = {}
+            for item in listing:
+                if item['path'] in listed or item['path'] not in names:
+                    raise ValueError('Invalid package inventory member: ' + item['path'])
+                listed[item['path']] = item
+                data = archive.read(prefix + item['path'])
+                if hashlib.sha256(data).hexdigest() != item['sha256'] or len(data) != item['bytes']:
+                    raise ValueError('Package inventory mismatch: ' + item['path'])
+            if set(listed) | {'package-manifest.json'} != names:
+                raise ValueError('Package inventory does not list every file.')
+            starter = json.loads(archive.read(prefix + 'recomplauncher.json').decode('utf-8-sig'))
+            if starter.get('format') != 1 or spec['launcher'] not in starter.get('start', {}).get('program', []):
+                raise ValueError('recomplauncher.json does not start the packaged launcher.')
+        with zipfile.ZipFile(io.BytesIO(archive.read(prefix + game_name))) as game:
             inner = {n for n in game.namelist() if not n.endswith('/')}
             missing = {'CMakeLists.txt', spec['build']} - inner
             if missing:
-                raise ValueError('game-source.zip is missing ' + ', '.join(sorted(missing)))
+                raise ValueError(game_name + ' is missing ' + ', '.join(sorted(missing)))
             if any(private_member(n) for n in inner):
-                raise ValueError('Private game content in game-source.zip')
-            if any(n.split('/')[0] in ('docs', 'launcher') for n in inner):
-                raise ValueError('game-source.zip holds more than the game build needs.')
+                raise ValueError('Private game content in ' + game_name)
+            if any(n.split('/')[0] in ('docs', 'launcher') and n not in GAME_SOURCE_LAUNCHER_FILES for n in inner):
+                raise ValueError(game_name + ' holds more than the game build needs.')
 
 
 def game_source(root, source, target):
     """This commit's source without docs, launcher source and release tooling."""
     run('git', 'archive', '--format=zip', '-9', '-o', str(target), source, '--', '.',
         *(':!' + path for path in GAME_SOURCE_EXCLUDE), cwd=root)
+    with zipfile.ZipFile(target, 'a') as archive:
+        for name in GAME_SOURCE_LAUNCHER_FILES:
+            data = subprocess.run(['git', 'show', f'{source}:{name}'], cwd=root, capture_output=True,
+                                  check=True).stdout
+            info = zipfile.ZipInfo(name, archive.infolist()[0].date_time)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, data)
 
 
-def package_platform(root, work, platform, launcher):
-    """Linux/macOS package: the single-file launcher and the game source archive at this commit."""
+def server_files(server):
+    """The source-only network server, each file checked against its manifest."""
+    server = server.resolve()
+    manifest = json.loads((server / 'server-manifest.json').read_text(encoding='utf-8-sig'))
+    if (manifest.get('format') != 2 or manifest.get('runtime') != 'external-python' or
+            manifest.get('architecture') != 'win-x64'):
+        raise ValueError('Unsupported server manifest.')
+    files, seen = [], set()
+    for entry in manifest['files']:
+        relative = str(entry['path'])
+        parts = PurePosixPath(relative).parts
+        if (not relative or relative.startswith('/') or '\\' in relative or ':' in relative or
+                any(p in ('.', '..') for p in parts) or relative.casefold() in seen):
+            raise ValueError('Invalid server package path: ' + relative)
+        seen.add(relative.casefold())
+        if (set(parts) & {'vendor', 'python', 'wheels', 'dependency-sources', '__pycache__'} or
+                PurePosixPath(relative).suffix.lower() in ('.exe', '.dll', '.pyd', '.pyc', '.whl', '.db')):
+            raise ValueError('Server package must contain source and setup documents only: ' + relative)
+        data = (server / relative).read_bytes()
+        if hashlib.sha256(data).hexdigest() != entry['sha256']:
+            raise ValueError('Server package verification failed: ' + relative)
+        files.append(('network-server/' + relative, data))
+    files.append(('network-server/server-manifest.json', (server / 'server-manifest.json').read_bytes()))
+    return files
+
+
+def windows_documents(root, repository, source):
+    """README/REQUIREMENTS with links into the source tree pointed at this commit online."""
+    files = []
+    for name in WINDOWS_DOCUMENTS:
+        data = (root / name).read_bytes()
+        if name.endswith('.md'):
+            text = data.decode('utf-8-sig').replace('(network/server/SETUP.md)', '(network-server/README.md)')
+            text = re.sub(r'\]\((docs/[^)]+)\)',
+                          lambda m: f'](https://github.com/{repository}/blob/{source}/{m[1]})', text)
+            data = text.encode('utf-8')
+        files.append((name, data))
+    notices = []
+    for path in sorted((root / 'LICENSES').glob('*')):
+        if path.is_file():
+            notices += ['===== ' + path.name + ' =====', path.read_text(encoding='utf-8-sig')]
+    notices += ['===== Corresponding source =====',
+                f'https://github.com/{repository}/archive/{source}.tar.gz',
+                'build-inputs.zip holds the game source; the launcher downloads the build tools and',
+                'dependencies from their official releases, checked against pinned SHA-256 digests',
+                '(tools/windows/build.py), when it compiles the game.', '']
+    files.append(('THIRD-PARTY-NOTICES.txt', '\n'.join(notices).encode('utf-8')))
+    return files
+
+
+def package_platform(root, work, platform, launcher, server=None):
+    """One platform's package: the single-file launcher and the game source archive at this commit."""
     if platform not in PLATFORMS:
         raise ValueError('Unknown platform: ' + platform)
     opts = requested_options()
     source = release_source(root, opts)
     spec = PLATFORMS[platform]
+    windows = platform == 'win-x64'
+    if windows and server is None:
+        raise ValueError('The Windows package needs the network server source (--server).')
     launcher = launcher.resolve()
-    for name in ('Outbreak.Launcher', spec['bridge']):
+    for name in (spec['launcher'], spec['bridge'], *spec['helpers']):
         if not (launcher / name).is_file():
             raise ValueError('Published launcher is missing ' + name)
     loose = [p.name for p in launcher.iterdir() if p.suffix in ('.dll', '.so', '.dylib') and p.name != spec['bridge']]
@@ -332,30 +315,51 @@ def package_platform(root, work, platform, launcher):
     work.mkdir(parents=True, exist_ok=False)
     name = platform_package_name(opts['tag'], platform)
     prefix = name[:-len('.zip')] + '/'
-    game = work / GAME_SOURCE
+    game = work / spec['source']
     game_source(root, source, game)
     when = _zip_time(int(run('git', 'show', '-s', '--format=%ct', source, cwd=root)))
+    repository = os.environ['GITHUB_REPOSITORY']
+    files = []  # (path in the package, bytes, executable)
+    for path in sorted(launcher.rglob('*')):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError('Published launcher may contain only regular files: ' + str(path))
+        relative = path.relative_to(launcher).as_posix()
+        if path.is_file() and relative not in PACKAGE_NOTICES:  # the repository's copies are used
+            files.append((relative, path.read_bytes(), bool(path.stat().st_mode & 0o111)))
+    files.append((spec['source'], game.read_bytes(), False))
+    for notice in PACKAGE_NOTICES:
+        files.append((notice, (root / notice).read_bytes(), False))
+    for path in sorted((root / 'LICENSES').rglob('*')):
+        if path.is_file():
+            files.append((path.relative_to(root).as_posix(), path.read_bytes(), False))
+    identity = {'releaseTag': opts['tag'], 'version': opts['version'], 'prerelease': opts['prerelease'],
+                'platform': platform, 'revision': source, 'repository': repository,
+                'launcher': spec['launcher'], 'gameBuild': spec['build'],
+                'gameSource': spec['source'], 'gameSourceSha256': sha(game)}
+    if windows:
+        files += [(n, data, False) for n, data in windows_documents(root, repository, source)]
+        files += [(n, data, False) for n, data in server_files(server)]
+        identity = {'format': 2, 'updateFormat': 2, 'installMode': 'local-build',
+                    'layout': 'self-contained-single-file', 'selfContained': True,
+                    'source': UPDATE_SOURCE, **identity,
+                    'bundledServer': False, 'serverSourceBundled': True, 'serverRuntime': 'external-python',
+                    'automaticServerSetup': True, 'automaticCompilerSetup': True,
+                    'validation': {'gameBuildInCi': False, 'gameplayRerun': False, 'pending': True}}
+    else:
+        identity = {'format': 1, 'layout': 'launcher-and-game-source', **identity}
+    files.append((spec['identity'], (json.dumps(identity, indent=2) + '\n').encode(), False))
+    if windows:
+        listing = [{'path': n, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                   for n, data, _ in files]
+        files.append(('package-manifest.json', (json.dumps(listing, indent=2) + '\n').encode(), False))
+    seen = set()
     package = work / name
     with zipfile.ZipFile(package, 'x') as archive:
-        for path in sorted(launcher.rglob('*')):
-            if path.is_symlink() or not (path.is_file() or path.is_dir()):
-                raise ValueError('Published launcher may contain only regular files: ' + str(path))
-            relative = path.relative_to(launcher).as_posix()
-            if path.is_file() and relative not in PACKAGE_NOTICES:  # the repository's copies are used
-                zip_member(archive, prefix + relative, path.read_bytes(), path.stat().st_mode & 0o111, when)
-        zip_member(archive, prefix + GAME_SOURCE, game.read_bytes(), False, when)
-        for notice in PACKAGE_NOTICES:
-            zip_member(archive, prefix + notice, (root / notice).read_bytes(), False, when)
-        for path in sorted((root / 'LICENSES').rglob('*')):
-            if path.is_file():
-                zip_member(archive, prefix + path.relative_to(root).as_posix(), path.read_bytes(), False, when)
-        identity = {'format': 1, 'layout': 'launcher-and-game-source', 'platform': platform,
-                    'releaseTag': opts['tag'], 'version': opts['version'],
-                    'prerelease': opts['prerelease'], 'revision': source,
-                    'repository': os.environ['GITHUB_REPOSITORY'],
-                    'launcher': 'Outbreak.Launcher', 'gameBuild': spec['build'],
-                    'gameSource': GAME_SOURCE, 'gameSourceSha256': sha(game)}
-        zip_member(archive, prefix + 'release.json', json.dumps(identity, indent=2) + '\n', False, when)
+        for relative, data, executable in files:
+            if relative.casefold() in seen:
+                raise ValueError('Duplicate package file: ' + relative)
+            seen.add(relative.casefold())
+            zip_member(archive, prefix + relative, data, executable, when)
     game.unlink()
     verify_platform_package(package, opts['tag'], opts['prerelease'], source, platform)
     (work / (name + '.sha256')).write_text(sha(package) + '  ' + name + '\n', encoding='ascii')
@@ -393,77 +397,23 @@ def attach(work, extra, platforms):
             raise ValueError('Release asset already exists: ' + name)
         shutil.copyfile(extra / name, assets / name)
     opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
-    opts['platforms'] = ['win-x64', *platforms]
+    opts['platforms'] = [*opts.get('platforms', []), *platforms]
     write_json(work / 'release-plan.json', opts)
     if names:
         with (work / 'release-notes.md').open('a', encoding='utf-8') as notes:
-            notes.write(f'\n{" and ".join(names)} packages hold the launcher and the game source for this version. '
-                        'Extract the zip and run Outbreak.Launcher; Import your disc and the launcher '
-                        'compiles the game on your computer (see docs/LINUX.md). No game build is included.\n')
+            notes.write(f'\n{" and ".join(names)}: extract the zip and run Outbreak.Launcher '
+                        '(see docs/LINUX.md).\n')
     print(json.dumps({'assets': [a['name'] for a in opts['assets']]}))
 
 
 def prepare(root, work):
+    """Check the requested release before any package is built."""
     opts = requested_options()
-    repo, seed = os.environ['GITHUB_REPOSITORY'], os.environ['INPUTS_RELEASE']
-    if not re.fullmatch(TAG, seed):
-        raise ValueError('Select an existing versioned release for the game input kits.')
-    inputs_repo = inputs_repository()
     source = release_source(root, opts)
-    seed_ref = 'refs/tags/' + seed
-    if inputs_repo != repo:
-        # Another repository's tag is fetched into its own namespace so it can never
-        # replace or shadow a tag of this repository.
-        seed_ref = 'refs/release-inputs/' + seed
-        try:
-            run('git', 'fetch', '--no-tags', '--force', f'https://github.com/{inputs_repo}.git',
-                f'refs/tags/{seed}:{seed_ref}', cwd=root)
-        except RuntimeError:
-            raise ValueError(f'{inputs_repo} has no tag {seed}. Set inputs_release and inputs_repository '
-                             'to a published release that has the game kits.') from None
-    try:
-        seed_source = run('git', 'rev-parse', seed_ref + '^{commit}', cwd=root)
-    except RuntimeError:
-        raise ValueError(f'{inputs_repo} has no tag {seed}. Set inputs_release and inputs_repository '
-                         'to a published release that has the game kits (they are published by '
-                         'Ninjacornix/reo).') from None
-    changed = run('git', 'diff', '--no-renames', '--name-only', seed_source, source, cwd=root).splitlines()
-    check_reuse(changed)
     work.mkdir(parents=True, exist_ok=False)
-    metadata = api(f'repos/{inputs_repo}/releases/tags/{seed}')
-    if metadata.get('draft'):
-        raise ValueError('Reuse kits from an existing published release.')
-    names = [f'RE-Outbreak-{seed}-Windows-x64.zip', f'RE-Outbreak-{seed}-Dependency-Sources.zip']
-    assets = {item['name']: item for item in metadata['assets']}
-    for name in names:
-        asset = assets[name]
-        if not re.fullmatch(r'sha256:[0-9a-f]{64}', asset.get('digest') or ''):
-            raise ValueError('Input release asset has no GitHub SHA-256 digest: ' + name)
-        run('gh', 'release', 'download', seed, '--repo', inputs_repo, '--pattern', name, '--dir', str(work))
-        if sha(work / name) != asset['digest'][7:]:
-            raise ValueError('Downloaded release asset hash mismatch: ' + name)
-    dist = verify_package(work / names[0], seed, bool(metadata['prerelease']), seed_source)
-    with zipfile.ZipFile(work / names[0]) as archive:
-        for game, name, kit_key, input_key in (
-                ('file1', 'build-inputs.zip', 'kitSha256', 'inputsSha256'),
-                ('file2', 'build-inputs-file2.zip', 'file2KitSha256', 'file2InputsSha256')):
-            payload = work / name
-            payload.write_bytes(archive.read(name))
-            manifest = work / (game + '-build-kit.json')
-            verify_kit(payload, manifest, game)
-            if sha(payload) != dist[input_key] or sha(manifest) != dist[kit_key]:
-                raise ValueError('Sealed kit does not match the input release identity.')
-    with zipfile.ZipFile(work / names[1]) as archive:
-        if archive.testzip() is not None:
-            raise ValueError('Dependency source archive is corrupt.')
-    opts.update(repository=repo, source=source, inputsRepository=inputs_repo, inputsRelease=seed,
-                inputsSource=seed_source,
-                dependencySources=names[1], dependencySourcesSha256=sha(work / names[1]),
-                gameInputs={key: dist[key] for key in ('kitSha256', 'inputsSha256',
-                                                      'file2KitSha256', 'file2InputsSha256')})
+    opts.update(repository=os.environ['GITHUB_REPOSITORY'], source=source)
     write_json(work / 'options.json', opts)
-    print(json.dumps({'tag': opts['tag'], 'source': source, 'publication': opts['publication'],
-                      'inputsRepository': inputs_repo, 'inputsRelease': seed, 'gameInputsChanged': False}))
+    print(json.dumps({'tag': opts['tag'], 'source': source, 'publication': opts['publication']}))
 
 
 def patch_notes(root, tag):
@@ -484,36 +434,31 @@ def patch_notes(root, tag):
     return '\n'.join(section).strip() or None
 
 
-def finalize(work, root=None):
+def finalize(work, extra, root=None):
+    """Start the release plan with the verified Windows package."""
     opts = json.loads((work / 'options.json').read_text())
     assets = work / 'assets'
     assets.mkdir()
-    package_name = f'RE-Outbreak-{opts["tag"]}-Windows-x64.zip'
-    package = work / 'staged' / package_name
-    dist = verify_package(package, opts['tag'], opts['prerelease'], opts['source'])
-    if any(dist.get(key) != value for key, value in opts['gameInputs'].items()):
-        raise ValueError('Player package changed the verified game input identity.')
-    if sha(work / opts['dependencySources']) != opts['dependencySourcesSha256']:
-        raise ValueError('Verified dependency source archive changed during packaging.')
-    shutil.copyfile(package, assets / package_name)
-    sources_name = f'RE-Outbreak-{opts["tag"]}-Dependency-Sources.zip'
-    shutil.copyfile(work / opts['dependencySources'], assets / sources_name)
-    for name in (package_name, sources_name):
-        (assets / (name + '.sha256')).write_text(sha(assets / name) + '  ' + name + '\n', encoding='ascii')
+    name = platform_package_name(opts['tag'], 'win-x64')
+    package, checksum = extra / name, extra / (name + '.sha256')
+    if not package.is_file() or checksum.read_text(encoding='ascii') != sha(package) + '  ' + name + '\n':
+        raise ValueError('Missing or changed Windows package: ' + name)
+    verify_platform_package(package, opts['tag'], opts['prerelease'], opts['source'], 'win-x64')
+    for path in (package, checksum):
+        shutil.copyfile(path, assets / path.name)
+    opts['platforms'] = ['win-x64']
     opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
     write_json(work / 'release-plan.json', opts)
     notes = (os.environ.get('RELEASE_NOTES', '').strip() or patch_notes(root or Path.cwd(), opts['tag']) or
              '# RE: Outbreak ' + opts['tag'])
-    notes += (f'\n\nBuilt from `{opts["source"]}`. Reuses unchanged, hash-verified File #1 and File #2 '
-              f'game input kits and dependency sources from `{inputs_label(opts)}`. '
-              'The launcher and package are rebuilt and checked in CI. Game compilation and gameplay '
-              'are not rerun by this workflow.\n')
+    # v1.x launchers warn that the game is compiled again after this update.
+    notes += (f'\n\nBuilt from `{opts["source"]}`. Each package holds the launcher and the game source '
+              'for this version: Import your disc and the launcher compiles the game on your computer. '
+              'No game build is included. Windows: extract the zip and run Outbreak.Launcher.exe; '
+              'the launcher downloads its build tools the first time. The launcher and packages are '
+              'built and checked in CI; game compilation and gameplay are not rerun by this workflow.\n\n'
+              + '<!-- reo:requires-rebuild -->\n')
     (work / 'release-notes.md').write_text(notes, encoding='utf-8')
-
-
-def inputs_label(opts):
-    repo = opts.get('inputsRepository', opts['repository'])
-    return opts['inputsRelease'] if repo == opts['repository'] else f'{repo}@{opts["inputsRelease"]}'
 
 
 def verified_plan(work):
@@ -593,20 +538,24 @@ if __name__ == '__main__':
     parser.add_argument('--platform', action='append', default=[],
                         help='package: the platform to package; attach: a platform package to require')
     parser.add_argument('--launcher', type=Path, help='package: the published launcher folder')
-    parser.add_argument('--from', dest='extra', type=Path, help='attach: folder of platform packages')
+    parser.add_argument('--server', type=Path, help='package win-x64: the exported network server source')
+    parser.add_argument('--from', dest='extra', type=Path,
+                        help='finalize: folder of the Windows package; attach: folder of platform packages')
     args = parser.parse_args()
     if args.command == 'prepare':
         prepare(args.root.resolve(), args.work.resolve())
     elif args.command == 'package':
         if len(args.platform) != 1 or args.launcher is None:
             parser.error('package needs one --platform and --launcher')
-        package_platform(args.root.resolve(), args.work.resolve(), args.platform[0], args.launcher)
+        package_platform(args.root.resolve(), args.work.resolve(), args.platform[0], args.launcher, args.server)
     elif args.command == 'attach':
         if args.extra is None:
             parser.error('attach needs --from')
         attach(args.work.resolve(), args.extra.resolve(), args.platform)
     elif args.command == 'finalize':
-        finalize(args.work.resolve(), args.root.resolve())
+        if args.extra is None:
+            parser.error('finalize needs --from')
+        finalize(args.work.resolve(), args.extra.resolve(), args.root.resolve())
     elif args.command == 'tag':
         create_tag(args.work.resolve())
     else:

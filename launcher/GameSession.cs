@@ -79,7 +79,7 @@ public sealed class GameSession {
         graphicsReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         string sourceExe = settings.GetExe(), iso = settings.GetGameSource();
         var selectedGame = settings.Game;
-        bool localBuildKit=AppLayout.Packaged(root);
+        bool localBuildKit=AppLayout.KitPackage(root);
         localBuildKit &= OperatingSystem.IsWindows();
         if (!localBuildKit && !File.Exists(sourceExe))
             throw new FileNotFoundException(

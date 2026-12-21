@@ -109,6 +109,9 @@ def tool(cache, name):
     return (folder / programs).resolve()
 
 
+RUNTIME_DLLS = ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll")
+
+
 class Toolchain:
     """Programs and environment for the build: pinned downloads, or --cross on Linux."""
 
@@ -129,6 +132,7 @@ class Toolchain:
                 "set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)", ""]))
             self.glslang = shutil.which("glslangValidator")
             self.spirv_val = shutil.which("spirv-val")
+            self.runtime = prefix.parent / "x86_64-w64-mingw32/bin"
             return
         if sys.platform != "win32":
             raise SystemExit("Run on Windows x64, or cross-compile from Linux with --cross")
@@ -139,6 +143,7 @@ class Toolchain:
                                            [os.environ.get("PATH", "")])
         os.environ["PATH"] = self.env["PATH"]  # git for the shared dependency helpers
         self.cc, self.cxx = paths["llvm-mingw"] / "clang.exe", paths["llvm-mingw"] / "clang++.exe"
+        self.runtime = paths["llvm-mingw"].parent / "x86_64-w64-mingw32/bin"
         self.toolchain_file = None
         self.glslang = paths["glslang"] / "glslang.exe"
         self.spirv_val = None  # built by shader_tools()
@@ -286,6 +291,10 @@ def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
                 *vulkan_options(tools, headers, args.vulkan_min))
     tools.build(build / "game", args.jobs, "reo_recomp")
     executable = build / "game/recomp/reo_recomp.exe"
+    # The game links the compiler's C++ runtime as DLLs; the launcher copies them from beside the
+    # game into its run folder (launcher/GameSession.cs), as it did with the release kits.
+    for name in RUNTIME_DLLS:
+        shutil.copyfile(tools.runtime / name, executable.parent / name)
     record = {
         "format": 1, "iso": str(args.iso.resolve()), "data": str(disc),
         "executable": str(executable), "executableSha256": sha(executable.read_bytes()),
