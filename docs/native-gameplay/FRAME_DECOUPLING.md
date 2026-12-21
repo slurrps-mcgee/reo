@@ -292,6 +292,45 @@ instruction pairs, which one host thread cannot finish within a 16.7 ms vblank. 
 GPU-resident VU path (`REO_VIF1_GPU_RESIDENT`, currently missing its catalogue assets).
 Game time stays real time meanwhile: those frames take the 30 Hz step.
 
+### Busy scenes hold a steady 30 instead of juddering (2026-12-20, File #1)
+
+Reported: serious frame dips at 60 fps, and lag in the item menu when moving the cursor.
+Measured with 120 s room soaks in J's Bar (`REO_TEST_ROOM_SOAK`, 4× internal resolution,
+NoBigDeal pack), game frames counted from the main counter in `REO_GAME_CLOCK_FILE` and RSS
+sampled every second:
+
+- **No memory leak.** RSS levels off (250 MiB at 1×, 280 MiB at 4× with the pack, one
+  +70 MiB step when the pack's textures first load, then flat). GPU memory stays under the
+  2 GiB budget. At 30 fps, 0–2 of 3,224 game frames were late and the presenter was perfect.
+- **The dips are the 60 fps game rate.** A busy frame spends 10–12 ms of its 16.7 ms in
+  `18D650` waiting for the previous frame's VIF1/VU1 work (about 11 ms of VU1 microcode and
+  3 ms of xgkick submit per frame). Updates that miss the vblank take the 30 Hz step, so the
+  picture alternates 16.7 and 33.3 ms frames: 3.4 switches a second with the pack, 46 fps
+  average without it.
+- **The item menu is the worst case.** It adds 200–400 VIF1 kicks a second; 255 of 300
+  updates took two vblanks and 39% of frames were late, alternating 2.8 times a second.
+
+`runtime/timer/game_rate_hold.h` (`reo::game_rate::Pacer`, checked by
+`tools/game_rate_check`) now picks the step and flip interval each update. Over the last
+60 updates, 6 or more that missed their vblank start a **hold**: step 1 and the original
+flip interval 1, a steady 30, for 2 seconds. Then it tries 60 again. If the scene fails
+again within 20 seconds of the last try, the next hold doubles, up to 8 seconds; after a
+calm stretch it is 2 seconds again. A single miss still takes one 30 Hz step, as before.
+`[GAME-RATE-STATS]` counts `held-30` updates and `holds`. File #2 keeps the per-update
+choice until it is tested there.
+
+| Run (J's Bar, 4×, `REO_CHECK_FPS=60`) | Late frames | 16.7/33.3 ms switches | Average fps |
+|---|---|---|---|
+| Pack, 120 s, before | 237 (3.8%) | 3.4/s | 51.8 |
+| Pack, 120 s, hold | 117 (1.8%) | 0.8/s | 52.8 |
+| Item menu open, 30 s, before | 516 (39%) | 2.8/s | 43.1 |
+| Item menu open, 30 s, hold | 0 (steady 30) | 0 | 30.3 |
+
+In every run the game clock advanced 60 units per second of running game, so held scenes
+keep normal speed. With the menu closed after 30 s, the hold ended and 60 came back. A
+steady 60 in those scenes still needs the VU1 work split across threads or the GPU-resident
+VU path (see above).
+
 ### FPS cap in the launcher; camera warp with VSync off (2026-11-19)
 
 Launcher Graphics > Display > **FPS cap**: 30 (original), 60, 120, 150, Unlimited.

@@ -351,3 +351,64 @@ action, without overlaps.
 
 **Not tested:** Windows and macOS (the Windows path is unchanged; macOS now goes through the
 same Trash call memory cards already used).
+
+## PR #14: 60 fps frame dips and item menu lag
+
+**Why:** the user saw serious frame dips, asked whether memory was leaking, and found the
+item menu laggy when selecting and moving the cursor.
+
+**How:**
+- **Measured first** (details and tables in
+  `docs/native-gameplay/FRAME_DECOUPLING.md`, "Busy scenes hold a steady 30"): 120 s room
+  soaks at 1× and 4×, with and without the texture pack, at 30 and 60 fps, and an item menu
+  pad script. RSS and GPU memory level off, so there is no leak. At 30 fps frames are on
+  time. At 60 fps busy frames wait 10–12 ms for the VIF1/VU1 path, miss the vblank and take
+  the 30 Hz step, so the picture alternates 16.7 and 33.3 ms frames. The item menu adds
+  hundreds of VIF1 kicks a second and is the worst case.
+- `runtime/timer/game_rate_hold.h`: `reo::game_rate::Pacer` decides each update's step and
+  flip interval. Six or more missed vblanks in the last 60 updates start a 2 s hold at the
+  original 30 Hz pacing (step 1, flip interval 1). A scene that fails again soon after
+  holds twice as long, up to 8 s; 20 s of calm resets it. Header-only, no game state.
+- `recomp/reo_bootstrap.cpp` `reo_game_rate::service` uses it for File #1 (File #2 keeps
+  the per-update choice) and logs `held-30` and `holds` in `[GAME-RATE-STATS]`.
+- FPS cap tooltip says what 60 does in a busy scene.
+
+**Checked:**
+- `tools/game_rate_check` (new, 15 checks: light scene, rare miss, judder starts a hold,
+  hold ends, back-off and reset, vblank counter wrap), added to the fast checks.
+- Runtime checks, J's Bar, 4×, 60 fps: with the pack, late frames 3.8% → 1.8% and 60/30
+  switches 3.4/s → 0.8/s; item menu open, 39% late → steady 30 with none late; menu closed
+  again, back to 60. The game clock ran 60 units per second in every run.
+- Modern layout check (95), keyboard check (67), cross-tests (2063), reference check,
+  publication audit.
+
+- **Played sessions recorded** (`runtime/diagnostics/play_timing.h`, on with Developer >
+  Record frame timing): `updates.csv` (each update's logic start, DMA wait end, flip, vblanks,
+  step, hold) and `input.csv` (each change of the pad the game reads: when the window thread's
+  poll saw it, when the pad feeder passed it on), written at exit next to `frames.csv`, whose
+  limit goes from 32,768 frames to 262,144 (70+ minutes). At 30 fps the same per-update hooks
+  are installed for timing only. `tools/play_timing/report.py` computes frame rate, 1% lows,
+  frame time, pacing, render latency (logic start to present) and input latency with stages.
+- **Input a frame sooner (Linux):** the user's 11-minute session showed a press waiting 7.8 ms
+  on average for the pad feeder's free-running 16 ms sleep and then 9 ms for the next update.
+  The feeder now runs right after each controller poll (`linux_input::waitForPoll`), 13-20 ms
+  apart so the Modern layout's tap and hold counts keep their length.
+
+**Played sessions** (the user, 4×, 60 fps):
+- Fixed camera, Original, 2.5 min: 57.9 fps, 1% low 22.9, 2.3% of updates held at 30.
+- Third person, Modern, pack, 11 min: 52.0 fps, 1% low 23.0, 14% held at 30 (89% in one
+  minute, likely the item menu), input 55 ms average (p95 85). In minutes 8-10 the graphics
+  worker fell more than 3 vblanks behind and the presenter retired 2,336 stale frames, about 20
+  new pictures a second on screen: a separate problem, not fixed here. GPU memory rose to
+  2.3 GB as the pack cached textures (2 GiB pack budget, least recently used dropped); no leak.
+
+**Input latency, light gameplay at 60 fps** (poll to present):
+
+| | Poll → feeder | Feeder → logic | Logic → present | Total |
+|---|---|---|---|---|
+| Before (session, first 2 min) | 7.8 ms | 9.0 ms | 31.5 ms | 48.4 ms (p95 50.2) |
+| After (runtime check, keys sent to the window) | 0.0 ms | 0.4 ms | 31.7 ms | 32.1 ms (p95 33.6) |
+
+**Not tested:** File #2, co-op, Windows and macOS input (their feeders keep the 16 ms sleep;
+Windows reads XInput on the feeder thread itself), a new played session with the feeder change.
+

@@ -69,7 +69,7 @@ public:
             }
             if (!row_.begin) return;
             row_.end = now();
-            if (trace_.rows_.size() < 32768) trace_.rows_.push_back(row_);
+            if (trace_.rows_.size() < (1u << 18)) trace_.rows_.push_back(row_);  // 70+ minutes at 60
             else ++trace_.dropped_;
         }
     };
