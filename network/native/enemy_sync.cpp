@@ -612,6 +612,10 @@ bool roomTransfer(uint8_t opcode) {
 constexpr uint32_t PublishScratch = IsFile2 ? 0x7aff40 : 0x74f210; // shared outbound record (637C10/63ABB0)
 constexpr uint32_t ConfigureTrack = 0x58b9a0, ActivateTracks = 0x58c7b0;
 constexpr uint32_t MotionBank = 0x51c, TrackStride = 0x20, TrackLocked = 0x1ff;
+// 58B9A0 ignores keys with bit 4000 or at or above 2000, but indexes the bank with a
+// negative one (docs/SYMBOLS_ANIMATION.md). A peer's key outside 0..1FFF is never
+// passed to it, or stored in a track.
+constexpr uint16_t MotionKeyLimit = 0x2000;
 constexpr uint32_t ReturnPc = 0x01ff0ff0, StackBytes = 4096;
 
 // Calls original helpers from the enemy-loop hook, as world_sync.cpp does:
@@ -1019,7 +1023,7 @@ void enemyUpdateBegin(uint8_t* ram, R5900Context* context, PS2Runtime* guestRunt
                 // File #2 applies it at once: a puppet's phase comes from the owner,
                 // so its own handler does not pick the owner's next motion.
                 if (++p.mismatchTicks >= (IsFile2 ? 1u : 2u) && motionCount < motionQueue.size() &&
-                    (!IsFile2 || (t->motion & SelectorMotion)))
+                    (IsFile2 ? (t->motion & SelectorMotion) != 0 : t->motion < MotionKeyLimit))
                     motionQueue[motionCount++] = slot;
             }
         }

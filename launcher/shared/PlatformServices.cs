@@ -84,23 +84,32 @@ internal static class PlatformServices {
         }
     }
     // The freedesktop.org Trash layout, for Linux desktops without gio: the item goes to
-    // <data home>/Trash/files and a .trashinfo file in Trash/info records where it came from,
-    // so the desktop's Trash can restore it.
+    // <trash>/files and a .trashinfo file in <trash>/info records where it came from, so the
+    // desktop's Trash can restore it. A move cannot cross filesystems, so the home trash
+    // (<data home>/Trash) only takes items on its own mount; an item elsewhere goes to
+    // <mount point>/.Trash-<uid>, as the specification says.
     internal static string TrashFreedesktop(string path,string? trashRoot) {
         string full=Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
         if(!File.Exists(full)&&!Directory.Exists(full))throw new IOException("It was already removed.");
         string dataHome=Environment.GetEnvironmentVariable("XDG_DATA_HOME") is {Length:>0} xdg?xdg:
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","share");
-        string root=trashRoot??Path.Combine(dataHome,"Trash");
+        var (root,recorded)=trashRoot!=null?(trashRoot,full):TrashLocation(full,Path.GetFullPath(dataHome),MountPoints(),EffectiveUserId);
         string files=Path.Combine(root,"files"),info=Path.Combine(root,"info");
-        Directory.CreateDirectory(files);Directory.CreateDirectory(info);
+        try {
+            // A per-mount trash is shared by its users' folders: keep this one private (0700).
+            if(!Directory.Exists(root)&&!OperatingSystem.IsWindows())Directory.CreateDirectory(root,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+            Directory.CreateDirectory(files);Directory.CreateDirectory(info);
+        } catch(UnauthorizedAccessException error) {
+            throw new IOException("Could not move it to the Trash: "+root+" cannot be created.",error);
+        }
         string name=Path.GetFileName(full),stem=name;
         string infoFile;
         for(int n=2;;n++) {
             infoFile=Path.Combine(info,name+".trashinfo");
             try{using var stream=new FileStream(infoFile,FileMode.CreateNew,FileAccess.Write);
                 using var writer=new StreamWriter(stream);
-                writer.Write("[Trash Info]\nPath="+Uri.EscapeDataString(full).Replace("%2F","/")+"\nDeletionDate="+DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")+"\n");
+                writer.Write("[Trash Info]\nPath="+Uri.EscapeDataString(recorded).Replace("%2F","/")+"\nDeletionDate="+
+                             DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss",System.Globalization.CultureInfo.InvariantCulture)+"\n");
                 break;}
             catch(IOException) when(File.Exists(infoFile)){name=stem+"."+n;}
         }
@@ -108,5 +117,35 @@ internal static class PlatformServices {
         try{if(File.Exists(full))File.Move(full,target);else Directory.Move(full,target);}
         catch{File.Delete(infoFile);throw;}
         return target;
+    }
+    // Where an item at <full> is trashed, and the path its .trashinfo records: the home
+    // trash with the absolute path when both are on one mount, else that mount's
+    // .Trash-<uid> with the path relative to the mount point.
+    internal static (string Root,string Recorded) TrashLocation(string full,string dataHome,IEnumerable<string> mounts,Func<uint> uid) {
+        var list=mounts.ToList();
+        string top=MountOf(full,list);
+        if(top==MountOf(dataHome,list))return (Path.Combine(dataHome,"Trash"),full);
+        return (Path.Combine(top,".Trash-"+uid().ToString(System.Globalization.CultureInfo.InvariantCulture)),Path.GetRelativePath(top,full));
+    }
+    static string MountOf(string path,IReadOnlyList<string> mounts) {
+        string best="/";
+        foreach(string entry in mounts) {
+            string mount=entry.Length>1?entry.TrimEnd('/'):entry;
+            if(mount.Length>best.Length&&(path==mount||path.StartsWith(mount+"/",StringComparison.Ordinal)))best=mount;
+        }
+        return best;
+    }
+    static IEnumerable<string> MountPoints() {
+        try{return DriveInfo.GetDrives().Select(d=>d.RootDirectory.FullName).ToList();}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){return ["/"];}
+    }
+    // The effective user id, from the "Uid:" line of /proc/self/status (real, effective, ...).
+    static uint EffectiveUserId() {
+        foreach(string line in File.ReadLines("/proc/self/status"))
+            if(line.StartsWith("Uid:",StringComparison.Ordinal)) {
+                string[] ids=line[4..].Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+                if(ids.Length>1&&uint.TryParse(ids[1],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out uint uid))return uid;
+            }
+        throw new IOException("Could not move it to the Trash: the user id is unknown.");
     }
 }

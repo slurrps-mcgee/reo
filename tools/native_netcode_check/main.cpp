@@ -92,9 +92,11 @@ try {
     check(c.poll(3250001).empty(),"each capture sends only once");
     {
         State receiver;
-        receiver.status({1,1,1,EnemyStream,Mode::Enhanced,{1,2,3},100});
+        receiver.status({1,1,1,EnemyStream|MotionStream,Mode::Enhanced,{1,2,3},100});
         EnemyFrame frame{};
         frame.room=10; frame.count=1;
+        // Session 2 plays slot 0 (the frames' authority), now in room 11.
+        check(receiver.receive(2,1,100,105,Motion{0,11,0,{0,0,0}}),"claimant's motion stream");
         check(receiver.enemyReceive(2,10,100,110,frame),"first owner frame");
         frame.room=11;
         check(receiver.enemyReceive(2,12,120,130,frame),"owner changed rooms");
@@ -110,6 +112,15 @@ try {
         frame.count=0;
         check(receiver.enemyReceive(3,22,220,240,frame) && receiver.enemyLowestClaim(10,240)<0,
               "matching release clears claim");
+        check(receiver.enemyLowestClaim(11,250)==0,"session 2's claim for its own room stands");
+        frame.room=12; frame.count=1;
+        check(receiver.enemyReceive(2,14,140,260,frame) && receiver.enemyLowestClaim(12,260)<0,
+              "a claim for a room the slot's player is not in is ignored");
+        check(receiver.receive(2,2,150,270,Motion{0,12,0,{0,0,0}}) && receiver.enemyLowestClaim(12,270)==0,
+              "the claim follows its player into the room");
+        frame.room=11;
+        check(receiver.enemyReceive(3,24,240,280,frame) && receiver.enemyLowestClaim(11,280)<0,
+              "another session cannot claim slot 0's authority");
     }
     check(c.poll(3350000).empty(),"stalled guest does not resend frozen actor forever");
     Motion remote{1,10,100,{0,0,0}};

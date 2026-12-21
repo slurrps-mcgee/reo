@@ -21,8 +21,12 @@ bool newer(uint32_t a, uint32_t b) { const auto d = a-b; return d && d < 0x80000
 bool valid(const Motion& m) {
     return m.slot < 4 && std::all_of(m.xyz.begin(),m.xyz.end(),[](float v){ return std::isfinite(v) && std::abs(v) < 1e7f; });
 }
+// Enemy primary actions index each family's original handler table without a bounds
+// check; no family uses one above 1F (docs/SYMBOLS_ACTOR_*). A larger value from a
+// peer would send the receiving game through an address outside every table.
+constexpr uint8_t EnemyPrimaryLimit = 0x20;
 bool valid(const EnemySample& e) {
-    return !(e.family&EnemyHiddenBit) && std::all_of(e.xyz.begin(),e.xyz.end(),[](float v){ return std::isfinite(v) && std::abs(v) < 1e7f; }) &&
+    return !(e.family&EnemyHiddenBit) && e.state[0] < EnemyPrimaryLimit && std::all_of(e.xyz.begin(),e.xyz.end(),[](float v){ return std::isfinite(v) && std::abs(v) < 1e7f; }) &&
         std::isfinite(e.frame) && std::abs(e.frame) < 1e6f;
 }
 bool valid(const EnemyFrame& f) {
@@ -201,6 +205,12 @@ int State::enemyLowestClaim(uint16_t room,uint64_t now) const {
     for (const auto& t:enemyTracks_) {
         if (t.frames.empty() || t.room!=room || now<t.frames.back().arrived ||
             now-t.frames.back().arrived>EnemyHoldUs) continue;
+        // An owner always publishes the room its own player is in. The relay binds each
+        // player slot to one session, so the claimed slot's motion stream must place it
+        // in this room, and come from the same session: one peer cannot claim another
+        // slot, or the enemies of every room at once.
+        const auto& player=tracks_[t.authority];
+        if (player.source!=t.source || player.samples.empty() || player.samples.back().motion.room!=room) continue;
         if (lowest<0 || t.authority<lowest) lowest=t.authority;
     }
     return lowest;

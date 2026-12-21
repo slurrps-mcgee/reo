@@ -29,8 +29,13 @@ ENEMY_HEADER = struct.Struct('!HBB')  # game room, authority slot, enemy count
 ENEMY_ENTRY = struct.Struct('!BB4sHHHf3f3Hh')  # id, family, state, timers, motion, frame, xyz, angles, health
 MAX_ENEMIES = 32
 # Per-peer native packet budget: 30 Hz motion + 30 Hz enemy frames + HELLO/world.
+# Every packet kind but ENEMY_STATE shares one bucket; enemy frames have their own, so
+# negotiating CAP_ENEMY does not raise the budget for MOTION or WORLD packets.
 TOKEN_RATE, TOKEN_BURST = 30.0, 40.0
-ENEMY_RATE, ENEMY_BURST = 90.0, 120.0
+ENEMY_RATE, ENEMY_BURST = 60.0, 80.0
+# Enemy primary actions index each family's original handler table unchecked; none is
+# above 0x1F (native_netcode.cpp EnemyPrimaryLimit).
+ENEMY_PRIMARY_LIMIT = 0x20
 MAX_PACKET = 1200
 LEASE_SECONDS = 5.0
 
@@ -48,8 +53,10 @@ class Peer:
     acknowledged: int = 0
     sequence: int | None = None
     slot: int | None = None
-    tokens: float = ENEMY_BURST
+    tokens: float = TOKEN_BURST
     token_time: float = 0.0
+    enemy_tokens: float = ENEMY_BURST
+    enemy_token_time: float = 0.0
     world_request_at: float = -1e9
 
 
@@ -205,13 +212,18 @@ class NativeRooms:
         if (peer is None or state is None or state.mode != ENHANCED or
                 now - peer.seen > LEASE_SECONDS or room_id != session.room_id or epoch != state.epoch):
             return self._reject()
-        rate, burst = ((ENEMY_RATE, ENEMY_BURST) if state.features & CAP_ENEMY
-                       else (TOKEN_RATE, TOKEN_BURST))
-        peer.tokens = min(burst, peer.tokens + max(0, now - peer.token_time) * rate)
-        peer.token_time = now
-        if peer.tokens < 1:
-            return self._reject()
-        peer.tokens -= 1
+        if kind == ENEMY_STATE and state.features & CAP_ENEMY:
+            peer.enemy_tokens = min(ENEMY_BURST, peer.enemy_tokens + max(0, now - peer.enemy_token_time) * ENEMY_RATE)
+            peer.enemy_token_time = now
+            if peer.enemy_tokens < 1:
+                return self._reject()
+            peer.enemy_tokens -= 1
+        else:
+            peer.tokens = min(TOKEN_BURST, peer.tokens + max(0, now - peer.token_time) * TOKEN_RATE)
+            peer.token_time = now
+            if peer.tokens < 1:
+                return self._reject()
+            peer.tokens -= 1
         if kind == PING and not body:
             return [(endpoint, packet(PONG, sid, room_id, epoch, sequence, stamp))]
         if kind in (WORLD_DIGEST, WORLD_REQUEST):
@@ -265,8 +277,8 @@ class NativeRooms:
     def _enemy_state(self, data, body, sid, peer, state, room_id, sequence, now):
         # Owner-authoritative enemy frame. The game room owner is not known here;
         # a sender may only claim authority for its own player slot, which its
-        # motion stream already bound. Receivers verify the claim against their
-        # own room-owner table before applying anything.
+        # motion stream already bound. Receivers also follow a claim only while that
+        # slot's motion stream places it in the claimed room.
         if not state.features & CAP_ENEMY or len(body) < ENEMY_HEADER.size:
             return self._reject()
         game_room, authority, count = ENEMY_HEADER.unpack_from(body)
@@ -278,8 +290,10 @@ class NativeRooms:
         ids = set()
         for index in range(count):
             entry = ENEMY_ENTRY.unpack_from(body, ENEMY_HEADER.size + index * ENEMY_ENTRY.size)
-            enemy_id, frame, xyz = entry[0], entry[6], entry[7:10]
+            enemy_id, enemy_state, frame, xyz = entry[0], entry[2], entry[6], entry[7:10]
             if enemy_id in ids or not all(math.isfinite(v) and abs(v) < 1e7 for v in xyz):
+                return self._reject()
+            if enemy_state[0] >= ENEMY_PRIMARY_LIMIT:
                 return self._reject()
             if not math.isfinite(frame) or abs(frame) >= 1e6:
                 return self._reject()

@@ -144,18 +144,28 @@ inline Values get() { std::lock_guard lock(value_mutex()); return stored(); }
 // switching back to a modern camera brings Modern back.
 inline bool modern_active(const Values& v) { return v.modern && v.camera; }
 inline void save(const Values& v) {
+    const std::string text = format(v) + "\n";
+    auto write = [&text](FILE* f) {
+        const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+        return std::fclose(f) == 0 && ok;
+    };
+#ifdef _WIN32
+    // The narrow environment and fopen use the ANSI code page, which cannot hold every
+    // profile path (a non-ASCII user name): read and open the path in UTF-16.
+    const wchar_t* path = _wgetenv(L"REO_LIVE_SETTINGS");
+    if (!path || !*path) return;
+    const std::wstring temporary = std::wstring(path) + L".tmp";
+    if (FILE* f = _wfopen(temporary.c_str(), L"wb"); f && write(f)) {
+        _wremove(path);  // Windows rename does not replace
+        _wrename(temporary.c_str(), path);
+    }
+#else
     const char* path = std::getenv("REO_LIVE_SETTINGS");
     if (!path || !*path) return;
     const std::string temporary = std::string(path) + ".tmp";
-    if (FILE* f = std::fopen(temporary.c_str(), "wb")) {
-        const std::string text = format(v) + "\n";
-        const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
-        std::fclose(f);
-        if (ok) {
-            std::remove(path);  // Windows rename does not replace
-            std::rename(temporary.c_str(), path);
-        }
-    }
+    if (FILE* f = std::fopen(temporary.c_str(), "wb"); f && write(f))
+        std::rename(temporary.c_str(), path);
+#endif
 }
 // The camera's L3 / R3-hold view switch: shown by the panel, not saved.
 inline void note_view(bool first_person) {

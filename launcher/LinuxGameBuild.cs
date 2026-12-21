@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
@@ -47,9 +48,13 @@ public static partial class LinuxGameBuild {
         using var log = new StreamWriter(LogPath(root), false) { AutoFlush = true };
         var recent = new Queue<string>();
         var gate = new object();
+        // Output handlers run on threadpool threads and can still deliver a buffered line
+        // after this method has left and disposed the log: drop those lines.
+        bool closed = false;
         void Line(string? text) {
             if (text == null) return;
             lock (gate) {
+                if (closed) return;
                 log.WriteLine(text);
                 recent.Enqueue(text);
                 while (recent.Count > 40) recent.Dequeue();
@@ -57,21 +62,29 @@ public static partial class LinuxGameBuild {
             if (Progress(text) is { } update) progress?.Report(update);
         }
         using var process = Process.Start(start) ?? throw new IOException("Could not start python3 for the Linux build.");
-        process.OutputDataReceived += (_, e) => Line(e.Data);
-        process.ErrorDataReceived += (_, e) => Line(e.Data);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        try { await process.WaitForExitAsync(cancel); }
-        catch (OperationCanceledException) {
-            try { process.Kill(true); } catch (InvalidOperationException) { }
-            throw;
+        try {
+            process.OutputDataReceived += (_, e) => Line(e.Data);
+            process.ErrorDataReceived += (_, e) => Line(e.Data);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            try { await process.WaitForExitAsync(cancel); }
+            catch (OperationCanceledException) {
+                try { process.Kill(true); }
+                catch (Exception error) when (error is InvalidOperationException or Win32Exception or
+                                                       NotSupportedException) { }
+                // Let the readers drain what the build printed before it was stopped. A
+                // process that escaped the kill can hold the pipes open, so do not wait long.
+                try { process.WaitForExit(5000); } catch (InvalidOperationException) { }
+                throw;
+            }
+            process.WaitForExit();
+        } finally {
+            lock (gate) closed = true;
         }
-        process.WaitForExit();
         if (process.ExitCode != 0) {
-            string reason;
-            lock (gate) reason = recent.LastOrDefault(l => l.Contains("error:", StringComparison.OrdinalIgnoreCase) ||
-                                                           l.Contains("Missing developer tools") || l.StartsWith("RuntimeError"))
-                                 ?? recent.LastOrDefault(l => l.Trim().Length > 0) ?? "unknown error";
+            string reason = recent.LastOrDefault(l => l.Contains("error:", StringComparison.OrdinalIgnoreCase) ||
+                                                      l.Contains("Missing developer tools") || l.StartsWith("RuntimeError"))
+                            ?? recent.LastOrDefault(l => l.Trim().Length > 0) ?? "unknown error";
             throw new IOException($"Linux build failed: {reason.Trim()} (log: {LogPath(root)})");
         }
         var record = PlatformPaths.NativeRecord(root) ?? throw new IOException("The Linux build finished without native-build.json.");

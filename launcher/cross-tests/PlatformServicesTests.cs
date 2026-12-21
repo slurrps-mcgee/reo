@@ -64,6 +64,15 @@ static class PlatformServicesTests {
                 try { PlatformServices.TrashFreedesktop(Path.Combine(items, "pack.zip"), trash); }
                 catch (IOException) { missing = true; }
                 check(missing, "Trashing an item that is already gone reports an IOException");
+                var mounts = new[] { "/", "/home", "/mnt/games/" };
+                check(PlatformServices.TrashLocation("/home/u/packs/Pack", "/home/u/.local/share", mounts, () => 1000) ==
+                          ("/home/u/.local/share/Trash", "/home/u/packs/Pack"),
+                      "An item on the home trash's filesystem goes to the home trash with its full path");
+                check(PlatformServices.TrashLocation("/mnt/games/reo/texture-packs/Pack", "/home/u/.local/share", mounts, () => 1000) ==
+                          ("/mnt/games/.Trash-1000", "reo/texture-packs/Pack"),
+                      "An item on another filesystem goes to that mount's .Trash-uid with a relative path");
+                check(PlatformServices.TrashLocation("/mnt/gamesx/Pack", "/home/u/.local/share", mounts, () => 1000).Root == "/.Trash-1000",
+                      "A mount point only matches whole path components");
             }
         } finally { Directory.Delete(root, true); }
     }
