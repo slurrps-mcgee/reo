@@ -15,12 +15,16 @@ public static class PlatformPaths {
     }
     public static string FindRoot(string start) {
         for (var folder=new DirectoryInfo(start);folder!=null;folder=folder.Parent)
-            if (File.Exists(Path.Combine(folder.FullName,"native-build.json")) || File.Exists(Path.Combine(folder.FullName,"CMakeLists.txt")) || File.Exists(Path.Combine(folder.FullName,"distribution.json")))
+            if (File.Exists(Path.Combine(folder.FullName,"native-build.json")) || File.Exists(Path.Combine(folder.FullName,"CMakeLists.txt")) || File.Exists(Path.Combine(folder.FullName,"distribution.json")) || File.Exists(Path.Combine(folder.FullName,"release.json")))
                 return folder.FullName;
         return start;
     }
     public static Dictionary<string,string>? NativeRecord(string root) {
-        foreach (string path in new[]{Path.Combine(AppContext.BaseDirectory,"native-build.json"),Path.Combine(root,OperatingSystem.IsMacOS()?"build-macos":"build-"+Platform,OperatingSystem.IsMacOS()?"macos-build.json":"native-build.json")}) {
+        var candidates=new List<string>{Path.Combine(AppContext.BaseDirectory,"native-build.json"),Path.Combine(root,OperatingSystem.IsMacOS()?"build-macos":"build-"+Platform,OperatingSystem.IsMacOS()?"macos-build.json":"native-build.json")};
+        // A Linux release package builds in its unpacked game source (LinuxGameBuild.SourceRoot).
+        if(OperatingSystem.IsLinux()&&LinuxGameBuild.SourceRoot(root) is var source&&source!=root)
+            candidates.Add(Path.Combine(source,"build-linux","native-build.json"));
+        foreach (string path in candidates) {
             if (!File.Exists(path))continue;
             using var doc=JsonDocument.Parse(File.ReadAllText(path));
             var result=doc.RootElement.EnumerateObject().Where(p=>p.Value.ValueKind==JsonValueKind.String)

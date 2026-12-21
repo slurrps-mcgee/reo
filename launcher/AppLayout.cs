@@ -6,7 +6,8 @@ public static class AppLayout {
                                                                          "distribution.json"));
     public static string FindRoot(string start) {
         for (var folder = new DirectoryInfo(start); folder != null; folder = folder.Parent)
-            if (Packaged(folder.FullName) ||
+            // release.json marks a Linux/macOS release package (launcher plus game source archive).
+            if (Packaged(folder.FullName) || File.Exists(Path.Combine(folder.FullName, "release.json")) ||
                 (Directory.Exists(Path.Combine(folder.FullName, "recomp")) &&
                  File.Exists(Path.Combine(folder.FullName, "CMakeLists.txt"))))
                 return Path.TrimEndingDirectorySeparator(folder.FullName);

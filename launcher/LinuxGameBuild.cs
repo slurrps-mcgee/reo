@@ -1,19 +1,89 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Outbreak.Launcher;
 
-// Linux source checkouts compile the native game from the player's ISO with
-// tools/linux/build.py (Windows packages use LocalGameBuild and a sealed build kit instead).
+// Linux compiles the native game from the player's ISO with tools/linux/build.py (Windows
+// packages use LocalGameBuild and a sealed build kit instead). A source checkout builds in
+// place. A Linux release package carries the game source as game-source.zip beside the
+// launcher; it is unpacked into the data folder (game-source/<hash>) and built there.
 // The script writes build-linux/native-build.json, which PlatformPaths.NativeRecord reads.
 public static partial class LinuxGameBuild {
+    public const string SourceArchive = "game-source.zip";
     public static string Script(string root) => Path.Combine(root, "tools", "linux", "build.py");
-    public static string LogPath(string root) => Path.Combine(root, "build-linux", "launcher-build.log");
+    public static string LogPath(string root) => Path.Combine(SourceRoot(root), "build-linux", "launcher-build.log");
+    static bool Checkout(string root) => File.Exists(Script(root));
+    static string Archive(string root) => Path.Combine(root, SourceArchive);
 
     // Only File #1 has a Linux build script so far.
     public static bool Available(string root, string game) =>
-        OperatingSystem.IsLinux() && game == "file1" && File.Exists(Script(root));
+        OperatingSystem.IsLinux() && game == "file1" && (Checkout(root) || File.Exists(Archive(root)));
+
+    // Where the build runs: the checkout itself, or the unpacked game source of a package.
+    public static string SourceRoot(string root, string? home = null) {
+        if (Checkout(root) || !File.Exists(Archive(root))) return root;
+        return Path.Combine(home ?? DataHome(root), "game-source", ArchiveId(root));
+    }
+
+    static string DataHome(string root) {
+        try { return Storage.Home; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) {
+            return PlatformPaths.DataHome(root);
+        }
+    }
+
+    // release.json names the archive's SHA-256; without it, hash the archive (cached by size and time).
+    static (string Path, long Length, DateTime Written, string Sha)? hashed;
+    static string ArchiveSha(string root) {
+        string archive = Archive(root);
+        try {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "release.json")));
+            if (doc.RootElement.TryGetProperty("gameSourceSha256", out var value) &&
+                value.GetString() is { Length: 64 } recorded)
+                return recorded.ToLowerInvariant();
+        } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) {
+        }
+        var info = new FileInfo(archive);
+        if (hashed is { } cached && cached.Path == archive && cached.Length == info.Length && cached.Written == info.LastWriteTimeUtc)
+            return cached.Sha;
+        string sha = FileSha(archive);
+        hashed = (archive, info.Length, info.LastWriteTimeUtc, sha);
+        return sha;
+    }
+    static string ArchiveId(string root) => ArchiveSha(root)[..16];
+    static string FileSha(string path) {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    // Unpack game-source.zip once per archive; a partial unpack is never used.
+    public static string PrepareSource(string root, string? home = null) {
+        string source = SourceRoot(root, home);
+        if (source == root) return root;
+        string complete = Path.Combine(source, ".reo-source-complete");
+        if (File.Exists(complete)) return source;
+        string archive = Archive(root), expected = ArchiveSha(root);
+        if (FileSha(archive) != expected)
+            throw new IOException("game-source.zip does not match this release. Extract the release zip again.");
+        string parent = Path.GetDirectoryName(source)!;
+        Directory.CreateDirectory(parent);
+        string staging = Path.Combine(parent, ".unpack-" + Guid.NewGuid().ToString("N"));
+        try {
+            ZipFile.ExtractToDirectory(archive, staging);  // refuses entries outside the folder
+            if (!File.Exists(Script(staging)))
+                throw new IOException("game-source.zip has no tools/linux/build.py.");
+            File.WriteAllText(Path.Combine(staging, ".reo-source-complete"), expected + "\n");
+            if (Directory.Exists(source)) Directory.Delete(source, true);
+            Directory.Move(staging, source);
+        } finally {
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        }
+        return source;
+    }
 
     [GeneratedRegex(@"^\[(\d+)/(\d+)\]\s+(.*)$")]
     private static partial Regex NinjaStep();
@@ -37,12 +107,14 @@ public static partial class LinuxGameBuild {
 
     public static async Task<string> Build(string root, string iso, IProgress<ImportProgress>? progress = null,
                                            CancellationToken cancel = default) {
-        if (!Available(root, "file1")) throw new IOException("This checkout has no Linux build script.");
+        if (!Available(root, "file1")) throw new IOException("This installation has no Linux build script.");
+        progress?.Report(new(0, 0, "Unpacking the game source", "Preparing game"));
+        string source = await Task.Run(() => PrepareSource(root), cancel);
         string python = new[] { "/usr/bin/python3", "/usr/local/bin/python3" }.FirstOrDefault(File.Exists) ?? "python3";
         var start = new ProcessStartInfo(python) {
-            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root,
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = source,
             RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (string arg in new[] { "-u", Script(root), "--iso", iso }) start.ArgumentList.Add(arg);
+        foreach (string arg in new[] { "-u", Script(source), "--iso", iso }) start.ArgumentList.Add(arg);
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath(root))!);
         progress?.Report(new(0, 0, "Starting the Linux build", "Preparing game"));
         using var log = new StreamWriter(LogPath(root), false) { AutoFlush = true };
