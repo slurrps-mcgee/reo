@@ -399,7 +399,7 @@ def attach(work, extra, platforms):
     write_json(work / 'release-plan.json', opts)
     if names:
         with (work / 'release-notes.md').open('a', encoding='utf-8') as notes:
-            notes.write(f'\n{" and ".join(names)} packages hold the launcher and this version's game source. '
+            notes.write(f'\n{" and ".join(names)} packages hold the launcher and the game source for this version. '
                         'Extract the zip and run Outbreak.Launcher; Import your disc and the launcher '
                         'compiles the game on your computer (see docs/LINUX.md). No game build is included.\n')
     print(json.dumps({'assets': [a['name'] for a in opts['assets']]}))
