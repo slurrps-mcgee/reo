@@ -393,7 +393,7 @@
                     <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16" />
                     <Grid Margin="0,0,0,12">
                       <compat:Rc1TextBlock Text="PICTURE" Foreground="{StaticResource Muted}" FontSize="14" VerticalAlignment="Center" />
-                      <Button Content="Reset" HorizontalAlignment="Right" Padding="12,5" FontSize="14" AutomationProperties.Name="Reset brightness and gamma" x:Name="Action_ResetColor_25" Click="ResetColor" />
+                      <Button Content="Reset" HorizontalAlignment="Right" Padding="12,5" FontSize="14" AutomationProperties.Name="Reset picture" x:Name="Action_ResetColor_25" Click="ResetColor" />
                     </Grid>
                     <Grid>
                       <compat:Rc1TextBlock Text="Brightness" FontSize="14" />
@@ -404,7 +404,32 @@
                       <compat:Rc1TextBlock Text="Gamma" FontSize="14" />
                       <compat:Rc1TextBlock x:Name="GammaValue" Text="1.00" HorizontalAlignment="Right" FontSize="14" />
                     </Grid>
-                    <Slider x:Name="Gamma" ValueChanged="ColorChanged" Minimum="0.5" Maximum="2" Value="1" SmallChange="0.01" LargeChange="0.1" Margin="0,4,0,14" AutomationProperties.Name="Gamma" Classes="AudioSlider" />
+                    <Slider x:Name="Gamma" ValueChanged="ColorChanged" Minimum="0.5" Maximum="2" Value="1" SmallChange="0.01" LargeChange="0.1" Margin="0,4,0,12" AutomationProperties.Name="Gamma" Classes="AudioSlider" />
+                    <Grid>
+                      <compat:Rc1TextBlock Text="Contrast" FontSize="14" />
+                      <compat:Rc1TextBlock x:Name="ContrastValue" Text="100%" HorizontalAlignment="Right" FontSize="14" />
+                    </Grid>
+                    <Slider x:Name="Contrast" ValueChanged="ColorChanged" Minimum="50" Maximum="150" Value="100" SmallChange="1" LargeChange="10" Margin="0,4,0,12" AutomationProperties.Name="Contrast" Classes="AudioSlider" />
+                    <Grid>
+                      <compat:Rc1TextBlock Text="Saturation" FontSize="14" />
+                      <compat:Rc1TextBlock x:Name="SaturationValue" Text="100%" HorizontalAlignment="Right" FontSize="14" />
+                    </Grid>
+                    <Slider x:Name="Saturation" ValueChanged="ColorChanged" Minimum="0" Maximum="200" Value="100" SmallChange="1" LargeChange="10" Margin="0,4,0,8" AutomationProperties.Name="Saturation" Classes="AudioSlider" />
+                    <DockPanel MinHeight="48">
+                      <ComboBox x:Name="ScreenOverlay" SelectionChanged="SettingChanged" DockPanel.Dock="Right" AutomationProperties.Name="Screen overlay" Classes="GraphicsChoice" ToolTip.Tip="Draws a TV or handheld screen over the game picture. CRT adds scanlines and phosphor stripes; Curved CRT also bends the picture like a tube. The FPS counter and in-game menus stay sharp.">
+                        <ComboBoxItem Content="None" />
+                        <ComboBoxItem Content="Scanlines" />
+                        <ComboBoxItem Content="CRT" />
+                        <ComboBoxItem Content="Curved CRT" />
+                        <ComboBoxItem Content="LCD grid" />
+                      </ComboBox>
+                      <compat:Rc1TextBlock Text="Screen overlay" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Grid>
+                      <compat:Rc1TextBlock Text="Overlay strength" FontSize="14" />
+                      <compat:Rc1TextBlock x:Name="OverlayStrengthValue" Text="50%" HorizontalAlignment="Right" FontSize="14" />
+                    </Grid>
+                    <Slider x:Name="OverlayStrength" ValueChanged="ColorChanged" Minimum="10" Maximum="100" Value="50" SmallChange="1" LargeChange="10" Margin="0,4,0,14" AutomationProperties.Name="Overlay strength" Classes="AudioSlider" />
                     <Expander Header="More options" Margin="0,4,0,6" Classes="ModOptionsDropdown">
                       <StackPanel>
                         <CheckBox x:Name="PerformanceOverlay" IsCheckedChanged="SaveSettings" Content="FPS counter" FontSize="14" ToolTip.Tip="Shows the in-game FPS counter. Applies on the next launch." />

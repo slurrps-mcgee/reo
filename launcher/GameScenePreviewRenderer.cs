@@ -10,7 +10,8 @@ namespace Outbreak.Launcher;
 internal sealed record PreviewRenderOptions(int InternalResolution, bool TextureLinear, int Anisotropy,
     string AntiAliasing, string Aspect, bool Widescreen, string ScreenFit, bool LinearFilter,
     int Brightness, double Gamma, int WindowWidth = 1280, int WindowHeight = 720, bool CoverPreview = false,
-    string Scaling = "", int Sharpening = 0);
+    string Scaling = "", int Sharpening = 0, int Contrast = 100, int Saturation = 100,
+    string ScreenOverlay = "none", int OverlayStrength = 50);
 
 internal sealed record PreviewFrame(int Width, int Height, byte[] Bgra, int RenderWidth, int RenderHeight);
 internal sealed record PreviewRenderTimings(double Background, double Animation, double Geometry, double Antialiasing, double Presentation);
@@ -387,6 +388,11 @@ internal sealed class GameScenePreviewRenderer {
                     : source[nearestRow + map.NearestX[x]];
             }
         });
+        int overlay = Math.Max(0, Array.IndexOf(Settings.ScreenOverlays, options.ScreenOverlay));
+        if (options.Contrast != 100 || options.Saturation != 100 || overlay != 0) {
+            PresentPicture(scaled, result, width, height, sharpen, map.Layout, overlay);
+            return result;
+        }
         Parallel.For(0, height, y => {
             var destination = MemoryMarshal.Cast<byte, uint>(result.AsSpan());
             for (int x = 0; x < width; x++) {
@@ -398,6 +404,79 @@ internal sealed class GameScenePreviewRenderer {
         });
         return result;
     }
+
+    // Graphics > Picture, as present_picture.glsl draws it: contrast and saturation, brightness and
+    // gamma, then the screen overlay laid over the game picture.
+    void PresentPicture(uint[] scaled, byte[] result, int width, int height, int sharpen, Presentation layout, int overlay) {
+        float windowScale = Math.Min(width / layout.WindowWidth, height / layout.WindowHeight);
+        // Where preview pixel i sits on the game picture (0..1): screen = start + i * step.
+        (float Start, float Step) Axis(int count, float window, float pictureOrigin, float pictureSize, float viewOrigin, float viewSize) {
+            float border = (count - window * windowScale) / 2;
+            float Virtual(float i) => options.CoverPreview ? viewOrigin + (i + .5f) * viewSize / count : (i + .5f - border) / windowScale;
+            float start = (Virtual(0) - pictureOrigin) / pictureSize;
+            return (start, (Virtual(1) - pictureOrigin) / pictureSize - start);
+        }
+        var ax = Axis(width, layout.WindowWidth, layout.PictureX, layout.PictureWidth, layout.ViewX, layout.ViewWidth);
+        var ay = Axis(height, layout.WindowHeight, layout.PictureY, layout.PictureHeight, layout.ViewY, layout.ViewHeight);
+        float drawnX = 1 / ax.Step, drawnY = 1 / ay.Step;  // picture size in preview pixels
+        float contrast = options.Contrast / 100f, saturation = options.Saturation / 100f;
+        float strength = Math.Clamp(options.OverlayStrength, 10, 100) / 100f;
+        Parallel.For(0, height, y => {
+            var destination = MemoryMarshal.Cast<byte, uint>(result.AsSpan());
+            for (int x = 0; x < width; x++) {
+                float sx = ax.Start + x * ax.Step, sy = ay.Start + y * ay.Step;
+                float px = sx, py = sy;
+                int sourceX = x, sourceY = y;
+                if (overlay == 3) {
+                    (px, py) = ScreenCurve(sx, sy, strength);
+                    if (px < 0 || px >= 1 || py < 0 || py >= 1) { destination[y * width + x] = 0xff000000u; continue; }
+                    sourceX = Math.Clamp((int)((px - ax.Start) / ax.Step + .5f), 0, width - 1);
+                    sourceY = Math.Clamp((int)((py - ay.Start) / ay.Step + .5f), 0, height - 1);
+                }
+                uint pixel = sharpen == 0 ? scaled[sourceY * width + sourceX] : Sharpen(scaled, width, height, sourceX, sourceY, sharpen);
+                float r = ((pixel >> 16) & 255) / 255f, g = ((pixel >> 8) & 255) / 255f, b = (pixel & 255) / 255f;
+                if (contrast != 1) { r = (r - .5f) * contrast + .5f; g = (g - .5f) * contrast + .5f; b = (b - .5f) * contrast + .5f; }
+                if (saturation != 1) {
+                    float grey = .2126f * r + .7152f * g + .0722f * b;
+                    r = grey + (r - grey) * saturation; g = grey + (g - grey) * saturation; b = grey + (b - grey) * saturation;
+                }
+                r = colorLut[ToByte(r)] / 255f; g = colorLut[ToByte(g)] / 255f; b = colorLut[ToByte(b)] / 255f;
+                float shade = 1, red = 1, green = 1, blue = 1;
+                if (overlay == 4) {
+                    float cellsX = MathF.Min(320, drawnX / 3), cellsY = MathF.Min(224, drawnY / 3);
+                    float openX = Edge(Fract(sx * cellsX), cellsX / drawnX), openY = Edge(Fract(sy * cellsY), cellsY / drawnY);
+                    shade = 1 + (.55f + .5f * MathF.Min(openX, openY) - 1) * strength;
+                } else if (overlay != 0) {
+                    float lines = MathF.Min(224, drawnY / 2.5f);
+                    float beam = .5f + .5f * MathF.Cos(MathF.Tau * (Fract(py * lines) - .5f));
+                    float peak = MathF.Max(r, MathF.Max(g, b));
+                    float level = (.3f + .45f * peak) * (1 - beam) + beam;
+                    shade = 1 + (level * 1.18f - 1) * strength;
+                    if (overlay >= 2) {
+                        int stripe = x % 3;
+                        float dim = 1 - .3f * .7f * strength, lift = 1 + .3f * .7f * strength;
+                        red = stripe == 0 ? lift : dim; green = stripe == 1 ? lift : dim; blue = stripe == 2 ? lift : dim;
+                        float centre = Math.Clamp(16 * px * py * (1 - px) * (1 - py), 0, 1);
+                        shade *= 1 + (MathF.Pow(centre, .3f) - 1) * strength * (overlay == 3 ? .8f : .35f);
+                    }
+                }
+                destination[y * width + x] = 0xff000000u | (uint)ToByte(r * shade * red) << 16 |
+                    (uint)ToByte(g * shade * green) << 8 | ToByte(b * shade * blue);
+            }
+        });
+    }
+    static (float X, float Y) ScreenCurve(float x, float y, float strength) {
+        float cx = x * 2 - 1, cy = y * 2 - 1, bend = .6f + strength;
+        return ((cx * (1 + cy * cy * bend / 32)) * .5f + .5f, (cy * (1 + cx * cx * bend / 24)) * .5f + .5f);
+    }
+    static float Fract(float value) => value - MathF.Floor(value);
+    static float Edge(float inside, float pixel) =>
+        SmoothStep(0, pixel, inside) * SmoothStep(0, pixel, 1 - inside);
+    static float SmoothStep(float low, float high, float value) {
+        float t = Math.Clamp((value - low) / (high - low), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+    static byte ToByte(float value) => (byte)Math.Clamp((int)(value * 255 + .5f), 0, 255);
     readonly record struct KernelTaps(int[] Offsets, float[] Weights);
     static float KernelWeight(float x, int radius) {
         x = MathF.Abs(x);

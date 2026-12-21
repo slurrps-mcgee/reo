@@ -39,7 +39,11 @@ internal sealed record GraphicsOptions(bool Fullscreen, OutputSize Output, bool 
             ["REO_POST_AA"] = settings.ResolvedAntiAliasing,
             ["REO_BRIGHTNESS"] = Decimal(Math.Clamp(settings.Brightness, 50, 150) / 100.0),
             ["REO_GAMMA"] = Decimal(
-                double.IsFinite(settings.Gamma) ? Math.Clamp(settings.Gamma, 0.5, 2.0) : 1.0)
+                double.IsFinite(settings.Gamma) ? Math.Clamp(settings.Gamma, 0.5, 2.0) : 1.0),
+            ["REO_CONTRAST"] = Decimal(Math.Clamp(settings.Contrast, 50, 150) / 100.0),
+            ["REO_SATURATION"] = Decimal(Math.Clamp(settings.Saturation, 0, 200) / 100.0),
+            ["REO_SCREEN_OVERLAY"] = settings.ResolvedScreenOverlay,
+            ["REO_OVERLAY_STRENGTH"] = Number(Math.Clamp(settings.OverlayStrength, 10, 100))
         };
         return new(settings.Fullscreen, size, settings.GpuMovies, settings.GpuMoviesChoice, environment);
     }

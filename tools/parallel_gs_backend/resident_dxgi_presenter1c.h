@@ -299,8 +299,9 @@ class ResidentDxgiPresenter {
         float warp[12] = {};       // presentation warp rows, see performance.h (namespace warp)
         float warpParams[4] = {};  // tan x, tan y, depth mapping a, b
         uint32_t warpInfo[4] = {}; // mode (0 none, 1 rotation, 2 depth), depth width, height
+        reo_gpu_present::PictureBlock picture{};  // Graphics > Picture (present_picture.glsl)
     };
-    static_assert(sizeof(Parameters) == 112, "present push constants");
+    static_assert(sizeof(Parameters) == 128, "present push constants");
     // Presentation warp state (docs/native-gameplay/FRAME_DECOUPLING.md).
     uint32_t warpLastFbp_ = 0xffffffffu;
     uint64_t warpLogged_ = 0, warpFlipSerial_ = 0, warpNewFrames_ = 0, warpDumps_ = 0, warpDumpCandidates_ = 0;
@@ -641,6 +642,9 @@ private:
         std::fprintf(stderr, "[HOST-GRAPHICS] brightness=%u%% gamma=%.2f\n",
                      colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f),
                      colorPercent("REO_GAMMA", 0.5f, 2.0f) / 100.0);
+        const reo_gpu_present::PictureBlock picture = reo_gpu_present::pictureBlock();
+        std::fprintf(stderr, "[HOST-GRAPHICS] contrast=%u%% saturation=%u%% overlay=%s strength=%u%%\n",
+                     picture.contrast, picture.saturation - 1u, pictureOverlayName(picture.overlay), picture.strength);
         std::fprintf(stderr, "[HOST-GRAPHICS] aspect=%s fit=%s\n",
                      std::getenv("REO_DISPLAY_ASPECT") ? std::getenv("REO_DISPLAY_ASPECT") : "4:3",
                      std::getenv("REO_DISPLAY_FIT") ? std::getenv("REO_DISPLAY_FIT") : "fit");
@@ -827,6 +831,8 @@ private:
                                       (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{source.width, source.height, width_, height_,
                               (linear ? 1u : 0u) | (fxaa ? 2u : 0u) | color | layout};
+        static const reo_gpu_present::PictureBlock picture = reo_gpu_present::pictureBlock();
+        parameters.picture = picture;
         if (reo::performance::enabled()) {
             const auto now = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());

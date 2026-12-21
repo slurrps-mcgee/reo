@@ -87,6 +87,10 @@ public partial class MainWindow : Window {
         WindowSize.IsEnabled = !settings.Fullscreen;
         Brightness.Value = settings.Brightness;
         Gamma.Value = settings.Gamma;
+        Contrast.Value = settings.Contrast;
+        Saturation.Value = settings.Saturation;
+        ScreenOverlay.SelectedIndex = Array.IndexOf(Settings.ScreenOverlays, settings.ResolvedScreenOverlay);
+        OverlayStrength.Value = settings.OverlayStrength;
         InitializeColorPreview();
         InitializeGraphicsPreview();
         InitializeAudio();
@@ -262,6 +266,11 @@ public partial class MainWindow : Window {
         };
         settings.Brightness = (int)Math.Round(Brightness.Value);
         settings.Gamma = Math.Round(Gamma.Value, 2);
+        settings.Contrast = (int)Math.Round(Contrast.Value);
+        settings.Saturation = (int)Math.Round(Saturation.Value);
+        settings.ScreenOverlay = Settings.ScreenOverlays[Math.Clamp(ScreenOverlay.SelectedIndex, 0, Settings.ScreenOverlays.Length - 1)];
+        settings.OverlayStrength = (int)Math.Round(OverlayStrength.Value);
+        UpdateColorPreview();
         ReadAudioSettings();
         WindowSize.IsEnabled = !settings.Fullscreen;
         try {

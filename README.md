@@ -26,6 +26,8 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
 | [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
+| [Picture options and screen overlays](#picture-options-and-screen-overlays): contrast, saturation, Scanlines, CRT, Curved CRT, LCD grid | Graphics > Picture | File #1, File #2 |
+| [QUIT GAME](#quit-game-file-1) on the main menu | Main menu | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Manual releases](#manual-releases) | GitHub Actions | |
 | [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |
@@ -127,6 +129,28 @@ How each of these was built, PR by PR, is in
 > * an option to turn off the PS2 dither pattern
 >
 > Details: [docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md).
+
+## Picture options and screen overlays
+
+> **Graphics > Picture** has Brightness, Gamma, **Contrast** and **Saturation**, and a
+> **Screen overlay** with its **Overlay strength**:
+>
+> | Overlay | Look |
+> | --- | --- |
+> | None | The game as rendered (default) |
+> | Scanlines | One dark line between each of the PS2's 224 lines; bright lines spread into them |
+> | CRT | Scanlines and red, green and blue phosphor stripes, slightly darker corners |
+> | Curved CRT | A CRT bent like a tube, with rounded corners |
+> | LCD grid | A handheld screen's pixel grid |
+>
+> The overlay covers the game picture only: the FPS counter, crosshair and in-game settings
+> stay sharp. The preview shows every choice. **Reset** puts all six back.
+
+## QUIT GAME (File #1)
+
+> The main menu has a sixth row, **QUIT GAME**, under OPTIONS. It closes the game the same
+> way as closing its window. It uses the place of the PS2's HDD INSTALL row and is drawn in
+> the menu's own lettering, so it fades, slides in and lights up like the other rows.
 
 ## Native Linux build (File #1)
 

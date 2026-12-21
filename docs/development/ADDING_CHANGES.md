@@ -153,6 +153,9 @@ gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Var
 | `REO_PAD_SCRIPT="31.0:START:0.3,32.2:DOWN:0.2"` | Press buttons: `seconds:BUTTON:hold seconds`, comma separated |
 | `REO_PAD_SCRIPT_AS_CONTROLLER=1` | Send the script through the control layout as a controller |
 | `REO_CHECK_HUD=1`, `REO_CHECK_CHATTER=normal\|less\|off` | Turn on the HUD or set partner chatter |
+| `REO_CHECK_OVERLAY=scanlines\|crt\|curved-crt\|lcd`, `REO_CHECK_OVERLAY_STRENGTH=10..100` | Screen overlay (Graphics > Picture) |
+| `REO_CHECK_CONTRAST=50..150`, `REO_CHECK_SATURATION=0..200` | Contrast and saturation in percent |
+| `REO_CHECK_QUIT_GAME=1` | Instead of gameplay: choose QUIT GAME on the main menu; passes when the game closes by itself with exit code 0 |
 
 Useful scripts (File #1, gameplay starts at about 24.5 s):
 
