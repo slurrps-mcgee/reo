@@ -50,6 +50,14 @@ checks, scenario routes and final RC1 package validation remain separate. A gree
 CI run establishes only the coverage above. The existing Linux portable
 foundations workflow remains available for its focused Linux checks.
 
+**Linux build script** (`linux-build-script.yml`) runs on pull requests and pushes to
+`develop` and `main` that touch `third_party/patches/`, `tools/linux/`,
+`tools/macos/build.py` or `tools/local_build/`. It runs
+`tools/linux/build.py --deps-only`, which clones the pinned PS2Recomp, paraLLEl-GS,
+Granite, ELFIO and toml11 sources and applies the patch series, so a patch that no
+longer applies or a bad pin fails the pull request. It does not compile the game,
+which needs the player's disc.
+
 ## Releases
 
 A release is published when a maintainer pushes a version tag, or from a manual
