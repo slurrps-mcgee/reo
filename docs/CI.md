@@ -77,8 +77,8 @@ a dry run that packages and checks but creates nothing.
 | `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
-| `inputs_release` | Existing published release supplying both verified game kits and the matching dependency source archive. Defaults to `v1.0.20`. |
-| `inputs_repository` | Repository holding `inputs_release`, such as `Ninjacornix/reo`. Empty: this repository (or the `RELEASE_INPUTS_REPOSITORY` variable). A fork without releases of its own reuses its upstream's kits this way. |
+| `inputs_release` | Existing published release supplying both verified game kits and the matching dependency source archive. Defaults to `v1.0.21-rc2`. |
+| `inputs_repository` | Repository holding `inputs_release`. Defaults to `Ninjacornix/reo`, which publishes the game kits; a fork without releases of its own reuses them this way. |
 | `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit, reused input release and validation limits. |
 
 The tag is created with the workflow token, so it does not start a second release
@@ -123,8 +123,11 @@ compile the game from their own disc, so each zip is the commit's source tree
 no game kit and no `distribution.json`, so the launcher treats them as a source checkout.
 Each job unzips its package and runs the launcher's headless UI check from it.
 
-The macOS jobs here and in **Universal launcher** use `macos-latest` (macOS 26 on Apple
-Silicon). On 2026-12-21 the `macos-15` and `macos-26` labels stopped receiving runners on
+**The macOS release job is commented out for now**: it waited a long time for GitHub's
+macOS arm64 runners (GitHub reports capacity constraints) and timed out. To turn it on,
+uncomment `package-macos`, add it to `assemble`'s `needs` and add `--platform osx-arm64`
+to the attach step. The macOS jobs here and in **Universal launcher** use `macos-latest`
+(macOS 26 on Apple Silicon). On 2026-12-21 the `macos-15` and `macos-26` labels stopped receiving runners on
 this repository (jobs waited 15 minutes and were cancelled without running a step) and
 `macos-14` is retired; `macos-latest` started at once.
 

@@ -393,9 +393,18 @@ def prepare(root, work):
         # Another repository's tag is fetched into its own namespace so it can never
         # replace or shadow a tag of this repository.
         seed_ref = 'refs/release-inputs/' + seed
-        run('git', 'fetch', '--no-tags', '--force', f'https://github.com/{inputs_repo}.git',
-            f'refs/tags/{seed}:{seed_ref}', cwd=root)
-    seed_source = run('git', 'rev-parse', seed_ref + '^{commit}', cwd=root)
+        try:
+            run('git', 'fetch', '--no-tags', '--force', f'https://github.com/{inputs_repo}.git',
+                f'refs/tags/{seed}:{seed_ref}', cwd=root)
+        except RuntimeError:
+            raise ValueError(f'{inputs_repo} has no tag {seed}. Set inputs_release and inputs_repository '
+                             'to a published release that has the game kits.') from None
+    try:
+        seed_source = run('git', 'rev-parse', seed_ref + '^{commit}', cwd=root)
+    except RuntimeError:
+        raise ValueError(f'{inputs_repo} has no tag {seed}. Set inputs_release and inputs_repository '
+                         'to a published release that has the game kits (they are published by '
+                         'Ninjacornix/reo).') from None
     changed = run('git', 'diff', '--no-renames', '--name-only', seed_source, source, cwd=root).splitlines()
     check_reuse(changed)
     work.mkdir(parents=True, exist_ok=False)

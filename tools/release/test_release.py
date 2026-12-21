@@ -430,6 +430,27 @@ class ReleaseTests(unittest.TestCase):
         api.assert_not_called()
 
 
+class MissingInputReleaseTests(unittest.TestCase):
+    def test_missing_input_tag_names_the_repository_and_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'launcher').mkdir()
+            (root / 'launcher/Updates.cs').write_text('public const string DefaultVersion = "2.0.0";')
+            def runner(*command, **kwargs):
+                if command[:3] == ('git', 'rev-parse', 'HEAD'):
+                    return 'a' * 40
+                raise RuntimeError("git failed (128): fatal: ambiguous argument 'refs/tags/v1.0.20^{commit}'")
+            environment = {'GITHUB_EVENT_NAME': 'workflow_dispatch', 'RELEASE_TAG': 'v2.0.0-rc1',
+                           'PRERELEASE': 'true', 'PUBLISH': 'false', 'GITHUB_SHA': 'a' * 40,
+                           'GITHUB_REF': 'refs/heads/main', 'GITHUB_REPOSITORY': 'fork/reo',
+                           'INPUTS_RELEASE': 'v1.0.20'}
+            for inputs in ('fork/reo', 'Upstream/reo'):
+                with self.subTest(inputs=inputs), patch.dict(os.environ, {**environment, 'INPUTS_REPOSITORY': inputs}), \
+                        patch.object(release, 'run', side_effect=runner), patch.object(release, 'api') as api, \
+                        self.assertRaisesRegex(ValueError, inputs + ' has no tag v1.0.20'):
+                    release.prepare(root, root / 'work')
+                api.assert_not_called()
+
 class PatchNotesTests(unittest.TestCase):
     def test_release_notes_come_from_the_matching_patch_notes_section(self):
         with tempfile.TemporaryDirectory() as directory:
