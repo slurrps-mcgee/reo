@@ -144,6 +144,8 @@ class Toolchain:
         self.spirv_val = None  # built by shader_tools()
 
     def cmake(self, source, binary, *options):
+        # CMake reads backslashes in -D values as escapes: give every path forward slashes.
+        options = [str(o).replace("\\", "/") if str(o).startswith("-D") else o for o in options]
         compilers = ([f"-DCMAKE_TOOLCHAIN_FILE={self.toolchain_file}"] if self.toolchain_file else
                      [f"-DCMAKE_C_COMPILER={self.cc.as_posix()}", f"-DCMAKE_CXX_COMPILER={self.cxx.as_posix()}"])
         run("cmake", "-S", source, "-B", binary, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",

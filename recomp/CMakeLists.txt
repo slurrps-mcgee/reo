@@ -242,7 +242,10 @@ if(REO_BUILD_GPU_GS)
         # NT-handle close emits a receipt used by the ownership transaction.
         set(_reo_movie_allocator_source "${REO_PARALLEL_GS_SOURCE}/Granite/vulkan/memory_allocator.cpp")
         file(SHA256 "${_reo_movie_allocator_source}" _reo_movie_allocator_sha)
-        if(NOT _reo_movie_allocator_sha STREQUAL "259c858fe1af5daff2a8a61129e333bf8dff0daa52219f0eeea63d63150a4143")
+        # The same reviewed file with CRLF (a Windows checkout) or LF line endings (the
+        # source builds, which keep dependency files byte-for-byte so patches apply).
+        if(NOT _reo_movie_allocator_sha STREQUAL "259c858fe1af5daff2a8a61129e333bf8dff0daa52219f0eeea63d63150a4143" AND
+           NOT _reo_movie_allocator_sha STREQUAL "0ddbdb07f91886617390c5175457ef352fb9bf870cc63c72b4d726b3a90aea97")
             message(FATAL_ERROR "Native movie import provider requires its reviewed pinned Granite allocator")
         endif()
         file(READ "${_reo_movie_allocator_source}" _reo_movie_allocator_original)
