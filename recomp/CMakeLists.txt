@@ -214,7 +214,14 @@ if(REO_BUILD_GPU_GS)
     # One handwritten TU. Header dependencies automatically rebuild the private
     # adapter when Config/Frame/presenter/route changes; no generated TU defines
     # or include paths are introduced by this target.
-    add_library(reo_parallel_backend_native STATIC "${_reo_adapter_source}/parallel_backend.cpp")
+    # MinGW links these objects directly, as the Windows release kits do: from an archive, ld.lld
+    # leaves the inline thread_local actualPreEntryIntegerSource's TLS init routine unresolved.
+    if(MINGW)
+        set(_reo_backend_library_kind OBJECT)
+    else()
+        set(_reo_backend_library_kind STATIC)
+    endif()
+    add_library(reo_parallel_backend_native ${_reo_backend_library_kind} "${_reo_adapter_source}/parallel_backend.cpp")
     target_include_directories(reo_parallel_backend_native PRIVATE
         "${_reo_adapter_source}" "${_reo_route_source}" "${_reo_native_gs_dir}"
         "${REO_PARALLEL_GS_SOURCE}/gs" "${REO_PARALLEL_GS_SOURCE}/Granite/vulkan"
@@ -943,6 +950,8 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     elseif(MINGW)
         target_compile_options(${TARGET_NAME} PRIVATE ${REO_MINGW_GAME_OPTIONS})
+        # A windowed program, as the release kits link it: no console window opens with the game.
+        target_link_options(${TARGET_NAME} PRIVATE -mwindows)
         set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     endif()

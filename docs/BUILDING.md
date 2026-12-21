@@ -66,6 +66,28 @@ cmake --build build-ninja --target reo_recomp --parallel 6
 
 The setup script fetches pinned dependencies and applies the local runtime patch series. Inspect it before running in an existing modified dependency checkout. Recompilation configurations, function maps, and overlay-generation tools are under `recomp/config/` and `tools/`. Additional overlay generation may be needed for the selected build; generated outputs are intentionally excluded from Git.
 
+### Source build with the portable compiler (no Visual Studio)
+
+`tools/windows/build.py` builds File #1 from source with nothing installed but Python 3.11+.
+It is the Windows counterpart of `tools/linux/build.py` and uses the same pinned
+dependencies and patches. On first use it downloads, from their official releases and
+checked against pinned SHA-256 digests, the LLVM/MinGW UCRT compiler the release kits use,
+CMake, Ninja, MinGit and glslang, and builds `spirv-val` from pinned SPIRV-Tools. Everything
+goes into `build-windows/` (git-ignored); `cmake/ReoWindowsMinGW.cmake` is the game's MinGW
+configuration beside the MSVC one.
+
+```powershell
+python tools/windows/build.py --iso '<your ISO>'
+```
+
+`--check` builds everything that needs no disc (the recompiler, graphics library and
+native libraries); the **Windows build script** workflow runs it. On Linux,
+`--cross <llvm-mingw Linux toolchain>` cross-compiles the same build with the system's
+cmake, ninja, git and Vulkan tools, and generates the game code with a Linux build of the
+recompiler. The launcher runs this script for Windows release packages that carry
+`game-source.zip` (see `launcher/SourceGameBuild.cs`). Gameplay on this build has not
+been validated yet.
+
 ### Approved VU programs in source builds
 
 An old locally generated VU factory may contain only an experimental table. In

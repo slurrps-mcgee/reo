@@ -58,6 +58,13 @@ Granite, ELFIO and toml11 sources and applies the patch series, so a patch that 
 longer applies or a bad pin fails the pull request. It does not compile the game,
 which needs the player's disc.
 
+**Windows build script** (`windows-build-script.yml`) runs `tools/windows/build.py --check`
+on `windows-2025` for pushes to any branch and pull requests that touch the patches, the
+Windows or Linux build scripts, `tools/parallel_gs_check/`, `game/native/` or `cmake/`. It
+downloads the pinned tools as a player's launcher would, applies the patches and compiles
+everything that needs no disc: the recompiler, the graphics library and the native
+gameplay libraries.
+
 ## Releases
 
 Releases are manual only. They are published from a run of **Prepare release** with
