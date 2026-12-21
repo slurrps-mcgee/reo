@@ -205,8 +205,8 @@ public partial class MainWindow {
         bool verified = discCheck is { Ok: true } && discCheck.Matches(settings.GetGameSource(), settings.Game.Id);
         ImportDiscButton.IsEnabled = Playable(settings.Game.Id) && settings.FilesPresent(root) &&
                                      verified && idle;
-        // Linux checkouts compile the game locally; once a build exists it can be compiled again.
-        RebuildGameButton.IsVisible = !LocalBuildKit && LinuxGameBuild.Available(root, settings.Game.Id) &&
+        // Source builds (Linux, and Windows source packages) compile locally; a build can be compiled again.
+        RebuildGameButton.IsVisible = !LocalBuildKit && SourceGameBuild.Available(root, settings.Game.Id) &&
                                       File.Exists(settings.GetExe());
         RebuildGameButton.IsEnabled = Playable(settings.Game.Id) && verified && idle;
         ExistingBuildButton.IsEnabled = Playable(settings.Game.Id) && idle;
@@ -227,7 +227,7 @@ public partial class MainWindow {
             : DiscImport.Ready(settings) ? "Game data imported."
             : File.Exists(settings.GetGameSource())
                 ? (settings.UsesGamePak() ? "Import prepares verified game files from the PAK and builds the game once. It needs extra disk space for the game-data cache."
-                   : LinuxGameBuild.Available(root, settings.Game.Id) && !File.Exists(settings.GetExe()) ? "Import copies the disc and compiles the game once with tools/linux/build.py. It can take a while."
+                   : SourceGameBuild.Available(root, settings.Game.Id) && !File.Exists(settings.GetExe()) ? "Import copies the disc and compiles the game once from its source. It can take a while."
                    : "Import copies the disc and builds the game once. It downloads build tools (about 173 MB) and can take a while.")
                 : (settings.UsesGamePak() ? "Choose PAK to start setup." : "Choose ISO to start setup. " + DiscValidation.RequiredFor(settings.Game.Id));
     }
@@ -281,7 +281,7 @@ public partial class MainWindow {
     async Task ImportSelectedDisc(bool rebuild = false) {
         if (updating || game.Running || launching || backingUp)
             return;
-        bool linuxBuild = !LocalBuildKit && LinuxGameBuild.Available(root, settings.Game.Id);
+        bool linuxBuild = !LocalBuildKit && SourceGameBuild.Available(root, settings.Game.Id);
         if (LocalBuildKit ? !LocalGameBuild.Available(root, settings.Game.Id)
                           : !File.Exists(settings.GetExe()) && !linuxBuild) {
             Status.Text = "This installation is missing its compatible local build kit.";
@@ -298,7 +298,7 @@ public partial class MainWindow {
             if (LocalBuildKit)
                 await LocalGameBuild.Ensure(root, imported, progress, importCancellation!.Token, game: settings.Game.Id);
             else if (linuxBuild && (rebuild || !File.Exists(settings.GetExe())))
-                settings.SetFile("exe", await LinuxGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token));
+                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token));
             settings.Save();
             OriginalAssetExport? originalAssets = null;
             if (!settings.UsesGamePak() && settings.WantsOriginalAssetPaks()) {

@@ -7,26 +7,34 @@ using System.Text.RegularExpressions;
 
 namespace Outbreak.Launcher;
 
-// Linux compiles the native game from the player's ISO with tools/linux/build.py (Windows
-// packages use LocalGameBuild and a sealed build kit instead). A source checkout builds in
-// place. A Linux release package carries the game source as game-source.zip beside the
-// launcher; it is unpacked into the data folder (game-source/<hash>) and built there.
-// The script writes build-linux/native-build.json, which PlatformPaths.NativeRecord reads.
-public static partial class LinuxGameBuild {
+// Linux and Windows compile the native game from the player's ISO with
+// tools/<linux|windows>/build.py. A Linux source checkout builds in place. A release package
+// carries the game source as game-source.zip beside the launcher; it is unpacked into the
+// data folder and built there. Windows builds this way only from such a package: Windows
+// kit packages (distribution.json) use LocalGameBuild, and Windows checkouts keep their
+// Visual Studio build. The script writes build-<os>/native-build.json, which
+// PlatformPaths.NativeRecord reads.
+public static partial class SourceGameBuild {
     public const string SourceArchive = "game-source.zip";
-    public static string Script(string root) => Path.Combine(root, "tools", "linux", "build.py");
-    public static string LogPath(string root) => Path.Combine(SourceRoot(root), "build-linux", "launcher-build.log");
-    static bool Checkout(string root) => File.Exists(Script(root));
+    static string Os => OperatingSystem.IsWindows() ? "windows" : "linux";
+    public static string BuildFolder => "build-" + Os;
+    public static string Script(string root) => Path.Combine(root, "tools", Os, "build.py");
+    public static string LogPath(string root) => Path.Combine(SourceRoot(root), BuildFolder, "launcher-build.log");
+    static bool Checkout(string root) => OperatingSystem.IsLinux() && File.Exists(Script(root));
     static string Archive(string root) => Path.Combine(root, SourceArchive);
+    static bool Package(string root) => File.Exists(Archive(root)) && !AppLayout.Packaged(root);
 
-    // Only File #1 has a Linux build script so far.
+    // Only File #1 has a source build script so far.
     public static bool Available(string root, string game) =>
-        OperatingSystem.IsLinux() && game == "file1" && (Checkout(root) || File.Exists(Archive(root)));
+        (OperatingSystem.IsLinux() || OperatingSystem.IsWindows()) && game == "file1" &&
+        (Checkout(root) || Package(root));
 
     // Where the build runs: the checkout itself, or the unpacked game source of a package.
+    // Windows keeps the folder name short: the build nests deeply below it.
     public static string SourceRoot(string root, string? home = null) {
-        if (Checkout(root) || !File.Exists(Archive(root))) return root;
-        return Path.Combine(home ?? DataHome(root), "game-source", ArchiveId(root));
+        if (Checkout(root) || !Package(root)) return root;
+        return OperatingSystem.IsWindows() ? Path.Combine(home ?? DataHome(root), "src", ArchiveId(root)[..8])
+                                           : Path.Combine(home ?? DataHome(root), "game-source", ArchiveId(root));
     }
 
     static string DataHome(string root) {
@@ -75,7 +83,7 @@ public static partial class LinuxGameBuild {
         try {
             ZipFile.ExtractToDirectory(archive, staging);  // refuses entries outside the folder
             if (!File.Exists(Script(staging)))
-                throw new IOException("game-source.zip has no tools/linux/build.py.");
+                throw new IOException($"game-source.zip has no tools/{Os}/build.py.");
             File.WriteAllText(Path.Combine(staging, ".reo-source-complete"), expected + "\n");
             if (Directory.Exists(source)) Directory.Delete(source, true);
             Directory.Move(staging, source);
@@ -107,16 +115,20 @@ public static partial class LinuxGameBuild {
 
     public static async Task<string> Build(string root, string iso, IProgress<ImportProgress>? progress = null,
                                            CancellationToken cancel = default) {
-        if (!Available(root, "file1")) throw new IOException("This installation has no Linux build script.");
+        if (!Available(root, "file1")) throw new IOException("This installation has no game build script.");
         progress?.Report(new(0, 0, "Unpacking the game source", "Preparing game"));
         string source = await Task.Run(() => PrepareSource(root), cancel);
-        string python = new[] { "/usr/bin/python3", "/usr/local/bin/python3" }.FirstOrDefault(File.Exists) ?? "python3";
+        string python = OperatingSystem.IsWindows()
+            ? await PortablePython.Ensure(DataHome(root), progress, cancel)
+            : new[] { "/usr/bin/python3", "/usr/local/bin/python3" }.FirstOrDefault(File.Exists) ?? "python3";
         var start = new ProcessStartInfo(python) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = source,
             RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string arg in new[] { "-u", Script(source), "--iso", iso }) start.ArgumentList.Add(arg);
+        if (OperatingSystem.IsWindows())  // the portable Python must not pick up another installation's
+            foreach (string key in new[] { "PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP" }) start.Environment.Remove(key);
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath(root))!);
-        progress?.Report(new(0, 0, "Starting the Linux build", "Preparing game"));
+        progress?.Report(new(0, 0, "Starting the game build", "Preparing game"));
         using var log = new StreamWriter(LogPath(root), false) { AutoFlush = true };
         var recent = new Queue<string>();
         var gate = new object();
@@ -133,7 +145,7 @@ public static partial class LinuxGameBuild {
             }
             if (Progress(text) is { } update) progress?.Report(update);
         }
-        using var process = Process.Start(start) ?? throw new IOException("Could not start python3 for the Linux build.");
+        using var process = Process.Start(start) ?? throw new IOException("Could not start Python for the game build.");
         try {
             process.OutputDataReceived += (_, e) => Line(e.Data);
             process.ErrorDataReceived += (_, e) => Line(e.Data);
@@ -157,11 +169,47 @@ public static partial class LinuxGameBuild {
             string reason = recent.LastOrDefault(l => l.Contains("error:", StringComparison.OrdinalIgnoreCase) ||
                                                       l.Contains("Missing developer tools") || l.StartsWith("RuntimeError"))
                             ?? recent.LastOrDefault(l => l.Trim().Length > 0) ?? "unknown error";
-            throw new IOException($"Linux build failed: {reason.Trim()} (log: {LogPath(root)})");
+            throw new IOException($"Game build failed: {reason.Trim()} (log: {LogPath(root)})");
         }
-        var record = PlatformPaths.NativeRecord(root) ?? throw new IOException("The Linux build finished without native-build.json.");
+        var record = PlatformPaths.NativeRecord(root) ?? throw new IOException("The game build finished without native-build.json.");
         string exe = record.GetValueOrDefault("executable") ?? "";
-        if (!File.Exists(exe)) throw new IOException("The Linux build finished without a game executable.");
+        if (!File.Exists(exe)) throw new IOException("The game build finished without a game executable.");
         return exe;
+    }
+}
+
+// Windows players have no Python: the official embeddable Python (the build kits' pinned
+// copy) is downloaded once, hash-checked, and unpacked into the data folder.
+internal static class PortablePython {
+    const string Name = "python-3.12.10-embed-amd64";
+    const string Url = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip";
+    const string Sha256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3";
+    const long Bytes = 11133606;
+
+    internal static async Task<string> Ensure(string home, IProgress<ImportProgress>? progress,
+                                              CancellationToken cancel) {
+        string tools = Path.Combine(home, "tools"), folder = Path.Combine(tools, Name);
+        string python = Path.Combine(folder, "python.exe"), complete = Path.Combine(folder, ".complete");
+        if (File.Exists(complete) && File.Exists(python)) return python;
+        Directory.CreateDirectory(tools);
+        string zip = Path.Combine(tools, Name + ".zip.part"), staging = Path.Combine(tools, "unpack-" + Guid.NewGuid().ToString("N"));
+        progress?.Report(new(0, 0, "Downloading Python for the build", "Preparing game"));
+        try {
+            using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Outbreak-Launcher/" + Updates.DefaultVersion);
+            await CompilerDownload.Run(client, new Uri(Url), zip, Bytes, Sha256,
+                                       CompilerDownloadOptions.FromEnvironment(), progress, cancel);
+            ZipFile.ExtractToDirectory(zip, staging);
+            // The ._pth file would put Python in isolated mode, where a build script cannot import
+            // the modules beside it; without it Python finds its standard library zip by itself.
+            foreach (string pth in Directory.GetFiles(staging, "*._pth")) File.Delete(pth);
+            File.WriteAllText(Path.Combine(staging, ".complete"), Sha256 + "\n");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            Directory.Move(staging, folder);
+        } finally {
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            if (File.Exists(zip)) File.Delete(zip);
+        }
+        return python;
     }
 }

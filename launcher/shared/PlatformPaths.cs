@@ -21,9 +21,9 @@ public static class PlatformPaths {
     }
     public static Dictionary<string,string>? NativeRecord(string root) {
         var candidates=new List<string>{Path.Combine(AppContext.BaseDirectory,"native-build.json"),Path.Combine(root,OperatingSystem.IsMacOS()?"build-macos":"build-"+Platform,OperatingSystem.IsMacOS()?"macos-build.json":"native-build.json")};
-        // A Linux release package builds in its unpacked game source (LinuxGameBuild.SourceRoot).
-        if(OperatingSystem.IsLinux()&&LinuxGameBuild.SourceRoot(root) is var source&&source!=root)
-            candidates.Add(Path.Combine(source,"build-linux","native-build.json"));
+        // A Linux or Windows release package builds in its unpacked game source (SourceGameBuild.SourceRoot).
+        if((OperatingSystem.IsLinux()||OperatingSystem.IsWindows())&&SourceGameBuild.SourceRoot(root) is var source&&source!=root)
+            candidates.Add(Path.Combine(source,SourceGameBuild.BuildFolder,"native-build.json"));
         foreach (string path in candidates) {
             if (!File.Exists(path))continue;
             using var doc=JsonDocument.Parse(File.ReadAllText(path));

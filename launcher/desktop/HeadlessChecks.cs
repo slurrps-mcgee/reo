@@ -259,7 +259,7 @@ internal static class HeadlessChecks {
         // Linux checkouts compile File #1 from the player's ISO (tools/linux/build.py), so a missing
         // game build means "choose your ISO, then Build game", never "No game build found".
         string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);
-        if(LinuxGameBuild.Available(root,"file1")) {
+        if(SourceGameBuild.Available(root,"file1")) {
             window.settings.SelectedGame="file1";
             window.settings.Exe=Path.Combine(Path.GetFullPath(output),"not-built","reo_recomp");
             window.settings.Iso="";

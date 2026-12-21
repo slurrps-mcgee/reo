@@ -34,7 +34,7 @@ void Check(bool ok,string message){if(ok)passed++;else failures.Add(message);}
 try {
 try{await CompilerDownloadTests.Run(Check);}catch(Exception e){failures.Add("CompilerDownload: "+e);}
 try{PlatformPathsTests.Run(Check);}catch(Exception e){failures.Add("PlatformPaths: "+e);}
-try{LinuxGameBuildTests.Run(Check);}catch(Exception e){failures.Add("LinuxGameBuild: "+e);}
+try{SourceGameBuildTests.Run(Check);}catch(Exception e){failures.Add("SourceGameBuild: "+e);}
 try{PatchNotesTests.Run(Check);}catch(Exception e){failures.Add("PatchNotes: "+e);}
 if(args.Contains("--windows-services-check"))try{await WindowsServiceChecks.Run(Check);}catch(Exception e){failures.Add("WindowsServices: "+e);}
 try{await PlatformServicesTests.Run(Check);}catch(Exception e){failures.Add("PlatformServices: "+e);}

@@ -1,0 +1,57 @@
+namespace Outbreak.Launcher;
+
+internal static class SourceGameBuildTests {
+    internal static void Run(Action<bool,string> check) {
+        var step = SourceGameBuild.Progress("[123/2263] Building CXX object recomp/sub_00100000.cpp.o");
+        check(step is { Completed: 123, Total: 2263, Stage: "Compiling the game" }, "Linux build: ninja steps report counted progress");
+        check(SourceGameBuild.Progress("+ cmake -S /src -B /build")?.Stage == "Configuring the build", "Linux build: cmake runs report a stage");
+        check(SourceGameBuild.Progress("+ python3 tools/vu_whole_aot/generate.py")?.Stage == "Rebuilding vector programs", "Linux build: VU generation reports a stage");
+        check(SourceGameBuild.Progress("[CD-ASYNC] read lsn=1") == null && SourceGameBuild.Progress("warning: x") == null, "Linux build: other output is not progress");
+        string root = Path.Combine(Path.GetTempPath(), "reo-linux-build-" + Guid.NewGuid().ToString("N"));
+        try {
+            check(!SourceGameBuild.Available(root, "file1"), "Linux build: unavailable without tools/linux/build.py");
+            Directory.CreateDirectory(Path.Combine(root, "tools", "linux"));
+            File.WriteAllText(SourceGameBuild.Script(root), "");
+            check(SourceGameBuild.Available(root, "file1") == OperatingSystem.IsLinux(), "Linux build: File #1 builds from a Linux checkout");
+            check(!SourceGameBuild.Available(root, "file2"), "Linux build: File #2 has no Linux build script yet");
+            check(SourceGameBuild.SourceRoot(root) == root && SourceGameBuild.PrepareSource(root) == root, "Linux build: a checkout builds in place");
+        } finally { Directory.Delete(root, true); }
+        PackageSource(check);
+    }
+
+    // A Linux or Windows source release package: the launcher, release.json and game-source.zip.
+    static void PackageSource(Action<bool,string> check) {
+        string scratch = Path.Combine(Path.GetTempPath(), "reo-linux-package-" + Guid.NewGuid().ToString("N"));
+        string package = Path.Combine(scratch, "package"), home = Path.Combine(scratch, "home");
+        try {
+            Directory.CreateDirectory(package);
+            string archive = Path.Combine(package, SourceGameBuild.SourceArchive);
+            using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create)) {
+                using (var writer = new StreamWriter(zip.CreateEntry("tools/linux/build.py").Open())) writer.Write("print('build')\n");
+                using (var writer = new StreamWriter(zip.CreateEntry("tools/windows/build.py").Open())) writer.Write("print('build')\n");
+                using (var writer = new StreamWriter(zip.CreateEntry("CMakeLists.txt").Open())) writer.Write("project(x)\n");
+            }
+            string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
+            File.WriteAllText(Path.Combine(package, "release.json"), $"{{\"format\":1,\"gameSourceSha256\":\"{sha}\"}}");
+            check(AppLayout.FindRoot(package) == Path.GetFullPath(package), "Linux package: release.json marks the launcher root");
+            bool sourceBuilds = OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
+            check(SourceGameBuild.Available(package, "file1") == sourceBuilds, "Source package: File #1 builds from game-source.zip");
+            string source = SourceGameBuild.SourceRoot(package, home);
+            string parent = Path.Combine(home, OperatingSystem.IsWindows() ? "src" : "game-source");
+            check(source == Path.Combine(parent, OperatingSystem.IsWindows() ? sha[..8] : sha[..16]),
+                  "Source package: the source unpacks into the data folder, named by its hash");
+            check(SourceGameBuild.PrepareSource(package, home) == source && File.Exists(SourceGameBuild.Script(source)) &&
+                  File.Exists(Path.Combine(source, ".reo-source-complete")), "Linux package: the source is unpacked once and marked complete");
+            File.WriteAllText(SourceGameBuild.Script(source), "kept");
+            SourceGameBuild.PrepareSource(package, home);
+            check(File.ReadAllText(SourceGameBuild.Script(source)) == "kept", "Linux package: a complete unpack is reused, keeping its build folder");
+            check(Directory.GetDirectories(parent).Length == 1, "Source package: no staging folder is left behind");
+            File.WriteAllText(Path.Combine(package, "release.json"), $"{{\"format\":1,\"gameSourceSha256\":\"{new string('0', 64)}\"}}");
+            try { SourceGameBuild.PrepareSource(package, home); check(false, "Linux package: a changed game-source.zip is refused"); }
+            catch (IOException e) { check(e.Message.Contains("does not match"), "Linux package: a changed game-source.zip is refused"); }
+            // A Windows kit package (distribution.json) keeps its kit build even beside a stray archive.
+            File.WriteAllText(Path.Combine(package, "distribution.json"), "{}");
+            check(!SourceGameBuild.Available(package, "file1"), "Source package: a Windows kit package is not a source build");
+        } finally { if (Directory.Exists(scratch)) Directory.Delete(scratch, true); }
+    }
+}
