@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Picture options and screen overlays** (Graphics > Picture): **Contrast** and **Saturation** sliders next to Brightness and Gamma, and a **Screen overlay**: None (default), Scanlines, CRT (scanlines and phosphor stripes), Curved CRT (also bends the picture like a tube, with rounded corners) or LCD grid, with an **Overlay strength** slider. The overlay covers the game picture only; the FPS counter, crosshair and in-game settings stay sharp. The live preview shows every setting, and Reset returns them all to neutral.
+- **QUIT GAME on the main menu** (File #1): a sixth row under OPTIONS, drawn in the menu's own style, closes the game cleanly. It takes the place of the PS2's HDD INSTALL row, which the PC version never shows.
+
 - **Controls respond a frame sooner** (Linux). The game now gets each button press right after the controller is read, instead of up to 16 ms later, so a press reaches the screen in about 32 ms instead of 48 ms at 60 fps (measured from the game's controller poll).
 - Developer > Record frame timing also records each game update and controller change. `tools/play_timing/report.py` turns a played session into frame rate, frame time, 1% lows, pacing, render latency and input latency.
 - **60 fps: busy scenes no longer stutter** (File #1). When the game cannot keep 60 (the item menu, crowded rooms), it now holds a steady 30 for a few seconds instead of alternating 60 and 30 every few frames, then tries 60 again, waiting longer each time a scene stays busy. Game speed is unchanged. Measured: with the item menu open, late frames went from 39% to none; in J's Bar with a texture pack, from 3.8% to 1.8%. No memory leak was found: memory levels off within the first minute.

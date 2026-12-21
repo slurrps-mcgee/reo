@@ -34,8 +34,16 @@ internal static class IntegrationChecks {
             // Opt-in: REO_CHECK_CHATTER=normal|less|off (partner chatter), REO_CHECK_HUD=1 (every HUD element).
             if(Environment.GetEnvironmentVariable("REO_CHECK_CHATTER") is {} chatter&&Array.IndexOf(Settings.ChatterChoices,chatter)>=0)settings.PartnerChatter=chatter;
             if(Environment.GetEnvironmentVariable("REO_CHECK_HUD")=="1")settings.HudVirus=settings.HudHealth=settings.HudWeapon=true;
+            // Opt-in: REO_CHECK_OVERLAY=scanlines|crt|curved-crt|lcd (screen overlay, strength REO_CHECK_OVERLAY_STRENGTH),
+            // REO_CHECK_CONTRAST / REO_CHECK_SATURATION in percent (Graphics > Picture screenshots).
+            if(Environment.GetEnvironmentVariable("REO_CHECK_OVERLAY") is {} overlay&&Array.IndexOf(Settings.ScreenOverlays,overlay)>=0)settings.ScreenOverlay=overlay;
+            if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_OVERLAY_STRENGTH"),out int strength))settings.OverlayStrength=strength;
+            if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_CONTRAST"),out int contrast))settings.Contrast=contrast;
+            if(int.TryParse(Environment.GetEnvironmentVariable("REO_CHECK_SATURATION"),out int saturation))settings.Saturation=saturation;
             using var controller=new Controller();controller.Configure(settings);
             var game=new GameSession();
+            // Opt-in: REO_CHECK_QUIT_GAME=1 picks QUIT GAME on the main menu; the game must close by itself.
+            if(Environment.GetEnvironmentVariable("REO_CHECK_QUIT_GAME")=="1")return await QuitGame(root,output,settings,controller,game,deadline.Token);
             try {
                 await game.Launch(root,settings,controller,diagnosticRoute:"gameplay",cancel:deadline.Token);
                 var clock=Stopwatch.StartNew();bool reached=false;int cameraFrames=0;double outwardStep=0;
@@ -68,6 +76,24 @@ internal static class IntegrationChecks {
                 File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,reachedGameplay=true,camera=camera??"fixed",cameraFrames,largestOutwardStep=Math.Round(outwardStep,1),logs=game.Logs,executable=game.Process!.StartInfo.FileName,exitCode=game.Process.ExitCode}));return 0;
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
+    }
+    // Main menu > QUIT GAME (reo_main_menu_quit.cpp): the route moves to the row and confirms, and the
+    // game must end on its own, cleanly, within 30 seconds.
+    static async Task<int> QuitGame(string root,string output,Settings settings,Controller controller,GameSession game,CancellationToken cancel) {
+        try {
+            await game.Launch(root,settings,controller,diagnosticRoute:"quit-game",cancel:cancel);
+            string Log()=>File.ReadAllText(Path.Combine(game.Logs!,"stderr.log"))+File.ReadAllText(Path.Combine(game.Logs!,"stdout.log"));
+            var clock=Stopwatch.StartNew();
+            while(game.Running&&clock.Elapsed.TotalSeconds<100&&!Log().Contains("[QUIT-GAME] quit chosen"))await Task.Delay(500,cancel);
+            if(!Log().Contains("[QUIT-GAME] quit chosen"))throw new IOException("QUIT GAME was not chosen on the main menu. Inspect "+game.Logs);
+            var chosen=Stopwatch.StartNew();
+            while(game.Running&&chosen.Elapsed.TotalSeconds<30)await Task.Delay(250,cancel);
+            if(game.Running)throw new IOException("The game was still running 30 s after QUIT GAME. Inspect "+game.Logs);
+            int exit=game.Process?.ExitCode??-1;
+            if(exit!=0)throw new IOException($"The game ended with exit code {exit} after QUIT GAME. Inspect "+game.Logs);
+            File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,quitGame=true,secondsToClose=Math.Round(chosen.Elapsed.TotalSeconds,1),logs=game.Logs}));
+            return 0;
+        }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
     }
     // Per-update camera trace (REO_CAMERA_TPS_LOG=frames): frames traced and the largest
     // one-update increase of the eye's distance from the follow pivot.

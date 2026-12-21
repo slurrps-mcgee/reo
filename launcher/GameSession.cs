@@ -311,6 +311,9 @@ public sealed class GameSession {
             if (settings.CheatsEnabled || selectedMods.Count > 0)
                 Set("REO_CHEAT_DIAG", "1");
         }
+        // Main menu > QUIT GAME check: screenshots of the menu on request.
+        if (diagnosticRoute == "quit-game" && Environment.GetEnvironmentVariable("REO_GPU_SHOT_EVERY_SECONDS") is { Length: > 0 } shots)
+            Set("REO_GPU_SHOT_EVERY_SECONDS", shots);
         if (diagnosticRoute is "gameplay" or "gameplay-pickup") {
             Set(diagnosticRoute == "gameplay-pickup" ? "REO_TEST_INTERACT_QUIT" : "REO_TEST_ROOM_SOAK", "1");
             // One line per modern-camera update, for the runtime check's smoothness measurement.

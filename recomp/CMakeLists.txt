@@ -625,6 +625,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         list(APPEND _reo_handwritten_sources overrides/reo_boot_skip.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_fast_memcard.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_fast_network.cpp)
+        list(APPEND _reo_handwritten_sources overrides/reo_main_menu_quit.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_online_character_select.cpp)
         if(WIN32 AND REO_BUILD_GPU_GS)
             set(_reo_movie_game_sources
@@ -1016,7 +1017,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
 
                 COMMAND "${REO_SPIRV_VAL}" --target-env vulkan1.2 "${_present_output}/${_present_stage}.spv"
 
-                DEPENDS "${_present_source}/${_present_stage}" "${_present_source}/present_color.glsl" "${_present_source}/present_layout.glsl" "${_present_source}/present_performance.glsl" "${_present_source}/present_menu.glsl" "${_present_source}/present_upscale.glsl" "${_present_source}/smaa/upstream/SMAA.hlsl" VERBATIM)
+                DEPENDS "${_present_source}/${_present_stage}" "${_present_source}/present_color.glsl" "${_present_source}/present_layout.glsl" "${_present_source}/present_performance.glsl" "${_present_source}/present_menu.glsl" "${_present_source}/present_upscale.glsl" "${_present_source}/present_picture.glsl" "${_present_source}/present_warp.glsl" "${_present_source}/smaa/upstream/SMAA.hlsl" VERBATIM)
 
         endforeach()
 

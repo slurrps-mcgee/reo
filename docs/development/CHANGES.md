@@ -412,3 +412,54 @@ item menu laggy when selecting and moving the cursor.
 **Not tested:** File #2, co-op, Windows and macOS input (their feeders keep the 16 ms sleep;
 Windows reads XInput on the feeder thread itself), a new played session with the feeder change.
 
+
+## PR #15: picture options, screen overlays and QUIT GAME
+
+**Why:** sections 3 and 4 of the user's list: new picture options with overlays such as CRT
+(and None), and a quit option on the main menu so the game can be closed from it.
+
+**How (picture):**
+- `tools/parallel_gs_backend/present_picture.glsl` (new), used by both final passes
+  (`present_native.frag`, `present_smaa_blend.frag`): contrast and saturation before the
+  existing brightness and gamma, then the overlay. Scanlines use one gap per PS2 line (224,
+  at least 2.5 screen pixels apart) with a beam that widens on bright lines; CRT adds a
+  one-pixel aperture grille and a light vignette; Curved CRT bends the sampling position (so
+  the picture itself curves), darkens the edges more and rounds the glass corners; LCD grid
+  draws a thin border around each cell of a 320 × 224 grid. The FPS counter, crosshair and
+  settings panel are drawn after it.
+- The push constants grow by one `uvec4 picture` from 112 to 128 bytes (Vulkan's guaranteed
+  minimum). Zero in every field means unchanged. `presentation_mode.h` `pictureBlock()` reads
+  `REO_CONTRAST`, `REO_SATURATION`, `REO_SCREEN_OVERLAY`, `REO_OVERLAY_STRENGTH`; the Linux,
+  Windows and macOS presenters push it and log `[HOST-GRAPHICS] contrast=… overlay=…`.
+- Launcher: `Settings` `Contrast`, `Saturation`, `ScreenOverlay`, `OverlayStrength` (clamped,
+  unknown overlay = None), `GraphicsOptions` environment, the Picture section, Reset, and
+  the live preview (`GameScenePreviewRenderer.PresentPicture`, the same maths on the CPU).
+
+**How (QUIT GAME, File #1):** `recomp/overrides/reo_main_menu_quit.cpp` (new).
+- The main menu (overlay id 2) already has six rows when a PS2 hard drive is present; the
+  sixth, HDD INSTALL, is hidden on PC. A probe showed the rows are sprites from a 512 × 512
+  8-bit TIM2 title atlas (slots 4-9 at workspace `+0xC4`, texture rectangles from `0x58F1F0`),
+  not text. The HDD INSTALL label is at (128,432)-(256,452).
+- Before `0x18DE40` creates the texture from that TIM2, the area is repainted as QUIT GAME:
+  coverage masks from Nimbus Sans Bold 19 px (`reo_quit_label.h`, written by
+  `tools/main_menu_quit/make_quit_label.py`; it matches HDD INSTALL's size to a pixel) are
+  coloured with the replaced label's own row colours and outline and mapped to the atlas
+  palette. The atlas is recognised by its header and a hash of that area, so another
+  edition or a mod keeps five rows.
+- `0x57F240` (menu setup) then sets the row count `+0x20C` to 6. `0x57FC20` (dispatch after
+  the menu's own fade) sends row 5 to `PS2Runtime::requestStop()` instead of the HDD
+  installer, the same orderly stop as closing the window. `REO_QUIT_GAME=0` turns it off.
+- Test route `quit-game` (`reo_hw_bridge.cpp`): Down to the last row, then confirm.
+
+**Checked:**
+- Runtime checks with each overlay (third person, strength 70, contrast 120, saturation 150):
+  passed, logged values match, screenshots show each overlay and a crisp crosshair.
+- `REO_CHECK_QUIT_GAME=1` (new): six rows, QUIT GAME selected and confirmed, the game ended
+  with exit code 0. Screenshots show the row in the menu's lettering, dim and lit.
+- Default runtime check (fixed camera) still reaches gameplay through the six-row menu.
+- Cross-tests 2072 (new: picture settings reach the renderer, invalid values clamp, the
+  preview is unchanged at neutral values and changes with each setting), Modern layout
+  check (95), keyboard check (67), game rate check (15), reference check, publication audit.
+
+**Not tested:** Windows and macOS builds (presenter changes reviewed only), File #2 (no QUIT
+GAME yet; the picture options use the shared presenters, so File #2 has them, unchecked).

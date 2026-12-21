@@ -35,7 +35,13 @@ class ResidentMetalPresenter {
         // Match the shared final-pass shader ABI. The Windows launcher supplies
         // overlay readings; this reference presenter keeps the overlay off.
         uint32_t fps = 0, frameMs = 0, ups = 0;
+        // Presentation warp stays off here (mode 0); Graphics > Picture (present_picture.glsl).
+        float warp[12] = {};
+        float warpParams[4] = {};
+        uint32_t warpInfo[4] = {};
+        reo_gpu_present::PictureBlock picture{};
     };
+    static_assert(sizeof(Parameters) == 128, "present push constants");
     static uint32_t layoutFlags() {
         const char* aspect = std::getenv("REO_DISPLAY_ASPECT");
         const char* fit = std::getenv("REO_DISPLAY_FIT");
@@ -308,6 +314,8 @@ class ResidentMetalPresenter {
                                (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{description.width, description.height, width_, height_,
                                     (linear ? 1u : 0u) | (fxaa ? 2u : 0u) | color | layoutFlags()};
+        static const reo_gpu_present::PictureBlock picture = reo_gpu_present::pictureBlock();
+        parameters.picture = picture;
         if (reo::performance::enabled()) {
             const auto now = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());

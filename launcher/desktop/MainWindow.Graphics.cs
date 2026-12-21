@@ -213,7 +213,10 @@ public partial class MainWindow {
             settings.ResolvedAntiAliasing, settings.ResolvedAspect, settings.ResolvedWidescreen,
             settings.ResolvedFit, settings.ResolvedImageScaling != "nearest", (int)Math.Round(Brightness.Value),
             Math.Round(Gamma.Value, 2), size.Width, size.Height, CoverPreview: true,
-            Scaling: settings.ResolvedImageScaling, Sharpening: settings.ResolvedSharpening);
+            Scaling: settings.ResolvedImageScaling, Sharpening: settings.ResolvedSharpening,
+            Contrast: (int)Math.Round(Contrast.Value), Saturation: (int)Math.Round(Saturation.Value),
+            ScreenOverlay: Settings.ScreenOverlays[Math.Clamp(ScreenOverlay.SelectedIndex, 0, Settings.ScreenOverlays.Length - 1)],
+            OverlayStrength: (int)Math.Round(OverlayStrength.Value));
     }
 
     void InvalidateGraphicsPreview() {

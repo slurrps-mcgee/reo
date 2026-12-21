@@ -39,6 +39,11 @@ public partial class MainWindow {
         double gamma = Math.Round(Gamma.Value, 2);
         BrightnessValue.Text = $"{brightness}%";
         GammaValue.Text = gamma.ToString("F2");
+        ContrastValue.Text = $"{(int)Math.Round(Contrast.Value)}%";
+        SaturationValue.Text = $"{(int)Math.Round(Saturation.Value)}%";
+        OverlayStrengthValue.Text = $"{(int)Math.Round(OverlayStrength.Value)}%";
+        OverlayStrength.IsEnabled = ScreenOverlay.SelectedIndex > 0;
+        OverlayStrength.Opacity = OverlayStrengthValue.Opacity = OverlayStrength.IsEnabled ? 1 : 0.4;
     }
     void ColorChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) {
         if (!initialized)
@@ -51,6 +56,10 @@ public partial class MainWindow {
     void ResetColor(object? sender, RoutedEventArgs e) {
         Brightness.Value = 100;
         Gamma.Value = 1;
+        Contrast.Value = 100;
+        Saturation.Value = 100;
+        OverlayStrength.Value = 50;
+        ScreenOverlay.SelectedIndex = 0;
     }
 
     void InitializeDeveloper() {

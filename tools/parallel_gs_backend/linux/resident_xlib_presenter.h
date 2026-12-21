@@ -83,7 +83,9 @@ class ResidentXlibPresenter {
         float warp[12] = {};
         float warpParams[4] = {};
         uint32_t warpInfo[4] = {};
+        PictureBlock picture{};  // Graphics > Picture (present_picture.glsl)
     };
+    static_assert(sizeof(Parameters) == 128, "present push constants");
     static uint32_t layoutFlags() {
         const char* aspect = std::getenv("REO_DISPLAY_ASPECT");
         const char* fit = std::getenv("REO_DISPLAY_FIT");
@@ -376,6 +378,13 @@ class ResidentXlibPresenter {
                                (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{description.width, description.height, width_, height_,
                               (linear ? 1u : 0u) | (fxaa ? 2u : 0u) | color | layoutFlags()};
+        static const PictureBlock picture = [] {
+            const PictureBlock block = pictureBlock();
+            std::fprintf(stderr, "[HOST-GRAPHICS] contrast=%u%% saturation=%u%% overlay=%s strength=%u%%\n",
+                         block.contrast, block.saturation - 1u, pictureOverlayName(block.overlay), block.strength);
+            return block;
+        }();
+        parameters.picture = picture;
         // Overlay bits shared with the Windows presenter (present_native.frag).
         if (reo::performance::crosshair_visible())
             parameters.fps |= 0x40000000u;

@@ -26,6 +26,7 @@ internal static class GraphicsOptionsTests {
                     InternalResolution = 4, AspectRatio = "16:9", ScreenFit = "fill",
                     LinearFilter = false, TextureLinear = true, Anisotropy = 16,
                     AntiAliasingMode = "smaa", Brightness = 125, Gamma = 1.25,
+                    Contrast = 115, Saturation = 140, ScreenOverlay = "curved-crt", OverlayStrength = 70,
                     AsyncVif = false, GpuMovies = false, PerformanceOverlay = true
                 };
                 // Exercise the saved-settings boundary too, including Croatian decimal formatting.
@@ -38,7 +39,9 @@ internal static class GraphicsOptionsTests {
                     ["REO_TEXTURE_FILTER"] = "linear", ["REO_INTERNAL_RESOLUTION"] = "4",
                     ["REO_PERFORMANCE_OVERLAY"] = "1", ["REO_GPU_MEMORY_LOG"] = "1",
                     ["REO_TEXTURE_ANISOTROPY"] = "16", ["REO_POST_AA"] = "smaa",
-                    ["REO_BRIGHTNESS"] = "1.25", ["REO_GAMMA"] = "1.25"
+                    ["REO_BRIGHTNESS"] = "1.25", ["REO_GAMMA"] = "1.25",
+                    ["REO_CONTRAST"] = "1.15", ["REO_SATURATION"] = "1.40",
+                    ["REO_SCREEN_OVERLAY"] = "curved-crt", ["REO_OVERLAY_STRENGTH"] = "70"
                 };
                 check(expected.All(p => launch.Environment.GetValueOrDefault(p.Key) == p.Value),
                       game + " saved graphics settings reach the renderer contract");
@@ -120,8 +123,16 @@ internal static class GraphicsOptionsTests {
                   "Optional capabilities and normal software fallback are not reported as fatal errors");
             var invalid = GraphicsOptions.From(new Settings {
                 InternalResolution = 3, Anisotropy = 7, Brightness = 999,
-                Gamma = double.NaN, AspectRatio = "invalid", ScreenFit = "invalid"
+                Gamma = double.NaN, AspectRatio = "invalid", ScreenFit = "invalid",
+                Contrast = -5, Saturation = 900, ScreenOverlay = "vhs", OverlayStrength = 0
             });
+            check(invalid.Environment["REO_CONTRAST"] == "0.50" && invalid.Environment["REO_SATURATION"] == "2.00" &&
+                  invalid.Environment["REO_SCREEN_OVERLAY"] == "none" && invalid.Environment["REO_OVERLAY_STRENGTH"] == "10",
+                  "Invalid picture values clamp, and an unknown screen overlay is None");
+            var neutral = GraphicsOptions.From(new Settings()).Environment;
+            check(neutral["REO_CONTRAST"] == "1.00" && neutral["REO_SATURATION"] == "1.00" &&
+                  neutral["REO_SCREEN_OVERLAY"] == "none" && neutral["REO_OVERLAY_STRENGTH"] == "50",
+                  "New settings keep the picture unchanged: neutral contrast and saturation, no overlay");
             check(invalid.Environment["REO_INTERNAL_RESOLUTION"] == "1"
                   && invalid.Environment["REO_TEXTURE_ANISOTROPY"] == "1"
                   && invalid.Environment["REO_BRIGHTNESS"] == "1.50"

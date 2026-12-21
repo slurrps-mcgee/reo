@@ -40,5 +40,15 @@ internal static class PreviewConcurrencyTests {
         } catch (Exception error) {
             check(false, "Concurrent preview frames: " + error);
         }
+        // Graphics > Picture in the preview (present_picture.glsl): neutral values leave the frame as it
+        // was; contrast, saturation and each screen overlay change it.
+        var plain = renderer.Render(scene, options, 0, 160, 120).Bgra;
+        check(renderer.Render(scene, options with { Contrast = 100, Saturation = 100, ScreenOverlay = "none" }, 0, 160, 120)
+                  .Bgra.SequenceEqual(plain), "Neutral picture settings leave the preview unchanged");
+        foreach (var picture in new[] { options with { Contrast = 140 }, options with { Saturation = 0 },
+                                        options with { ScreenOverlay = "scanlines" }, options with { ScreenOverlay = "crt" },
+                                        options with { ScreenOverlay = "curved-crt" }, options with { ScreenOverlay = "lcd" } })
+            check(!renderer.Render(scene, picture, 0, 160, 120).Bgra.SequenceEqual(plain),
+                  $"Preview shows contrast {picture.Contrast}%, saturation {picture.Saturation}%, overlay {picture.ScreenOverlay}");
     }
 }

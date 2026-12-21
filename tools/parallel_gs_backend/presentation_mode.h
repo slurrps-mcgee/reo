@@ -24,6 +24,33 @@ inline uint32_t qualityFlags() {
         sharpen = uint32_t(std::clamp(std::atoi(value), 0, 7));
     return (scaler << 2u) | (sharpen << 29u);
 }
+// present_picture.glsl block (zero = unchanged): contrast %, saturation % + 1, screen overlay
+// (1 scanlines, 2 CRT, 3 curved CRT, 4 LCD grid) and its strength %, from REO_CONTRAST (0.5-1.5),
+// REO_SATURATION (0-2), REO_SCREEN_OVERLAY (none|scanlines|crt|curved-crt|lcd) and
+// REO_OVERLAY_STRENGTH (10-100).
+struct PictureBlock { uint32_t contrast = 0, saturation = 0, overlay = 0, strength = 0; };
+inline PictureBlock pictureBlock() {
+    const auto number = [](const char* name, float minimum, float maximum, float fallback) {
+        const char* value = std::getenv(name);
+        char* end = nullptr;
+        const float parsed = value ? std::strtof(value, &end) : fallback;
+        if (value && (end == value || *end || !(parsed == parsed))) return fallback;
+        return std::clamp(parsed, minimum, maximum);
+    };
+    PictureBlock block;
+    block.contrast = uint32_t(number("REO_CONTRAST", 0.5f, 1.5f, 1.0f) * 100.0f + 0.5f);
+    block.saturation = uint32_t(number("REO_SATURATION", 0.0f, 2.0f, 1.0f) * 100.0f + 0.5f) + 1u;
+    static const char* const overlays[] = {"none", "scanlines", "crt", "curved-crt", "lcd"};
+    if (const char* overlay = std::getenv("REO_SCREEN_OVERLAY"))
+        for (uint32_t i = 1; i < 5; ++i)
+            if (std::strcmp(overlay, overlays[i]) == 0) block.overlay = i;
+    block.strength = uint32_t(number("REO_OVERLAY_STRENGTH", 10.0f, 100.0f, 50.0f) + 0.5f);
+    return block;
+}
+inline const char* pictureOverlayName(uint32_t overlay) {
+    static const char* const names[] = {"none", "scanlines", "crt", "curved-crt", "lcd"};
+    return overlay < 5 ? names[overlay] : "none";
+}
 inline VkPresentModeKHR selectPresentMode(reo::display_sync::Mode mode,
                                           const std::vector<VkPresentModeKHR>& available) {
     const auto has = [&](VkPresentModeKHR candidate) {

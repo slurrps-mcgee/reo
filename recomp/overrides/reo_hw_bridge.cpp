@@ -1288,6 +1288,8 @@ uint16_t pad2TestRoute(uint8_t* rd, double now) {
             return 8;
         if (std::strcmp(e, "network-auto") == 0)
             return 9;
+        if (std::strcmp(e, "quit-game") == 0)
+            return 10;
         fprintf(stderr, "[TEST-ROUTE] invalid REO_TEST_ROUTE=%s; disabled\n", e);
         return 0;
     }();
@@ -1392,7 +1394,15 @@ uint16_t pad2TestRoute(uint8_t* rd, double now) {
 #endif
         )
             button = pad2ButtonBit("START"); // 580110, title prompt
-        else if (target >= 6 && mainMenu && word(front + 0x64u) == 0) {
+        else if (target == 10) {
+            // Main menu > QUIT GAME (reo_main_menu_quit.cpp): down to the last row, then confirm.
+            button = 0;
+            if (mainMenu && word(front + 0x64u) == 0) {
+                const auto cursor = reo_source_instrumentation::bankRead(rd, rd + front + 0xCu);
+                const auto rows = word(front + 0x20Cu);
+                button = pad2ButtonBit(rows > 0 && cursor + 1u >= rows ? "CROSS" : "DOWN");
+            }
+        } else if (target >= 6 && mainMenu && word(front + 0x64u) == 0) {
             const auto cursor = reo_source_instrumentation::bankRead(rd, rd + front + 0xCu);
             button = pad2ButtonBit(cursor == 1 ? "CROSS" : "DOWN");
             if (cursor == 1)

@@ -100,6 +100,15 @@ public sealed partial class Settings {
                                                                                      : "fxaa";
     public int Brightness { get; set; } = 100;
     public double Gamma { get; set; } = 1.0;
+    // Graphics > Picture: contrast 50-150%, saturation 0-200%, a screen overlay drawn over the
+    // game picture (present_picture.glsl) and its strength 10-100%.
+    public static readonly string[] ScreenOverlays = { "none", "scanlines", "crt", "curved-crt", "lcd" };
+    public int Contrast { get; set; } = 100;
+    public int Saturation { get; set; } = 100;
+    public string ScreenOverlay { get; set; } = "none";
+    public int OverlayStrength { get; set; } = 50;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ResolvedScreenOverlay => Array.IndexOf(ScreenOverlays, ScreenOverlay) >= 0 ? ScreenOverlay : "none";
     public bool DualSense { get; set; } = true;
     public bool RumbleEnabled { get; set; } = true;
     public int MasterVolume { get; set; } = 100;
@@ -149,6 +158,10 @@ public sealed partial class Settings {
             settings.Iso = Path.Combine(root, "iso", "Resident Evil - Outbreak (v2.00).iso");
         settings.WindowSize = Math.Clamp(settings.WindowSize, 0, DisplayOptions.Sizes.Length - 1);
         settings.Brightness = Math.Clamp(settings.Brightness, 50, 150);
+        settings.Contrast = Math.Clamp(settings.Contrast, 50, 150);
+        settings.Saturation = Math.Clamp(settings.Saturation, 0, 200);
+        settings.ScreenOverlay = settings.ResolvedScreenOverlay;
+        settings.OverlayStrength = Math.Clamp(settings.OverlayStrength, 10, 100);
         settings.MasterVolume = Math.Clamp(settings.MasterVolume, 0, 100);
         settings.MusicVolume = Math.Clamp(settings.MusicVolume, 0, 100);
         settings.SfxVolume = Math.Clamp(settings.SfxVolume, 0, 100);
