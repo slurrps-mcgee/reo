@@ -26,6 +26,14 @@ libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 libgl-dev libsdl2-dev`, plus the .NET 10 SDK. You also need a working Vulkan driver
 (Mesa RADV/ANV or the NVIDIA proprietary driver) and Python 3.11 or newer.
 
+## From a release package
+
+Each release has `RE-Outbreak-<tag>-Linux-x64.zip`: the project's source at that
+release with the launcher already published in `build-launcher/linux-x64/`. It contains no
+game files. Install the packages listed above, extract the zip, then run `./StartLauncher.sh`
+and continue from step 2 below. The launcher compiles the game from your disc on your
+computer, so the first build needs network access to fetch the pinned dependencies.
+
 ## Build and play from the launcher
 
 1. Build the launcher and its controller bridge:

@@ -184,6 +184,21 @@ internal static class HeadlessChecks {
         Check(window.settings.ResolvedCoopMode=="join"&&Control<Control>("JoinOptions").IsVisible&&!Control<Control>("HostOptions").IsVisible,"Join mode did not reveal its RC1 controls.");
         using(var bitmap=window.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Coop-join.png"));
         Control<RadioButton>("ModeOffline").IsChecked=true;
+        // Patch notes: the sidebar button opens one scrolling window with the embedded notes.
+        var notesButton=Control<Button>("PatchNotesButton");
+        notesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
+        var notes=window.patchNotesWindow;
+        Check(notes is {IsVisible:true}&&notes.Title=="Patch notes","Patch notes button did not open the patch notes window.");
+        notesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
+        Check(window.patchNotesWindow==notes,"Patch notes opened a second window.");
+        var notesScroll=notes!.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s=>s.Name=="PatchNotesScroll");
+        Check(notesScroll!=null&&notesScroll.Extent.Height>notesScroll.Viewport.Height+100,"Patch notes are not shown in a scrolling view.");
+        Check(notes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text?.StartsWith("v"+Updates.DefaultVersion)==true),"Patch notes do not show this version's section.");
+        using(var bitmap=notes.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Patch-notes.png"));
+        notesScroll!.Offset=new Vector(0,notesScroll.Extent.Height);Dispatcher.UIThread.RunJobs();
+        Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
+        notes.Close();Dispatcher.UIThread.RunJobs();
+        Check(window.patchNotesWindow==null,"Closing the patch notes window did not release it.");
         window.ShowPage("Setup");var developer=Control<Expander>("DeveloperFiles");
         Check(developer.IsVisible==!AppLayout.Packaged(window.root),"Developer setup visibility does not match the installation type.");
         if(developer.IsVisible) {

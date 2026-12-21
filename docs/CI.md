@@ -50,24 +50,23 @@ checks, scenario routes and final RC1 package validation remain separate. A gree
 CI run establishes only the coverage above. The existing Linux portable
 foundations workflow remains available for its focused Linux checks.
 
-## Windows releases
+**Linux build script** (`linux-build-script.yml`) runs on pull requests and pushes to
+`develop` and `main` that touch `third_party/patches/`, `tools/linux/`,
+`tools/macos/build.py` or `tools/local_build/`. It runs
+`tools/linux/build.py --deps-only`, which clones the pinned PS2Recomp, paraLLEl-GS,
+Granite, ELFIO and toml11 sources and applies the patch series, so a patch that no
+longer applies or a bad pin fails the pull request. It does not compile the game,
+which needs the player's disc.
 
-A release is published when a maintainer pushes a version tag, or from a manual
-run with **publish** ticked. Merges and branch pushes never create a tag,
+## Releases
+
+Releases are manual only. They are published from a run of **Prepare release** with
+**publish** ticked. Pushing a tag, merging or pushing a branch never creates a tag,
 prerelease or release, and CI never moves an existing tag.
-
-### From a pushed tag
-
-```
-git tag v1.0.20-rc3 <commit>
-git push origin v1.0.20-rc3
-```
-
-The tag push starts **Prepare Windows release** for that commit.
 
 ### From the Actions tab
 
-**Actions → Prepare Windows release → Run workflow**, pick the branch (use `main`
+**Actions → Prepare release → Run workflow**, pick the branch (use `main`
 for a stable release), fill in the version and tick **publish**. The workflow
 packages and checks the selected commit first; only after every check passed does
 it create the tag on that commit and publish the release. Leave **publish** off for
@@ -75,16 +74,18 @@ a dry run that packages and checks but creates nothing.
 
 | Input | Meaning |
 | --- | --- |
-| `tag` | Version, such as `v1.0.20-rc3` or `v1.0.20`. |
+| `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
 | `inputs_release` | Existing published release supplying both verified game kits and the matching dependency source archive. Defaults to `v1.0.20`. |
 | `inputs_repository` | Repository holding `inputs_release`, such as `Ninjacornix/reo`. Empty: this repository (or the `RELEASE_INPUTS_REPOSITORY` variable). A fork without releases of its own reuses its upstream's kits this way. |
-| `notes` | Optional release notes. CI appends the source commit, reused input release and validation limits. |
+| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit, reused input release and validation limits. |
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from
-the default branch; run from the default branch, or push the tag yourself as above.
+the default branch; run from the default branch, or create the tag yourself first
+(`git tag v2.0.0-rc1 <commit>` and push it). A pushed tag starts nothing; the publish run
+accepts an existing tag that names the selected commit.
 
 ### Common rules
 
@@ -103,7 +104,7 @@ complete Windows player ZIP and dependency-source ZIP with checksums, and tests
 the extracted player package. It does not compile owned games or rerun gameplay;
 missing game validation receipts remain pending rather than inheriting old passes.
 
-The publication job runs for a pushed version tag or a manual publish run, after
+The publication job runs only for a run with **publish** ticked, after
 successful packaging and UI checks. It verifies that the tag still names the
 validated commit, uploads to a draft release, verifies all uploaded asset hashes, then
 publishes it. Published release assets are not replaced on reruns; a failed
@@ -111,5 +112,24 @@ upload can leave a draft for manual recovery. The normal token has repository
 write access only in that publication job; an optional `RELEASE_TOKEN` can be
 used instead.
 
-This prepares Windows player releases only. macOS launcher validation and source
-build instructions do not constitute an automated Mac player-package pipeline.
+### Linux and macOS packages
+
+Two more jobs build `RE-Outbreak-<tag>-Linux-x64.zip` (Ubuntu 24.04) and
+`RE-Outbreak-<tag>-macOS-arm64.zip` (`macos-latest`, Apple Silicon) from the same commit,
+with the same tag, version and `main` checks (`release.py package`). These players
+compile the game from their own disc, so each zip is the commit's source tree
+(`git archive`) with the self-contained launcher and its controller bridge published in
+`build-launcher/<runtime>/`, plus a `release.json` naming the tag and commit. They carry
+no game kit and no `distribution.json`, so the launcher treats them as a source checkout.
+Each job unzips its package and runs the launcher's headless UI check from it.
+
+The macOS jobs here and in **Universal launcher** use `macos-latest` (macOS 26 on Apple
+Silicon). On 2026-12-21 the `macos-15` and `macos-26` labels stopped receiving runners on
+this repository (jobs waited 15 minutes and were cancelled without running a step) and
+`macos-14` is retired; `macos-latest` started at once.
+
+The `assemble` job then re-verifies the platform zips and their checksums and adds them to the
+Windows release plan (`release.py attach`); it runs on dry runs too. Publication waits for
+every enabled package. To ship without one platform, disable its job and remove its
+`--platform` from the `assemble` step. The macOS launcher is not notarized, and neither
+job compiles the game or runs gameplay.

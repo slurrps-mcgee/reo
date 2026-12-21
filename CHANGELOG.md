@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## v2.0.0-rc1 prerelease
 
+- **Version 2.0.0** (this prerelease is `v2.0.0-rc1`). Player-facing notes are in [PATCH_NOTES.md](PATCH_NOTES.md).
+- **Patch notes** button in the launcher sidebar, above Check for updates: opens the embedded `PATCH_NOTES.md` in a scrolling window. The release workflow publishes the matching section as the GitHub release notes when no notes are given.
+- **Linux and macOS release packages**: each release now publishes `RE-Outbreak-<tag>-Linux-x64.zip` and `RE-Outbreak-<tag>-macOS-arm64.zip` next to the Windows zip, each with a `.sha256` file. They hold the source at that release with the launcher already built, and compile the game from your own disc (see docs/LINUX.md and docs/MACOS.md). `StartLauncher.sh` starts the Linux launcher.
+- **Releases are manual**: **Actions > Prepare release** (renamed from Prepare Windows release) publishes only from Run workflow with *publish* ticked; pushing a tag publishes nothing. It checks every package, including a headless launcher run from the extracted Linux and macOS zips, before anything is published.
+- CI: macOS jobs (Universal launcher and Prepare release) use `macos-latest`; the `macos-15` and `macos-26` labels stopped receiving runners on this repository and `macos-14` is retired.
+- CI: a **Linux build script** check runs `tools/linux/build.py --deps-only` on pull requests that change the dependency patches or build scripts, so a patch that no longer applies is caught before it reaches a player's build.
 - **Picture options and screen overlays** (Graphics > Picture): **Contrast** and **Saturation** sliders next to Brightness and Gamma, and a **Screen overlay**: None (default), Scanlines, CRT (scanlines and phosphor stripes), Curved CRT (also bends the picture like a tube, with rounded corners) or LCD grid, with an **Overlay strength** slider. The overlay covers the game picture only; the FPS counter, crosshair and in-game settings stay sharp. The live preview shows every setting, and Reset returns them all to neutral.
 - **QUIT GAME on the main menu** (File #1): a sixth row under OPTIONS, drawn in the menu's own style, closes the game cleanly. It takes the place of the PS2's HDD INSTALL row, which the PC version never shows.
 

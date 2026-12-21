@@ -116,6 +116,7 @@
           <compat:Rc1TextBlock x:Name="UpdateState" Classes="Hint CollapseEmpty" FontSize="16" TextWrapping="Wrap" Margin="10,0,0,8" />
           <ProgressBar x:Name="UpdateProgress" Height="4" Minimum="0" Maximum="100" Margin="10,0,0,8" Foreground="{StaticResource Accent}" IsVisible="false" />
           <Button x:Name="UpdateCancel" Click="CancelUpdate" Content="Cancel download" FontSize="16" Margin="0,0,0,8" IsVisible="false" />
+          <Button x:Name="PatchNotesButton" Click="ShowPatchNotes" Content="Patch notes" FontSize="14" HorizontalContentAlignment="Left" Margin="0,0,0,8" ToolTip.Tip="What is new in this version" />
           <Button x:Name="UpdateButton" Click="CheckForUpdates" Content="Check for updates" FontSize="14" HorizontalContentAlignment="Left" ToolTip.Tip="Check GitHub Releases and install a newer Windows package" />
         </StackPanel>
       </Grid>

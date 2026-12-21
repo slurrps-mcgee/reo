@@ -19,7 +19,9 @@ jobs:
         include:
           - os: windows-2025
             rid: win-x64
-          - os: macos-15
+          # macos-latest (macOS 26, Apple Silicon): on this repository the macos-15 and
+          # macos-26 labels stopped receiving runners on 2026-12-21 and macos-14 is retired.
+          - os: macos-latest
             rid: osx-arm64
           - os: ubuntu-24.04
             rid: linux-x64

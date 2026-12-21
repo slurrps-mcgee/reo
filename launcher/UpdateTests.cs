@@ -71,6 +71,16 @@ static class UpdateTests {
             check(Updates.ParseVersion("v0.10.0") > Updates.ParseVersion("v0.2.0"),
                   "Update versions compare numerically");
             Refuses(() => Updates.ParseVersion("v1.0-rc1"), "Unrecognized stable tag refused");
+            string label = Path.Combine(root, "label");
+            Directory.CreateDirectory(label);
+            check(Updates.BuildLabel(label) == Updates.DefaultVersion + "-dev",
+                  "A checkout without release files is labelled a developer build");
+            File.WriteAllText(Path.Combine(label, "release.json"), "{\"releaseTag\":\"v2.0.0-rc1\"}");
+            check(Updates.BuildLabel(label) == "2.0.0-rc1",
+                  "A Linux/macOS release package is labelled with its release tag");
+            File.WriteAllText(Path.Combine(label, "distribution.json"), "{\"releaseTag\":\"v1.0.21\"}");
+            check(Updates.BuildLabel(label) == "1.0.21",
+                  "A Windows package's distribution.json names the build first");
             check(Updates.ReleaseVersion("v1.0.20-rc1") == Updates.ParseVersion("1.0.20"),
                   "Prerelease tags retain the numeric package version");
             foreach (var pair in new[] { ("v1.0.20-rc0", "v1.0.20-rc1"),

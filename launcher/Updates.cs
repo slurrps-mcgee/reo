@@ -25,19 +25,23 @@ public record UpdatePlan(string Work, string Source, string Target, string Versi
 public static partial class Updates {
     public const string Repository = "https://github.com/Ninjacornix/reo";
     public const string LatestApi = "https://api.github.com/repos/Ninjacornix/reo/releases/latest";
-    public const string DefaultVersion = "1.0.21";
-    public const string DisplayName = "1.0.21 RC1";
+    public const string DefaultVersion = "2.0.0";
+    public const string DisplayName = "2.0.0 RC1";
     // The exact build: a release's tag (v1.0.20-rc0 shows as 1.0.20-rc0), or a developer build.
+    // Windows packages carry distribution.json; Linux/macOS release packages, which are
+    // source trees with a prebuilt launcher, carry release.json.
     public static string BuildLabel(string root) {
-        try {
-            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "distribution.json")));
-            var d = doc.RootElement;
-            string tag = d.TryGetProperty("releaseTag", out var t) ? t.GetString() ?? "" : "";
-            if (tag.Length == 0 && d.TryGetProperty("version", out var v))
-                tag = v.GetString() ?? "";
-            if (tag.Length != 0)
-                return tag.TrimStart('v');
-        } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) {
+        foreach (string file in new[] { "distribution.json", "release.json" }) {
+            try {
+                using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, file)));
+                var d = doc.RootElement;
+                string tag = d.TryGetProperty("releaseTag", out var t) ? t.GetString() ?? "" : "";
+                if (tag.Length == 0 && d.TryGetProperty("version", out var v))
+                    tag = v.GetString() ?? "";
+                if (tag.Length != 0)
+                    return tag.TrimStart('v');
+            } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) {
+            }
         }
         return DefaultVersion + "-dev";
     }
