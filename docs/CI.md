@@ -117,13 +117,13 @@ used instead.
 Two more jobs build `RE-Outbreak-<tag>-Linux-x64.zip` (Ubuntu 24.04) and
 `RE-Outbreak-<tag>-macOS-arm64.zip` (`macos-latest`, Apple Silicon) from the same commit,
 with the same tag, version and `main` checks (`release.py package`). These players
-compile the game from their own disc, so each zip holds only the self-contained launcher
-and its controller bridge in `<runtime>/`, an `Outbreak.Launcher` link to it, and
+compile the game from their own disc, so each zip holds only the launcher (published as
+one self-contained file, like Windows) with its controller bridge, and
 `game-source.zip`: the commit's source (`git archive`) without docs, launcher source,
 examples and release tooling. `release.json` names the tag, commit and the archive's
 SHA-256, and marks the launcher root; the launcher unpacks the archive into its data folder
 when the player builds. No game kit and no `distribution.json` are included. Each job
-unzips its package and runs the launcher's headless UI check through the link.
+unzips its package and runs the launcher's headless UI check from it.
 
 **The macOS release job is commented out for now**: it waited a long time for GitHub's
 macOS arm64 runners (GitHub reports capacity constraints) and timed out. To turn it on,

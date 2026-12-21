@@ -486,12 +486,15 @@ class PlatformPackageTests(unittest.TestCase):
                       'LICENSE': 'license\n', 'NOTICE.md': 'notice\n', 'PATCH_NOTES.md': '# Notes\n',
                       'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n'}
         self.commit()
-        self.launcher = self.root / 'launcher-out'
-        (self.launcher / 'Assets').mkdir(parents=True)
-        (self.launcher / 'Assets/font.ttf').write_bytes(b'font')
-        for name in ('Outbreak.Launcher', 'libReo.Platform.so', 'libReo.Platform.dylib'):
-            (self.launcher / name).write_bytes(b'binary')
-        (self.launcher / 'Outbreak.Launcher').chmod(0o755)
+        self.launchers = {}
+        for platform, spec in release.PLATFORMS.items():
+            launcher = self.launchers[platform] = self.root / ('launcher-' + platform)
+            (launcher / 'Assets').mkdir(parents=True)
+            (launcher / 'Assets/font.ttf').write_bytes(b'font')
+            for name in ('Outbreak.Launcher', spec['bridge'], 'LICENSE'):
+                (launcher / name).write_bytes(b'binary')
+            (launcher / 'Outbreak.Launcher').chmod(0o755)
+        self.launcher = self.launchers['linux-x64']
 
     def git(self, *args):
         return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
@@ -518,7 +521,7 @@ class PlatformPackageTests(unittest.TestCase):
 
     def package(self, platform='linux-x64', work='work'):
         with self.env():
-            release.package_platform(self.source, self.root / work, platform, self.launcher)
+            release.package_platform(self.source, self.root / work, platform, self.launchers[platform])
         return self.root / work / release.platform_package_name(self.TAG, platform)
 
     def test_linux_package_holds_the_launcher_build_and_one_game_source_archive(self):
@@ -530,14 +533,12 @@ class PlatformPackageTests(unittest.TestCase):
         prefix = 'RE-Outbreak-v2.0.0-rc1-Linux-x64/'
         with zipfile.ZipFile(package) as archive:
             names = {n[len(prefix):] for n in archive.namelist()}
-            self.assertEqual(names, {'Outbreak.Launcher', 'linux-x64/Outbreak.Launcher', 'linux-x64/Assets/font.ttf',
-                                     'linux-x64/libReo.Platform.so', 'linux-x64/libReo.Platform.dylib',
-                                     'game-source.zip', 'release.json', 'LICENSE', 'NOTICE.md',
-                                     'PATCH_NOTES.md', 'LICENSES/MIT.txt'})
+            self.assertEqual(names, {'Outbreak.Launcher', 'Assets/font.ttf', 'libReo.Platform.so',
+                                     'game-source.zip', 'release.json', 'LICENSE',
+                                     'NOTICE.md', 'PATCH_NOTES.md', 'LICENSES/MIT.txt'})
             mode = lambda name: archive.getinfo(prefix + name).external_attr >> 16
-            self.assertEqual(mode('linux-x64/Outbreak.Launcher') & 0o777, 0o755)
-            self.assertEqual(mode('Outbreak.Launcher') & 0o170000, stat.S_IFLNK)
-            self.assertEqual(archive.read(prefix + 'Outbreak.Launcher'), b'linux-x64/Outbreak.Launcher')
+            self.assertEqual(mode('Outbreak.Launcher') & 0o777, 0o755)
+            self.assertEqual(archive.read(prefix + 'LICENSE'), b'license\n')
             identity = json.loads(archive.read(prefix + 'release.json'))
             game = archive.read(prefix + 'game-source.zip')
         self.assertEqual((identity['releaseTag'], identity['version'], identity['revision'], identity['layout']),
@@ -549,11 +550,10 @@ class PlatformPackageTests(unittest.TestCase):
         self.assertIn('runtime/a.cpp', files)
         self.assertFalse(any(n.startswith(('docs/', 'launcher/')) for n in files))
 
-        extract = self.root / 'extracted'
-        subprocess.run(['unzip', '-q', str(package), '-d', str(extract)], check=True)
-        link = extract / prefix / 'Outbreak.Launcher'
-        self.assertTrue(link.is_symlink())
-        self.assertEqual(link.resolve(), (extract / prefix / 'linux-x64/Outbreak.Launcher').resolve())
+    def test_package_refuses_a_launcher_that_is_not_single_file(self):
+        (self.launcher / 'Avalonia.Base.dll').write_bytes(b'x')
+        with self.assertRaisesRegex(ValueError, 'single file'):
+            self.package()
 
     def test_package_refuses_incomplete_launcher_private_files_and_wrong_version(self):
         (self.launcher / 'libReo.Platform.so').unlink()

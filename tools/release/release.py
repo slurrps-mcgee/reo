@@ -25,8 +25,8 @@ PRIVATE_SUFFIXES = ('.iso', '.elf', '.obj', '.db', '.ps2')
 PRIVATE_NAMES = ('reo_recomp', 'reo_recomp.exe', 'reo_recomp_file2', 'reo_recomp_file2.exe',
                  'reo_launcher_game.exe')
 # Linux and macOS players compile the game from their own disc with tools/<os>/build.py, so
-# their packages hold the published launcher (in a <platform>/ folder, linked as
-# Outbreak.Launcher) and this commit's game source as game-source.zip. They carry no sealed
+# their packages hold the single-file launcher and its controller bridge at the top and this
+# commit's game source as game-source.zip. They carry no sealed
 # kit and no distribution.json, which would switch the launcher to the Windows kit layout.
 PLATFORMS = {
     'linux-x64': {'label': 'Linux-x64', 'bridge': 'libReo.Platform.so', 'start': 'StartLauncher.sh',
@@ -265,23 +265,22 @@ GAME_SOURCE = 'game-source.zip'
 GAME_SOURCE_EXCLUDE = ('docs', 'launcher', 'examples', '.github', 'tools/release', 'tools/ci',
                        'tools/launcher')
 PACKAGE_NOTICES = ('LICENSE', 'NOTICE.md', 'PATCH_NOTES.md')
+# Besides the single-file launcher and its bridge, a published launcher carries these.
+LAUNCHER_EXTRAS = ('Assets/', 'examples/', 'MODDING.md')
 
 
 def verify_platform_package(path, tag, prerelease, source, platform):
     spec = PLATFORMS[platform]
     prefix = platform_package_name(tag, platform)[:-len('.zip')] + '/'
-    launcher = platform + '/'
     with zipfile.ZipFile(path) as archive:
         members = entries(archive)
         if any(not name.startswith(prefix) for name in members):
             raise ValueError('Platform package files must sit in its top folder.')
         names = {name[len(prefix):] for name in members}
-        required = {'release.json', GAME_SOURCE, 'Outbreak.Launcher', launcher + 'Outbreak.Launcher',
-                    launcher + spec['bridge'], *PACKAGE_NOTICES}
+        required = {'release.json', GAME_SOURCE, 'Outbreak.Launcher', spec['bridge'], *PACKAGE_NOTICES}
         if not required <= names:
             raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
-        allowed = ('LICENSES/',  launcher)
-        extra = {n for n in names - required if not n.startswith(allowed)}
+        extra = {n for n in names - required if not n.startswith(('LICENSES/', *LAUNCHER_EXTRAS))}
         if extra:
             raise ValueError('Platform package holds more than the launcher build: ' + ', '.join(sorted(extra)[:8]))
         for name in names:
@@ -290,11 +289,7 @@ def verify_platform_package(path, tag, prerelease, source, platform):
             # The launcher finds its root by these files; release.json is this package's marker.
             if PurePosixPath(name).name in ('distribution.json', 'native-build.json', 'CMakeLists.txt'):
                 raise ValueError('Platform package must not look like a Windows, prebuilt or source layout.')
-        link = members[prefix + 'Outbreak.Launcher']
-        if (link.external_attr >> 16) & 0o170000 != stat.S_IFLNK or \
-                archive.read(link).decode() != launcher + 'Outbreak.Launcher':
-            raise ValueError('Outbreak.Launcher must link to ' + launcher + 'Outbreak.Launcher')
-        if not (members[prefix + launcher + 'Outbreak.Launcher'].external_attr >> 16) & 0o100:
+        if not (members[prefix + 'Outbreak.Launcher'].external_attr >> 16) & 0o100:
             raise ValueError('Platform package launcher is not executable.')
         identity = json.loads(archive.read(prefix + 'release.json'))
         expected = {'format': 1, 'layout': 'launcher-and-game-source', 'platform': platform, 'releaseTag': tag,
@@ -314,8 +309,14 @@ def verify_platform_package(path, tag, prerelease, source, platform):
                 raise ValueError('game-source.zip holds more than the game build needs.')
 
 
+def game_source(root, source, target):
+    """This commit's source without docs, launcher source and release tooling."""
+    run('git', 'archive', '--format=zip', '-9', '-o', str(target), source, '--', '.',
+        *(':!' + path for path in GAME_SOURCE_EXCLUDE), cwd=root)
+
+
 def package_platform(root, work, platform, launcher):
-    """Linux/macOS package: the published launcher and the game source archive at this commit."""
+    """Linux/macOS package: the single-file launcher and the game source archive at this commit."""
     if platform not in PLATFORMS:
         raise ValueError('Unknown platform: ' + platform)
     opts = requested_options()
@@ -325,26 +326,23 @@ def package_platform(root, work, platform, launcher):
     for name in ('Outbreak.Launcher', spec['bridge']):
         if not (launcher / name).is_file():
             raise ValueError('Published launcher is missing ' + name)
+    loose = [p.name for p in launcher.iterdir() if p.suffix in ('.dll', '.so', '.dylib') and p.name != spec['bridge']]
+    if loose:
+        raise ValueError('Publish the launcher as a single file (PublishSingleFile); found ' + ', '.join(sorted(loose)[:4]))
     work.mkdir(parents=True, exist_ok=False)
     name = platform_package_name(opts['tag'], platform)
     prefix = name[:-len('.zip')] + '/'
     game = work / GAME_SOURCE
-    run('git', 'archive', '--format=zip', '-9', '-o', str(game), source, '--', '.',
-        *(':!' + path for path in GAME_SOURCE_EXCLUDE), cwd=root)
+    game_source(root, source, game)
     when = _zip_time(int(run('git', 'show', '-s', '--format=%ct', source, cwd=root)))
     package = work / name
     with zipfile.ZipFile(package, 'x') as archive:
         for path in sorted(launcher.rglob('*')):
             if path.is_symlink() or not (path.is_file() or path.is_dir()):
                 raise ValueError('Published launcher may contain only regular files: ' + str(path))
-            if path.is_file():
-                relative = path.relative_to(launcher).as_posix()
-                zip_member(archive, f'{prefix}{platform}/{relative}', path.read_bytes(),
-                           path.stat().st_mode & 0o111, when)
-        link = zipfile.ZipInfo(prefix + 'Outbreak.Launcher', when)
-        link.create_system = 3
-        link.external_attr = (stat.S_IFLNK | 0o777) << 16
-        archive.writestr(link, f'{platform}/Outbreak.Launcher')
+            relative = path.relative_to(launcher).as_posix()
+            if path.is_file() and relative not in PACKAGE_NOTICES:  # the repository's copies are used
+                zip_member(archive, prefix + relative, path.read_bytes(), path.stat().st_mode & 0o111, when)
         zip_member(archive, prefix + GAME_SOURCE, game.read_bytes(), False, when)
         for notice in PACKAGE_NOTICES:
             zip_member(archive, prefix + notice, (root / notice).read_bytes(), False, when)
@@ -355,7 +353,7 @@ def package_platform(root, work, platform, launcher):
                     'releaseTag': opts['tag'], 'version': opts['version'],
                     'prerelease': opts['prerelease'], 'revision': source,
                     'repository': os.environ['GITHUB_REPOSITORY'],
-                    'launcher': f'{platform}/Outbreak.Launcher', 'gameBuild': spec['build'],
+                    'launcher': 'Outbreak.Launcher', 'gameBuild': spec['build'],
                     'gameSource': GAME_SOURCE, 'gameSourceSha256': sha(game)}
         zip_member(archive, prefix + 'release.json', json.dumps(identity, indent=2) + '\n', False, when)
     game.unlink()

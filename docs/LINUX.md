@@ -31,8 +31,8 @@ libgl-dev libsdl2-dev`, plus the .NET 10 SDK. You also need a working Vulkan dri
 Each release has `RE-Outbreak-<tag>-Linux-x64.zip`. It holds no game files and no
 repository checkout:
 
-- `Outbreak.Launcher`, a link to the launcher in `linux-x64/`
-- `linux-x64/`, the self-contained launcher and its controller bridge
+- `Outbreak.Launcher`, the launcher (one self-contained file)
+- `libReo.Platform.so`, its controller bridge
 - `game-source.zip`, the game source for that release, which the launcher compiles
 - `release.json`, the release identity (and the checksum of `game-source.zip`)
 - the licence notices and `PATCH_NOTES.md`
@@ -40,8 +40,7 @@ repository checkout:
 Install the packages listed above, extract the zip and run `./Outbreak.Launcher`. Import your
 disc and choose **Build game**: the launcher unpacks `game-source.zip` once into
 `~/.local/share/OutbreakRecomp/game-source/` and compiles the game there. The first build
-needs network access to fetch the pinned dependencies. Keep the extracted folder together;
-moving `Outbreak.Launcher` out of it breaks the link.
+needs network access to fetch the pinned dependencies. Keep the extracted files together.
 
 ## Build and play from the launcher
 

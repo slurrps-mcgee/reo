@@ -163,7 +163,8 @@ jobs:
         run: |
           out="$RUNNER_TEMP/launcher-linux-x64"
           dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r linux-x64 --self-contained true \
-            -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+            -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true \
+            /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
           c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
             $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
       - name: Package the launcher with the game source
@@ -173,7 +174,6 @@ jobs:
           work=build-ninja/release-linux
           unzip -q "$work"/RE-Outbreak-*-Linux-x64.zip -d "$work/smoke-package"
           package=$(echo "$work"/smoke-package/RE-Outbreak-*-Linux-x64)
-          test -L "$package/Outbreak.Launcher"
           "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -223,7 +223,7 @@ jobs:
 #       run: |
 #         out="$RUNNER_TEMP/launcher-osx-arm64"
 #         dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 --self-contained true \
-#           -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+#           -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
 #         clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
 #           -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
 #         codesign --force --sign - "$out/libReo.Platform.dylib"
