@@ -50,7 +50,7 @@ checks, scenario routes and final RC1 package validation remain separate. A gree
 CI run establishes only the coverage above. The existing Linux portable
 foundations workflow remains available for its focused Linux checks.
 
-## Windows releases
+## Releases
 
 A release is published when a maintainer pushes a version tag, or from a manual
 run with **publish** ticked. Merges and branch pushes never create a tag,
@@ -63,11 +63,11 @@ git tag v1.0.20-rc3 <commit>
 git push origin v1.0.20-rc3
 ```
 
-The tag push starts **Prepare Windows release** for that commit.
+The tag push starts **Prepare release** for that commit.
 
 ### From the Actions tab
 
-**Actions → Prepare Windows release → Run workflow**, pick the branch (use `main`
+**Actions → Prepare release → Run workflow**, pick the branch (use `main`
 for a stable release), fill in the version and tick **publish**. The workflow
 packages and checks the selected commit first; only after every check passed does
 it create the tag on that commit and publish the release. Leave **publish** off for
@@ -111,5 +111,19 @@ upload can leave a draft for manual recovery. The normal token has repository
 write access only in that publication job; an optional `RELEASE_TOKEN` can be
 used instead.
 
-This prepares Windows player releases only. macOS launcher validation and source
-build instructions do not constitute an automated Mac player-package pipeline.
+### Linux and macOS packages
+
+Two more jobs build `RE-Outbreak-<tag>-Linux-x64.zip` (Ubuntu 24.04) and
+`RE-Outbreak-<tag>-macOS-arm64.zip` (macOS 15, Apple Silicon) from the same commit,
+with the same tag, version and `main` checks (`release.py package`). These players
+compile the game from their own disc, so each zip is the commit's source tree
+(`git archive`) with the self-contained launcher and its controller bridge published in
+`build-launcher/<runtime>/`, plus a `release.json` naming the tag and commit. They carry
+no game kit and no `distribution.json`, so the launcher treats them as a source checkout.
+Each job unzips its package and runs the launcher's headless UI check from it.
+
+The `assemble` job then re-verifies both zips and their checksums and adds them to the
+Windows release plan (`release.py attach`); it runs on dry runs too. Publication waits for
+all three packages. To ship without one platform, disable its job and remove its
+`--platform` from the `assemble` step. The macOS launcher is not notarized, and neither
+job compiles the game or runs gameplay.

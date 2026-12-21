@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -430,6 +431,140 @@ class ReleaseTests(unittest.TestCase):
                 patch.object(release, 'api') as api, self.assertRaisesRegex(ValueError, 'on main'):
             release.prepare(self.root, self.root / 'work')
         api.assert_not_called()
+
+
+@unittest.skipIf(os.name == 'nt', 'Platform packages carry Unix permissions')
+class PlatformPackageTests(unittest.TestCase):
+    TAG = 'v1.0.21-rc3'
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.addCleanup(self.directory.cleanup)
+        self.source = self.root / 'source'
+        self.files = {'CMakeLists.txt': 'project(reo)\n',
+                      'launcher/Updates.cs': 'public const string DefaultVersion = "1.0.21";\n',
+                      'tools/linux/build.py': 'print("build")\n', 'tools/macos/build.py': 'print("build")\n',
+                      'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n'}
+        self.commit()
+        self.launcher = self.root / 'launcher-out'
+        (self.launcher / 'Assets').mkdir(parents=True)
+        (self.launcher / 'Assets/font.ttf').write_bytes(b'font')
+        for name in ('Outbreak.Launcher', 'libReo.Platform.so', 'libReo.Platform.dylib'):
+            (self.launcher / name).write_bytes(b'binary')
+        (self.launcher / 'Outbreak.Launcher').chmod(0o755)
+
+    def git(self, *args):
+        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
+                              cwd=self.source, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, extra=None):
+        for name, text in {**self.files, **(extra or {})}.items():
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        if not (self.source / '.git').exists():
+            self.git('init', '-q')
+        self.git('add', '-A')
+        for name in ('StartLauncher.sh', 'StartOutbreakMac.command'):
+            self.git('update-index', '--chmod=+x', name)
+        self.git('commit', '-q', '-m', 'fixture')
+        self.sha = self.git('rev-parse', 'HEAD')
+
+    def env(self, **extra):
+        return patch.dict(os.environ, {'GITHUB_EVENT_NAME': 'workflow_dispatch', 'RELEASE_TAG': self.TAG,
+                                       'PRERELEASE': 'true', 'PUBLISH': 'true', 'GITHUB_SHA': self.sha,
+                                       'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_REF': 'refs/heads/dev',
+                                       **extra})
+
+    def package(self, platform='linux-x64', work='work'):
+        with self.env():
+            release.package_platform(self.source, self.root / work, platform, self.launcher)
+        return self.root / work / release.platform_package_name(self.TAG, platform)
+
+    def test_linux_package_is_a_source_checkout_with_the_launcher_inside(self):
+        package = self.package()
+        self.assertEqual(package.name, 'RE-Outbreak-v1.0.21-rc3-Linux-x64.zip')
+        self.assertEqual((package.parent / (package.name + '.sha256')).read_text(),
+                         release.sha(package) + '  ' + package.name + '\n')
+        self.assertFalse((package.parent / 'source.tar').exists())
+        prefix = 'RE-Outbreak-v1.0.21-rc3-Linux-x64/'
+        with zipfile.ZipFile(package) as archive:
+            names = set(archive.namelist())
+            self.assertIn(prefix + 'tools/linux/build.py', names)
+            self.assertIn(prefix + 'build-launcher/linux-x64/Assets/font.ttf', names)
+            self.assertNotIn(prefix + 'build-launcher/linux-x64/distribution.json', names)
+            mode = lambda name: archive.getinfo(prefix + name).external_attr >> 16
+            self.assertEqual(mode('StartLauncher.sh') & 0o777, 0o755)
+            self.assertEqual(mode('build-launcher/linux-x64/Outbreak.Launcher') & 0o777, 0o755)
+            self.assertEqual(mode('CMakeLists.txt') & 0o777, 0o644)
+            identity = json.loads(archive.read(prefix + 'release.json'))
+        self.assertEqual((identity['releaseTag'], identity['version'], identity['revision'], identity['layout']),
+                         (self.TAG, '1.0.21', self.sha, 'source-build'))
+
+    def test_package_refuses_incomplete_launcher_private_files_and_wrong_version(self):
+        (self.launcher / 'libReo.Platform.so').unlink()
+        with self.assertRaisesRegex(ValueError, 'missing libReo.Platform.so'):
+            self.package()
+        with self.env(GITHUB_SHA='f' * 40), self.assertRaisesRegex(ValueError, 'dispatched commit'):
+            release.package_platform(self.source, self.root / 'w', 'osx-arm64', self.launcher)
+        with self.env(RELEASE_TAG='v1.0.22-rc1'), self.assertRaisesRegex(ValueError, 'DefaultVersion'):
+            release.package_platform(self.source, self.root / 'w', 'osx-arm64', self.launcher)
+        self.commit({'recomp/disc.iso': 'private'})
+        with self.assertRaisesRegex(ValueError, 'Private game content'):
+            self.package('osx-arm64')
+
+    def make_plan(self, work):
+        (work / 'assets').mkdir(parents=True)
+        (work / 'assets/player.zip').write_bytes(b'windows')
+        plan = release.options(self.TAG, True, 'publish')
+        plan.update(source=self.sha, repository='owner/repo',
+                    assets=[{'name': 'player.zip', 'sha256': release.sha(work / 'assets/player.zip')}])
+        release.write_json(work / 'release-plan.json', plan)
+        (work / 'release-notes.md').write_text('Notes\n')
+
+    def test_attach_adds_verified_packages_to_the_release_plan(self):
+        extra = self.root / 'extra'
+        extra.mkdir()
+        for platform in release.PLATFORMS:
+            package = self.package(platform, 'work-' + platform)
+            for path in (package, package.parent / (package.name + '.sha256')):
+                path.rename(extra / path.name)
+        work = self.root / 'release'
+        self.make_plan(work)
+        with self.env():
+            release.attach(work, extra, ['linux-x64', 'osx-arm64'])
+            plan = release.verified_plan(work)
+        self.assertEqual([a['name'] for a in plan['assets']],
+                         ['RE-Outbreak-v1.0.21-rc3-Linux-x64.zip', 'RE-Outbreak-v1.0.21-rc3-Linux-x64.zip.sha256',
+                          'RE-Outbreak-v1.0.21-rc3-macOS-arm64.zip', 'RE-Outbreak-v1.0.21-rc3-macOS-arm64.zip.sha256',
+                          'player.zip'])
+        self.assertIn('Linux x64 and macOS', (work / 'release-notes.md').read_text())
+
+    def test_attach_refuses_missing_extra_tampered_and_foreign_packages(self):
+        package = self.package()
+        checksum = package.parent / (package.name + '.sha256')
+        work = self.root / 'release'
+        self.make_plan(work)
+        with self.env(), self.assertRaisesRegex(ValueError, 'Missing platform package'):
+            release.attach(work, package.parent, ['linux-x64', 'osx-arm64'])
+        with self.env(), self.assertRaisesRegex(ValueError, 'Unexpected platform release files'):
+            release.attach(work, package.parent, [])
+        (package.parent / 'leftover.txt').write_text('x')
+        with self.env(), self.assertRaisesRegex(ValueError, 'Unexpected platform release files'):
+            release.attach(work, package.parent, ['linux-x64'])
+        (package.parent / 'leftover.txt').unlink()
+        with zipfile.ZipFile(package, 'a') as archive:
+            archive.writestr('RE-Outbreak-v1.0.21-rc3-Linux-x64/extra.txt', 'tampered')
+        with self.env(), self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+            release.attach(work, package.parent, ['linux-x64'])
+        checksum.write_text(release.sha(package) + '  ' + package.name + '\n')
+        plan = json.loads((work / 'release-plan.json').read_text())
+        plan['source'] = 'e' * 40
+        release.write_json(work / 'release-plan.json', plan)
+        with self.env(GITHUB_SHA='e' * 40), self.assertRaisesRegex(ValueError, 'identity mismatch'):
+            release.attach(work, package.parent, ['linux-x64'])
+        self.assertEqual(sorted(p.name for p in (work / 'assets').iterdir()), ['player.zip'])
 
 
 if __name__ == '__main__':

@@ -18,7 +18,7 @@ online work, and make the game playable on Linux.
 - **Camera mode** (Controls > Camera) is one box: Fixed, Third person, First person. It replaces a
   switch and a view box. The old `Enabled` and `View` settings are still read and written, so
   saved settings keep their choice; `Mode` is computed and not saved.
-- **Manual releases**: *Prepare Windows release* can publish from **Run workflow** with *publish*
+- **Manual releases**: *Prepare release* can publish from **Run workflow** with *publish*
   ticked. It creates the version tag and never moves an existing one. Game build kits can come
   from another repository's release (`inputs_repository`). See [../CI.md](../CI.md).
 - **Linux build of File #1**: `tools/linux/build.py` follows the macOS developer build (same pins,

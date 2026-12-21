@@ -1,4 +1,5 @@
-"""Package verified existing game inputs; publish for a pushed version tag or a manual publish run."""
+"""Package verified existing game inputs and the Linux/macOS source-build packages;
+publish for a pushed version tag or a manual publish run."""
 import argparse
 import hashlib
 import io
@@ -7,7 +8,10 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
+import tarfile
+import time
 import zipfile
 
 
@@ -18,6 +22,20 @@ GAME_INPUTS = ('game/', 'media/', 'network/', 'runtime/', 'recomp/', 'src/',
                'tools/vu_whole_aot/', 'tools/elf_analyze/')
 REPOSITORY = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}'
 TAG = r'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?'
+PRIVATE_SUFFIXES = ('.iso', '.elf', '.obj', '.db', '.ps2')
+PRIVATE_NAMES = ('reo_recomp', 'reo_recomp.exe', 'reo_recomp_file2', 'reo_recomp_file2.exe',
+                 'reo_launcher_game.exe')
+# Linux and macOS players compile the game from their own disc with tools/<os>/build.py, so
+# their packages hold this commit's source tree with the launcher published inside it, laid
+# out like a source checkout. They carry no sealed kit and no distribution.json, which would
+# switch the launcher to the Windows kit layout.
+PLATFORMS = {
+    'linux-x64': {'label': 'Linux-x64', 'bridge': 'libReo.Platform.so', 'start': 'StartLauncher.sh',
+                  'build': 'tools/linux/build.py', 'name': 'Linux x64'},
+    'osx-arm64': {'label': 'macOS-arm64', 'bridge': 'libReo.Platform.dylib',
+                  'start': 'StartOutbreakMac.command', 'build': 'tools/macos/build.py',
+                  'name': 'macOS (Apple Silicon)'},
+}
 
 
 def run(*args, cwd=None, input=None):
@@ -210,12 +228,8 @@ def verify_package(path, tag=None, prerelease=None, source=None):
         return distribution
 
 
-def prepare(root, work):
-    opts = requested_options()
-    repo, seed = os.environ['GITHUB_REPOSITORY'], os.environ['INPUTS_RELEASE']
-    if not re.fullmatch(TAG, seed):
-        raise ValueError('Select an existing versioned release for the game input kits.')
-    inputs_repo = inputs_repository()
+def release_source(root, opts):
+    """The dispatched commit, refused unless it may carry this version (every platform job)."""
     source = run('git', 'rev-parse', 'HEAD', cwd=root)
     if source != os.environ['GITHUB_SHA']:
         raise ValueError('Checkout does not match the dispatched commit.')
@@ -230,6 +244,154 @@ def prepare(root, work):
     version_source = (root / 'launcher/Updates.cs').read_text(encoding='utf-8-sig')
     if not re.search(r'DefaultVersion\s*=\s*"' + re.escape(opts['version']) + '"', version_source):
         raise ValueError('Commit the matching launcher DefaultVersion before preparing this version.')
+    return source
+
+
+def private_member(name):
+    path = PurePosixPath(name)
+    return path.suffix.lower() in PRIVATE_SUFFIXES or path.name.lower() in PRIVATE_NAMES
+
+
+def platform_package_name(tag, platform):
+    return f'RE-Outbreak-{tag}-{PLATFORMS[platform]["label"]}.zip'
+
+
+def zip_member(archive, name, data, executable, date_time):
+    info = zipfile.ZipInfo(name, date_time)
+    info.create_system = 3  # Unix, so unzip and Archive Utility restore the permissions.
+    info.external_attr = (stat.S_IFREG | (0o755 if executable else 0o644)) << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    archive.writestr(info, data, compresslevel=9)
+
+
+def verify_platform_package(path, tag, prerelease, source, platform):
+    spec = PLATFORMS[platform]
+    prefix = platform_package_name(tag, platform)[:-len('.zip')] + '/'
+    launcher = f'build-launcher/{platform}/'
+    with zipfile.ZipFile(path) as archive:
+        members = entries(archive)
+        if any(not name.startswith(prefix) for name in members):
+            raise ValueError('Platform package files must sit in its top folder.')
+        names = {name[len(prefix):] for name in members}
+        required = {'CMakeLists.txt', 'release.json', spec['build'], spec['start'],
+                    launcher + 'Outbreak.Launcher', launcher + spec['bridge']}
+        if not required <= names:
+            raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
+        for name in names:
+            if private_member(name):
+                raise ValueError('Private game content in platform package: ' + name)
+            # The launcher finds its root by these files; only the source tree's root may have them.
+            if PurePosixPath(name).name in ('distribution.json', 'native-build.json'):
+                raise ValueError('Platform package must not look like a Windows or prebuilt game layout.')
+        for name in (spec['start'], launcher + 'Outbreak.Launcher'):
+            if not (members[prefix + name].external_attr >> 16) & 0o100:
+                raise ValueError('Platform package start file is not executable: ' + name)
+        identity = json.loads(archive.read(prefix + 'release.json'))
+        expected = {'format': 1, 'layout': 'source-build', 'platform': platform, 'releaseTag': tag,
+                    'version': options(tag, prerelease, 'validate-only')['version'],
+                    'prerelease': prerelease, 'revision': source}
+        if any(identity.get(key) != value for key, value in expected.items()):
+            raise ValueError('Platform package release identity mismatch.')
+
+
+def package_platform(root, work, platform, launcher):
+    """Linux/macOS package: the source tree at this commit and the published launcher."""
+    if platform not in PLATFORMS:
+        raise ValueError('Unknown platform: ' + platform)
+    opts = requested_options()
+    source = release_source(root, opts)
+    spec = PLATFORMS[platform]
+    launcher = launcher.resolve()
+    for name in ('Outbreak.Launcher', spec['bridge']):
+        if not (launcher / name).is_file():
+            raise ValueError('Published launcher is missing ' + name)
+    work.mkdir(parents=True, exist_ok=False)
+    name = platform_package_name(opts['tag'], platform)
+    prefix = name[:-len('.zip')] + '/'
+    tree = work / 'source.tar'
+    run('git', 'archive', '--format=tar', '-o', str(tree), source, cwd=root)
+    package = work / name
+    with zipfile.ZipFile(package, 'x') as archive, tarfile.open(tree) as members:
+        stamp = None
+        for member in members:
+            if member.isdir():
+                continue  # Empty folders (the PS2Recomp submodule) are created by the build.
+            if not member.isfile():
+                raise ValueError('Source tree may contain only regular files: ' + member.name)
+            if member.name.startswith('build-launcher/'):
+                raise ValueError('Source tree already has a build-launcher folder.')
+            stamp = stamp or member.mtime
+            data = members.extractfile(member).read()
+            zip_member(archive, prefix + member.name, data, member.mode & 0o111,
+                       _zip_time(member.mtime))
+        when = _zip_time(stamp or 0)
+        for path in sorted(launcher.rglob('*')):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError('Published launcher may contain only regular files: ' + str(path))
+            if path.is_file():
+                relative = path.relative_to(launcher).as_posix()
+                zip_member(archive, f'{prefix}build-launcher/{platform}/{relative}', path.read_bytes(),
+                           path.stat().st_mode & 0o111, when)
+        identity = {'format': 1, 'layout': 'source-build', 'platform': platform,
+                    'releaseTag': opts['tag'], 'version': opts['version'],
+                    'prerelease': opts['prerelease'], 'revision': source,
+                    'repository': os.environ['GITHUB_REPOSITORY'],
+                    'launcher': f'build-launcher/{platform}/Outbreak.Launcher', 'gameBuild': spec['build']}
+        zip_member(archive, prefix + 'release.json', json.dumps(identity, indent=2) + '\n', False, when)
+    tree.unlink()
+    verify_platform_package(package, opts['tag'], opts['prerelease'], source, platform)
+    (work / (name + '.sha256')).write_text(sha(package) + '  ' + name + '\n', encoding='ascii')
+    print(json.dumps({'package': name, 'sha256': sha(package), 'source': source}))
+
+
+def _zip_time(seconds):
+    return time.gmtime(max(seconds, 315532800))[:6]  # ZIP cannot store dates before 1980.
+
+
+def attach(work, extra, platforms):
+    """Add the Linux/macOS packages, re-verified, to the Windows release plan."""
+    opts = verified_plan(work)
+    assets = work / 'assets'
+    expected = set()
+    names = []
+    for platform in platforms:
+        if platform not in PLATFORMS:
+            raise ValueError('Unknown platform: ' + platform)
+        name = platform_package_name(opts['tag'], platform)
+        package = extra / name
+        checksum = extra / (name + '.sha256')
+        if not package.is_file() or not checksum.is_file():
+            raise ValueError('Missing platform package: ' + name)
+        if checksum.read_text(encoding='ascii') != sha(package) + '  ' + name + '\n':
+            raise ValueError('Platform package checksum mismatch: ' + name)
+        verify_platform_package(package, opts['tag'], opts['prerelease'], opts['source'], platform)
+        expected |= {name, name + '.sha256'}
+        names.append(PLATFORMS[platform]['name'])
+    found = {p.name for p in extra.iterdir()} if extra.is_dir() else set()
+    if found != expected:
+        raise ValueError('Unexpected platform release files: ' + ', '.join(sorted(found ^ expected)))
+    for name in sorted(expected):
+        if (assets / name).exists():
+            raise ValueError('Release asset already exists: ' + name)
+        shutil.copyfile(extra / name, assets / name)
+    opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
+    opts['platforms'] = ['win-x64', *platforms]
+    write_json(work / 'release-plan.json', opts)
+    if names:
+        with (work / 'release-notes.md').open('a', encoding='utf-8') as notes:
+            notes.write(f'\n{" and ".join(names)} packages hold the source at this commit with a prebuilt '
+                        'launcher. They compile the game from your own disc on your computer '
+                        '(see docs/LINUX.md and docs/MACOS.md); no game build is included.\n')
+    print(json.dumps({'assets': [a['name'] for a in opts['assets']]}))
+
+
+def prepare(root, work):
+    opts = requested_options()
+    repo, seed = os.environ['GITHUB_REPOSITORY'], os.environ['INPUTS_RELEASE']
+    if not re.fullmatch(TAG, seed):
+        raise ValueError('Select an existing versioned release for the game input kits.')
+    inputs_repo = inputs_repository()
+    source = release_source(root, opts)
     seed_ref = 'refs/tags/' + seed
     if inputs_repo != repo:
         # Another repository's tag is fetched into its own namespace so it can never
@@ -379,12 +541,24 @@ def publish(work):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('prepare', 'finalize', 'tag', 'publish'))
+    parser.add_argument('command', choices=('prepare', 'package', 'finalize', 'attach', 'tag', 'publish'))
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--root', type=Path, default=Path.cwd())
+    parser.add_argument('--platform', action='append', default=[],
+                        help='package: the platform to package; attach: a platform package to require')
+    parser.add_argument('--launcher', type=Path, help='package: the published launcher folder')
+    parser.add_argument('--from', dest='extra', type=Path, help='attach: folder of platform packages')
     args = parser.parse_args()
     if args.command == 'prepare':
         prepare(args.root.resolve(), args.work.resolve())
+    elif args.command == 'package':
+        if len(args.platform) != 1 or args.launcher is None:
+            parser.error('package needs one --platform and --launcher')
+        package_platform(args.root.resolve(), args.work.resolve(), args.platform[0], args.launcher)
+    elif args.command == 'attach':
+        if args.extra is None:
+            parser.error('attach needs --from')
+        attach(args.work.resolve(), args.extra.resolve(), args.platform)
     elif args.command == 'finalize':
         finalize(args.work.resolve())
     elif args.command == 'tag':
