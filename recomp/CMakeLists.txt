@@ -136,7 +136,7 @@ if(REO_BUILD_GPU_GS)
 
         get_filename_component(_stem "${_entry}" NAME)
 
-        if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW)
             list(APPEND _reo_gpu_libraries "${REO_PARALLEL_GS_BUILD}/parallel-gs/${_part}/lib${_stem}.a")
         else()
             list(APPEND _reo_gpu_libraries "${REO_PARALLEL_GS_BUILD}/parallel-gs/${_part}/Release/${_stem}.lib")
@@ -414,6 +414,8 @@ if(APPLE)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoMacOS.cmake")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoLinux.cmake")
+elseif(WIN32 AND MINGW)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoWindowsMinGW.cmake")
 endif()
 
 if(WIN32)
@@ -936,14 +938,23 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         target_sources(${TARGET_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../network/native/snap_iop_transport.cpp")
         set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
+    elseif(MINGW)
+        target_compile_options(${TARGET_NAME} PRIVATE ${REO_MINGW_GAME_OPTIONS})
+        set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
+            APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     endif()
 
-    # Linux modern camera: the room camera, analog control and input owners with the
-    # game/native archives they call (Windows release kits add the same units).
-    if(REO_LINUX_NATIVE_DIR AND GAME_DEFINE STREQUAL "REO_GAME_FILE1")
-        file(GLOB_RECURSE _reo_native_archives "${REO_LINUX_NATIVE_DIR}/*.a")
+    # Modern camera for Linux and the Windows source build: the room camera, analog control
+    # and input owners with the game/native archives they call (Windows release kits add
+    # the same units).
+    set(_reo_native_dir "${REO_LINUX_NATIVE_DIR}")
+    if(NOT _reo_native_dir)
+        set(_reo_native_dir "${REO_WINDOWS_NATIVE_DIR}")
+    endif()
+    if(_reo_native_dir AND GAME_DEFINE STREQUAL "REO_GAME_FILE1")
+        file(GLOB_RECURSE _reo_native_archives "${_reo_native_dir}/*.a")
         if(NOT _reo_native_archives)
-            message(FATAL_ERROR "No game/native archives in ${REO_LINUX_NATIVE_DIR}")
+            message(FATAL_ERROR "No game/native archives in ${_reo_native_dir}")
         endif()
         set(_reo_camera_sources
             overrides/native_camera/room_camera_adapter.cpp
