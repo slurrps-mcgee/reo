@@ -1,6 +1,6 @@
 name: Prepare release
-# Builds RE-Outbreak-<tag>-Windows-x64.zip, -Linux-x64.zip and -macOS-arm64.zip and
-# publishes them, with checksums, to one GitHub release.
+# Builds RE-Outbreak-<tag>-Windows-x64.zip and -Linux-x64.zip (-macOS-arm64.zip is
+# disabled, see package-macos) and publishes them, with checksums, to one GitHub release.
 # Windows: the player package with the sealed File #1/#2 game input kits.
 # Linux/macOS: this commit's source tree with the launcher published inside it; the
 # player compiles the game from their own disc (tools/linux|macos/build.py).
@@ -194,64 +194,67 @@ jobs:
             build-ninja/release-linux/smoke.log
           if-no-files-found: warn
 
-  package-macos:
-    runs-on: macos-15
-    timeout-minutes: 30
-    env:
-      RELEASE_TAG: ${{ inputs.tag }}
-      PRERELEASE: ${{ inputs.prerelease }}
-      PUBLISH: ${{ inputs.publish }}
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      DOTNET_NOLOGO: '1'
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          dotnet-version: '10.0.400'
-      - name: Publish the launcher and its controller bridge
-        run: |
-          out="$RUNNER_TEMP/launcher-osx-arm64"
-          dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 --self-contained true \
-            -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
-          clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
-            -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
-          codesign --force --sign - "$out/libReo.Platform.dylib"
-      - name: Package the source tree with the launcher
-        run: python -B tools/release/release.py package --platform osx-arm64 --launcher "$RUNNER_TEMP/launcher-osx-arm64" --work build-ninja/release-macos
-      - name: Test the extracted package
-        run: |
-          work=build-ninja/release-macos
-          ditto -x -k "$work"/RE-Outbreak-*-macOS-arm64.zip "$work/smoke-package"
-          package=$(echo "$work"/smoke-package/RE-Outbreak-*-macOS-arm64)
-          "$package/build-launcher/osx-arm64/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: prepared-release-macos
-          path: |
-            build-ninja/release-macos/*.zip
-            build-ninja/release-macos/*.zip.sha256
-          retention-days: 14
-          compression-level: 0
-          if-no-files-found: error
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: release-check-reports-macos
-          path: |
-            build-ninja/release-macos/smoke-report/
-            build-ninja/release-macos/smoke.log
-          if-no-files-found: warn
+  # macOS is disabled: on this repository the macos-15 job never got a runner (cancelled
+  # after 15 minutes with no steps, run 50893871339). To turn it back on, uncomment this
+  # job, add package-macos to assemble's needs and --platform osx-arm64 to its attach step.
+# package-macos:
+#   runs-on: macos-15
+#   timeout-minutes: 30
+#   env:
+#     RELEASE_TAG: ${{ inputs.tag }}
+#     PRERELEASE: ${{ inputs.prerelease }}
+#     PUBLISH: ${{ inputs.publish }}
+#     DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+#     DOTNET_NOLOGO: '1'
+#   steps:
+#     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+#       with:
+#         ref: ${{ github.sha }}
+#         fetch-depth: 0
+#         persist-credentials: false
+#     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+#       with:
+#         python-version: '3.12'
+#     - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+#       with:
+#         dotnet-version: '10.0.400'
+#     - name: Publish the launcher and its controller bridge
+#       run: |
+#         out="$RUNNER_TEMP/launcher-osx-arm64"
+#         dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 --self-contained true \
+#           -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+#         clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
+#           -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
+#         codesign --force --sign - "$out/libReo.Platform.dylib"
+#     - name: Package the source tree with the launcher
+#       run: python -B tools/release/release.py package --platform osx-arm64 --launcher "$RUNNER_TEMP/launcher-osx-arm64" --work build-ninja/release-macos
+#     - name: Test the extracted package
+#       run: |
+#         work=build-ninja/release-macos
+#         ditto -x -k "$work"/RE-Outbreak-*-macOS-arm64.zip "$work/smoke-package"
+#         package=$(echo "$work"/smoke-package/RE-Outbreak-*-macOS-arm64)
+#         "$package/build-launcher/osx-arm64/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+#     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+#       with:
+#         name: prepared-release-macos
+#         path: |
+#           build-ninja/release-macos/*.zip
+#           build-ninja/release-macos/*.zip.sha256
+#         retention-days: 14
+#         compression-level: 0
+#         if-no-files-found: error
+#     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+#       if: always()
+#       with:
+#         name: release-check-reports-macos
+#         path: |
+#           build-ninja/release-macos/smoke-report/
+#           build-ninja/release-macos/smoke.log
+#         if-no-files-found: warn
 
   assemble:
     # Runs on dry runs too, so a validate-only run checks the complete asset set.
-    needs: [package, package-linux, package-macos]
+    needs: [package, package-linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -267,11 +270,11 @@ jobs:
           pattern: prepared-release-*
           path: build-ninja/platform-packages
           merge-multiple: true
-      - name: Verify and add the Linux and macOS packages
+      - name: Verify and add the Linux package
         # Each --platform is required; drop one here when its job is disabled above.
         run: >-
           python -B tools/release/release.py attach --work build-ninja/prepared-release
-          --from build-ninja/platform-packages --platform linux-x64 --platform osx-arm64
+          --from build-ninja/platform-packages --platform linux-x64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-assets

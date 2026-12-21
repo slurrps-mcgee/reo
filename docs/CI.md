@@ -122,8 +122,13 @@ compile the game from their own disc, so each zip is the commit's source tree
 no game kit and no `distribution.json`, so the launcher treats them as a source checkout.
 Each job unzips its package and runs the launcher's headless UI check from it.
 
-The `assemble` job then re-verifies both zips and their checksums and adds them to the
+**The macOS job is currently commented out**: on this repository its `macos-15` job
+never received a runner and was cancelled after 15 minutes without running a step. To
+turn it on, uncomment `package-macos`, add it to `assemble`'s `needs` and add
+`--platform osx-arm64` to the attach step.
+
+The `assemble` job then re-verifies the platform zips and their checksums and adds them to the
 Windows release plan (`release.py attach`); it runs on dry runs too. Publication waits for
-all three packages. To ship without one platform, disable its job and remove its
+every enabled package. To ship without one platform, disable its job and remove its
 `--platform` from the `assemble` step. The macOS launcher is not notarized, and neither
 job compiles the game or runs gameplay.
