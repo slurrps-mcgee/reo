@@ -166,14 +166,15 @@ jobs:
             -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
           c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
             $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
-      - name: Package the source tree with the launcher
+      - name: Package the launcher with the game source
         run: python -B tools/release/release.py package --platform linux-x64 --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/release-linux
       - name: Test the extracted package
         run: |
           work=build-ninja/release-linux
           unzip -q "$work"/RE-Outbreak-*-Linux-x64.zip -d "$work/smoke-package"
           package=$(echo "$work"/smoke-package/RE-Outbreak-*-Linux-x64)
-          "$package/StartLauncher.sh" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+          test -L "$package/Outbreak.Launcher"
+          "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prepared-release-linux
@@ -226,14 +227,14 @@ jobs:
 #         clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
 #           -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
 #         codesign --force --sign - "$out/libReo.Platform.dylib"
-#     - name: Package the source tree with the launcher
+#     - name: Package the launcher with the game source
 #       run: python -B tools/release/release.py package --platform osx-arm64 --launcher "$RUNNER_TEMP/launcher-osx-arm64" --work build-ninja/release-macos
 #     - name: Test the extracted package
 #       run: |
 #         work=build-ninja/release-macos
 #         ditto -x -k "$work"/RE-Outbreak-*-macOS-arm64.zip "$work/smoke-package"
 #         package=$(echo "$work"/smoke-package/RE-Outbreak-*-macOS-arm64)
-#         "$package/build-launcher/osx-arm64/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+#         "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
 #     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
 #       with:
 #         name: prepared-release-macos

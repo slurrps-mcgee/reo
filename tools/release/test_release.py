@@ -1,5 +1,6 @@
 import hashlib
 import io
+import stat
 import json
 import os
 from pathlib import Path
@@ -481,7 +482,9 @@ class PlatformPackageTests(unittest.TestCase):
         self.files = {'CMakeLists.txt': 'project(reo)\n',
                       'launcher/Updates.cs': 'public const string DefaultVersion = "2.0.0";\n',
                       'tools/linux/build.py': 'print("build")\n', 'tools/macos/build.py': 'print("build")\n',
-                      'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n'}
+                      'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n',
+                      'LICENSE': 'license\n', 'NOTICE.md': 'notice\n', 'PATCH_NOTES.md': '# Notes\n',
+                      'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n'}
         self.commit()
         self.launcher = self.root / 'launcher-out'
         (self.launcher / 'Assets').mkdir(parents=True)
@@ -518,25 +521,39 @@ class PlatformPackageTests(unittest.TestCase):
             release.package_platform(self.source, self.root / work, platform, self.launcher)
         return self.root / work / release.platform_package_name(self.TAG, platform)
 
-    def test_linux_package_is_a_source_checkout_with_the_launcher_inside(self):
+    def test_linux_package_holds_the_launcher_build_and_one_game_source_archive(self):
         package = self.package()
         self.assertEqual(package.name, 'RE-Outbreak-v2.0.0-rc1-Linux-x64.zip')
         self.assertEqual((package.parent / (package.name + '.sha256')).read_text(),
                          release.sha(package) + '  ' + package.name + '\n')
-        self.assertFalse((package.parent / 'source.tar').exists())
+        self.assertFalse((package.parent / 'game-source.zip').exists())
         prefix = 'RE-Outbreak-v2.0.0-rc1-Linux-x64/'
         with zipfile.ZipFile(package) as archive:
-            names = set(archive.namelist())
-            self.assertIn(prefix + 'tools/linux/build.py', names)
-            self.assertIn(prefix + 'build-launcher/linux-x64/Assets/font.ttf', names)
-            self.assertNotIn(prefix + 'build-launcher/linux-x64/distribution.json', names)
+            names = {n[len(prefix):] for n in archive.namelist()}
+            self.assertEqual(names, {'Outbreak.Launcher', 'linux-x64/Outbreak.Launcher', 'linux-x64/Assets/font.ttf',
+                                     'linux-x64/libReo.Platform.so', 'linux-x64/libReo.Platform.dylib',
+                                     'game-source.zip', 'release.json', 'LICENSE', 'NOTICE.md',
+                                     'PATCH_NOTES.md', 'LICENSES/MIT.txt'})
             mode = lambda name: archive.getinfo(prefix + name).external_attr >> 16
-            self.assertEqual(mode('StartLauncher.sh') & 0o777, 0o755)
-            self.assertEqual(mode('build-launcher/linux-x64/Outbreak.Launcher') & 0o777, 0o755)
-            self.assertEqual(mode('CMakeLists.txt') & 0o777, 0o644)
+            self.assertEqual(mode('linux-x64/Outbreak.Launcher') & 0o777, 0o755)
+            self.assertEqual(mode('Outbreak.Launcher') & 0o170000, stat.S_IFLNK)
+            self.assertEqual(archive.read(prefix + 'Outbreak.Launcher'), b'linux-x64/Outbreak.Launcher')
             identity = json.loads(archive.read(prefix + 'release.json'))
+            game = archive.read(prefix + 'game-source.zip')
         self.assertEqual((identity['releaseTag'], identity['version'], identity['revision'], identity['layout']),
-                         (self.TAG, '2.0.0', self.sha, 'source-build'))
+                         (self.TAG, '2.0.0', self.sha, 'launcher-and-game-source'))
+        self.assertEqual(identity['gameSourceSha256'], hashlib.sha256(game).hexdigest())
+        with zipfile.ZipFile(io.BytesIO(game)) as inner:
+            files = {n for n in inner.namelist() if not n.endswith('/')}
+        self.assertIn('tools/linux/build.py', files)
+        self.assertIn('runtime/a.cpp', files)
+        self.assertFalse(any(n.startswith(('docs/', 'launcher/')) for n in files))
+
+        extract = self.root / 'extracted'
+        subprocess.run(['unzip', '-q', str(package), '-d', str(extract)], check=True)
+        link = extract / prefix / 'Outbreak.Launcher'
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), (extract / prefix / 'linux-x64/Outbreak.Launcher').resolve())
 
     def test_package_refuses_incomplete_launcher_private_files_and_wrong_version(self):
         (self.launcher / 'libReo.Platform.so').unlink()
@@ -595,6 +612,14 @@ class PlatformPackageTests(unittest.TestCase):
         with self.env(), self.assertRaisesRegex(ValueError, 'checksum mismatch'):
             release.attach(work, package.parent, ['linux-x64'])
         checksum.write_text(release.sha(package) + '  ' + package.name + '\n')
+        with self.env(), self.assertRaisesRegex(ValueError, 'more than the launcher build'):
+            release.attach(work, package.parent, ['linux-x64'])
+        package.unlink()
+        checksum.unlink()
+        package = self.package(work='work-again')
+        package.rename(checksum.parent / package.name)
+        (package.parent / (package.name + '.sha256')).rename(checksum)
+        package = checksum.parent / package.name
         plan = json.loads((work / 'release-plan.json').read_text())
         plan['source'] = 'e' * 40
         release.write_json(work / 'release-plan.json', plan)

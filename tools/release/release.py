@@ -10,7 +10,6 @@ import re
 import shutil
 import stat
 import subprocess
-import tarfile
 import time
 import zipfile
 
@@ -26,9 +25,9 @@ PRIVATE_SUFFIXES = ('.iso', '.elf', '.obj', '.db', '.ps2')
 PRIVATE_NAMES = ('reo_recomp', 'reo_recomp.exe', 'reo_recomp_file2', 'reo_recomp_file2.exe',
                  'reo_launcher_game.exe')
 # Linux and macOS players compile the game from their own disc with tools/<os>/build.py, so
-# their packages hold this commit's source tree with the launcher published inside it, laid
-# out like a source checkout. They carry no sealed kit and no distribution.json, which would
-# switch the launcher to the Windows kit layout.
+# their packages hold the published launcher (in a <platform>/ folder, linked as
+# Outbreak.Launcher) and this commit's game source as game-source.zip. They carry no sealed
+# kit and no distribution.json, which would switch the launcher to the Windows kit layout.
 PLATFORMS = {
     'linux-x64': {'label': 'Linux-x64', 'bridge': 'libReo.Platform.so', 'start': 'StartLauncher.sh',
                   'build': 'tools/linux/build.py', 'name': 'Linux x64'},
@@ -260,38 +259,63 @@ def zip_member(archive, name, data, executable, date_time):
     archive.writestr(info, data, compresslevel=9)
 
 
+# Linux/macOS packages hold only the built launcher and the game source it compiles from the
+# player's disc. The source is one archive; the launcher unpacks it into its data folder.
+GAME_SOURCE = 'game-source.zip'
+GAME_SOURCE_EXCLUDE = ('docs', 'launcher', 'examples', '.github', 'tools/release', 'tools/ci',
+                       'tools/launcher')
+PACKAGE_NOTICES = ('LICENSE', 'NOTICE.md', 'PATCH_NOTES.md')
+
+
 def verify_platform_package(path, tag, prerelease, source, platform):
     spec = PLATFORMS[platform]
     prefix = platform_package_name(tag, platform)[:-len('.zip')] + '/'
-    launcher = f'build-launcher/{platform}/'
+    launcher = platform + '/'
     with zipfile.ZipFile(path) as archive:
         members = entries(archive)
         if any(not name.startswith(prefix) for name in members):
             raise ValueError('Platform package files must sit in its top folder.')
         names = {name[len(prefix):] for name in members}
-        required = {'CMakeLists.txt', 'release.json', spec['build'], spec['start'],
-                    launcher + 'Outbreak.Launcher', launcher + spec['bridge']}
+        required = {'release.json', GAME_SOURCE, 'Outbreak.Launcher', launcher + 'Outbreak.Launcher',
+                    launcher + spec['bridge'], *PACKAGE_NOTICES}
         if not required <= names:
             raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
+        allowed = ('LICENSES/',  launcher)
+        extra = {n for n in names - required if not n.startswith(allowed)}
+        if extra:
+            raise ValueError('Platform package holds more than the launcher build: ' + ', '.join(sorted(extra)[:8]))
         for name in names:
             if private_member(name):
                 raise ValueError('Private game content in platform package: ' + name)
-            # The launcher finds its root by these files; only the source tree's root may have them.
-            if PurePosixPath(name).name in ('distribution.json', 'native-build.json'):
-                raise ValueError('Platform package must not look like a Windows or prebuilt game layout.')
-        for name in (spec['start'], launcher + 'Outbreak.Launcher'):
-            if not (members[prefix + name].external_attr >> 16) & 0o100:
-                raise ValueError('Platform package start file is not executable: ' + name)
+            # The launcher finds its root by these files; release.json is this package's marker.
+            if PurePosixPath(name).name in ('distribution.json', 'native-build.json', 'CMakeLists.txt'):
+                raise ValueError('Platform package must not look like a Windows, prebuilt or source layout.')
+        link = members[prefix + 'Outbreak.Launcher']
+        if (link.external_attr >> 16) & 0o170000 != stat.S_IFLNK or \
+                archive.read(link).decode() != launcher + 'Outbreak.Launcher':
+            raise ValueError('Outbreak.Launcher must link to ' + launcher + 'Outbreak.Launcher')
+        if not (members[prefix + launcher + 'Outbreak.Launcher'].external_attr >> 16) & 0o100:
+            raise ValueError('Platform package launcher is not executable.')
         identity = json.loads(archive.read(prefix + 'release.json'))
-        expected = {'format': 1, 'layout': 'source-build', 'platform': platform, 'releaseTag': tag,
+        expected = {'format': 1, 'layout': 'launcher-and-game-source', 'platform': platform, 'releaseTag': tag,
                     'version': options(tag, prerelease, 'validate-only')['version'],
-                    'prerelease': prerelease, 'revision': source}
+                    'prerelease': prerelease, 'revision': source,
+                    'gameSourceSha256': hashlib.sha256(archive.read(prefix + GAME_SOURCE)).hexdigest()}
         if any(identity.get(key) != value for key, value in expected.items()):
             raise ValueError('Platform package release identity mismatch.')
+        with zipfile.ZipFile(io.BytesIO(archive.read(prefix + GAME_SOURCE))) as game:
+            inner = {n for n in game.namelist() if not n.endswith('/')}
+            missing = {'CMakeLists.txt', spec['build']} - inner
+            if missing:
+                raise ValueError('game-source.zip is missing ' + ', '.join(sorted(missing)))
+            if any(private_member(n) for n in inner):
+                raise ValueError('Private game content in game-source.zip')
+            if any(n.split('/')[0] in ('docs', 'launcher') for n in inner):
+                raise ValueError('game-source.zip holds more than the game build needs.')
 
 
 def package_platform(root, work, platform, launcher):
-    """Linux/macOS package: the source tree at this commit and the published launcher."""
+    """Linux/macOS package: the published launcher and the game source archive at this commit."""
     if platform not in PLATFORMS:
         raise ValueError('Unknown platform: ' + platform)
     opts = requested_options()
@@ -304,37 +328,37 @@ def package_platform(root, work, platform, launcher):
     work.mkdir(parents=True, exist_ok=False)
     name = platform_package_name(opts['tag'], platform)
     prefix = name[:-len('.zip')] + '/'
-    tree = work / 'source.tar'
-    run('git', 'archive', '--format=tar', '-o', str(tree), source, cwd=root)
+    game = work / GAME_SOURCE
+    run('git', 'archive', '--format=zip', '-9', '-o', str(game), source, '--', '.',
+        *(':!' + path for path in GAME_SOURCE_EXCLUDE), cwd=root)
+    when = _zip_time(int(run('git', 'show', '-s', '--format=%ct', source, cwd=root)))
     package = work / name
-    with zipfile.ZipFile(package, 'x') as archive, tarfile.open(tree) as members:
-        stamp = None
-        for member in members:
-            if member.isdir():
-                continue  # Empty folders (the PS2Recomp submodule) are created by the build.
-            if not member.isfile():
-                raise ValueError('Source tree may contain only regular files: ' + member.name)
-            if member.name.startswith('build-launcher/'):
-                raise ValueError('Source tree already has a build-launcher folder.')
-            stamp = stamp or member.mtime
-            data = members.extractfile(member).read()
-            zip_member(archive, prefix + member.name, data, member.mode & 0o111,
-                       _zip_time(member.mtime))
-        when = _zip_time(stamp or 0)
+    with zipfile.ZipFile(package, 'x') as archive:
         for path in sorted(launcher.rglob('*')):
             if path.is_symlink() or not (path.is_file() or path.is_dir()):
                 raise ValueError('Published launcher may contain only regular files: ' + str(path))
             if path.is_file():
                 relative = path.relative_to(launcher).as_posix()
-                zip_member(archive, f'{prefix}build-launcher/{platform}/{relative}', path.read_bytes(),
+                zip_member(archive, f'{prefix}{platform}/{relative}', path.read_bytes(),
                            path.stat().st_mode & 0o111, when)
-        identity = {'format': 1, 'layout': 'source-build', 'platform': platform,
+        link = zipfile.ZipInfo(prefix + 'Outbreak.Launcher', when)
+        link.create_system = 3
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        archive.writestr(link, f'{platform}/Outbreak.Launcher')
+        zip_member(archive, prefix + GAME_SOURCE, game.read_bytes(), False, when)
+        for notice in PACKAGE_NOTICES:
+            zip_member(archive, prefix + notice, (root / notice).read_bytes(), False, when)
+        for path in sorted((root / 'LICENSES').rglob('*')):
+            if path.is_file():
+                zip_member(archive, prefix + path.relative_to(root).as_posix(), path.read_bytes(), False, when)
+        identity = {'format': 1, 'layout': 'launcher-and-game-source', 'platform': platform,
                     'releaseTag': opts['tag'], 'version': opts['version'],
                     'prerelease': opts['prerelease'], 'revision': source,
                     'repository': os.environ['GITHUB_REPOSITORY'],
-                    'launcher': f'build-launcher/{platform}/Outbreak.Launcher', 'gameBuild': spec['build']}
+                    'launcher': f'{platform}/Outbreak.Launcher', 'gameBuild': spec['build'],
+                    'gameSource': GAME_SOURCE, 'gameSourceSha256': sha(game)}
         zip_member(archive, prefix + 'release.json', json.dumps(identity, indent=2) + '\n', False, when)
-    tree.unlink()
+    game.unlink()
     verify_platform_package(package, opts['tag'], opts['prerelease'], source, platform)
     (work / (name + '.sha256')).write_text(sha(package) + '  ' + name + '\n', encoding='ascii')
     print(json.dumps({'package': name, 'sha256': sha(package), 'source': source}))
@@ -375,9 +399,9 @@ def attach(work, extra, platforms):
     write_json(work / 'release-plan.json', opts)
     if names:
         with (work / 'release-notes.md').open('a', encoding='utf-8') as notes:
-            notes.write(f'\n{" and ".join(names)} packages hold the source at this commit with a prebuilt '
-                        'launcher. They compile the game from your own disc on your computer '
-                        '(see docs/LINUX.md and docs/MACOS.md); no game build is included.\n')
+            notes.write(f'\n{" and ".join(names)} packages hold the launcher and this version's game source. '
+                        'Extract the zip and run Outbreak.Launcher; Import your disc and the launcher '
+                        'compiles the game on your computer (see docs/LINUX.md). No game build is included.\n')
     print(json.dumps({'assets': [a['name'] for a in opts['assets']]}))
 
 
