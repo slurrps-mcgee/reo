@@ -115,6 +115,8 @@ are separate developer downloads.
 - **Cheats:** built-in gameplay toggles and optional compatible PCSX2 data cheats.
 - **Mods:** import and enable packages separately for each game. The bundled File #1 and File #2 Randomizer examples use a fresh seed per solo/host launch; joiners use the host settings.
 
+**Setup guide (?):** the round **?** button beside **Patch notes** at the bottom of the sidebar opens *How to set up the game*: for File #1 and File #2, pick the case, **Choose ISO**, **Build game**, then **Play** (File #2 says it is not available yet where it cannot be built). It opens by itself on the first start, while no disc has been chosen, but not under `--play`, RecompLauncher or a capture run (`Settings.SetupGuideSeen`, `MainWindow.SetupGuide.cs`, text in `SetupGuide.cs`).
+
 **Check for updates** uses this repository's [GitHub Releases](https://github.com/slurrps-mcgee/reo/releases). Release packages on Windows and Linux download, verify and install newer releases, then restart; source checkouts open the release page. The flow is in [the How To Bible](../docs/HOW_TO_BIBLE.md#7-in-launcher-updates).
 
 ## Co-op
@@ -206,6 +208,8 @@ The game executables need the launcher: it imports the disc, applies settings an
 
 - `--play file1` starts File #1; `--play file2` starts File #2.
 - `--play` alone starts the game selected in the launcher.
+
+RecompLauncher also passes the disc, `--play file1 --game=<iso>`: a disc that was moved and chosen again is used from its new place. It sets the game up beforehand with `--prepare --game=<iso>`, which imports the disc and builds the game with no window ([docs/RECOMPLAUNCHER.md](../docs/RECOMPLAUNCHER.md)).
 
 The launcher uses its saved settings, starts the game minimized and closes when the game exits normally. If the game cannot start or exits with an error, the launcher window opens and shows why. Set the game up in the launcher once before using a shortcut.
 

@@ -160,15 +160,25 @@ jobs:
       - name: Controller bridge and headless UI dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libfontconfig1 libegl1 libxkbcommon0
+          sudo apt-get install -y libsdl2-dev libfontconfig1 libegl1 libxkbcommon0 squashfs-tools
       - name: Publish the launcher and its controller bridge
         run: |
           out="$RUNNER_TEMP/launcher-linux-x64"
           dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r linux-x64 --self-contained true \
             -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true \
             /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
-          c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
-            $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
+          # The bridge is built on Ubuntu 22.04 (glibc 2.35), so the package and the AppImage run
+          # on that and every newer Linux (RecompLauncher's portable-build rule).
+          docker run --rm -v "$PWD:/src:ro" -v "$out:/out" -w /src ubuntu:22.04 bash -euc '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends g++ libsdl2-dev >/dev/null
+            c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
+              $(sdl2-config --cflags --libs) -o /out/libReo.Platform.so
+            chown '"$(id -u):$(id -g)"' /out/libReo.Platform.so'
+          newest=$(objdump -T "$out/libReo.Platform.so" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "libReo.Platform.so needs $newest"
+          [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ] ||
+            { echo "::error::libReo.Platform.so needs a glibc newer than 2.35 ($newest)"; exit 1; }
       - name: Package the launcher with the game source
         run: python -B tools/release/release.py package --platform linux-x64 --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/release-linux
       - name: Test the extracted package
@@ -177,6 +187,27 @@ jobs:
           unzip -q "$work"/RE-Outbreak-Enhanced-Linux-x64-*.zip -d "$work/smoke-package"
           package=$(echo "$work"/smoke-package/RE-Outbreak-Enhanced-Linux-x64-*)
           "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+      - name: Build the AppImage for RecompLauncher
+        # The runtime is AppImage's pinned type-2 release; release.py checks its SHA-256.
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          python -B tools/release/release.py appimage --work build-ninja/release-linux --runtime "$RUNNER_TEMP/runtime-x86_64"
+      - name: Test the AppImage the way RecompLauncher runs it
+        # RecompLauncher unpacks the AppImage and starts AppRun with APPDIR set, APPIMAGE unset.
+        run: |
+          work=build-ninja/release-linux
+          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x86_64-*.AppImage)
+          (cd "$work" && "$image" --appimage-extract >/dev/null)
+          app="$PWD/$work/squashfs-root"
+          env -u APPIMAGE APPDIR="$app" "$app/AppRun" --headless-check "$PWD/$work/appimage-report" | tee "$work/appimage.log"
+          set +e
+          env -u APPIMAGE APPDIR="$app" RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$RUNNER_TEMP/recompdata" \
+            "$app/AppRun" --prepare > "$work/prepare.log" 2>&1
+          code=$?
+          set -e
+          cat "$work/prepare.log"
+          [ "$code" = 2 ] && grep -q '^wrong-input game ' "$work/prepare.log" ||
+            { echo "::error::--prepare without a disc did not ask for it (exit $code)"; exit 1; }
       - name: Upload the Linux package (one zip, not zipped again)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -184,12 +215,21 @@ jobs:
           archive: false
           retention-days: 14
           if-no-files-found: error
+      - name: Upload the Linux AppImage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-ninja/release-linux/RE-Outbreak-Enhanced-Linux-x86_64-${{ inputs.tag }}.AppImage
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: internal-package-linux  # for assemble; download the zip above
+          name: internal-package-linux  # for assemble; download the zip and AppImage above
           path: |
             build-ninja/release-linux/*.zip
             build-ninja/release-linux/*.zip.sha256
+            build-ninja/release-linux/*.AppImage
+            build-ninja/release-linux/*.AppImage.sha256
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
@@ -200,6 +240,9 @@ jobs:
           path: |
             build-ninja/release-linux/smoke-report/
             build-ninja/release-linux/smoke.log
+            build-ninja/release-linux/appimage-report/
+            build-ninja/release-linux/appimage.log
+            build-ninja/release-linux/prepare.log
           if-no-files-found: warn
 
   # macOS is off for now: its jobs wait a long time for GitHub's macOS arm64 runners
@@ -297,7 +340,9 @@ jobs:
           pattern: internal-package-*
           path: build-ninja/platform-packages
           merge-multiple: true
-      - name: Verify and add the Linux package
+      - name: Tools to check the AppImage
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools
+      - name: Verify and add the Linux package and AppImage
         # Each --platform is required; drop one here when its job is disabled above.
         run: >-
           python -B tools/release/release.py attach --work build-ninja/prepared-release

@@ -359,6 +359,8 @@ Each platform gets one zip, `RE-Outbreak-Enhanced-<Windows-x64|Linux-x64>-<tag>.
 
 The identity file records the version, the tag, the platform, `updateFormat` 2 and the update source, `https://github.com/slurrps-mcgee/reo`. No zip ever contains game files or a compiled game; `release.py` refuses to package one.
 
+Linux also gets `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage`: the same files in `usr/bin`, plus `AppRun` and `recomplauncher.json` at its root. Both zips carry `recomplauncher.json` too. Together they let [RecompLauncher](RECOMPLAUNCHER.md) install a release, ask for the disc, run `Outbreak.Launcher --prepare --game=<iso>` to build it, and start `--play file1`. Under RecompLauncher everything is written to its data folder (`RECOMPLAUNCHER_DATA`) and our own updater stays off.
+
 ## 7. In-launcher updates
 
 **Check for updates** reads the releases of `slurrps-mcgee/reo`, and **Install** replaces the launcher with the newer version, then restarts it. Windows and Linux share every step except how the files are swapped.

@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -351,7 +353,7 @@ class PlatformPackageTests(unittest.TestCase):
                       'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n',
                       'tools/windows/build.py': 'print("build")\n', 'launcher/native.manifest': '<assembly/>\n',
                       'launcher/Assets/game-icon.rc': '1 ICON "app-icon.ico"\n', 'launcher/Assets/app-icon.ico': 'ico',
-                      'launcher/Main.cs': 'class Main {}\n',
+                      'launcher/Main.cs': 'class Main {}\n', 'launcher/Assets/app-icon.png': 'png',
                       'README.md': 'See [setup](network/server/SETUP.md) and [builds](docs/LOCAL_BUILDS.md).\n',
                       'REQUIREMENTS.md': 'Vulkan 1.3\n',
                       'recomplauncher.json': (Path(__file__).resolve().parents[2] / 'recomplauncher.json').read_text()}
@@ -420,7 +422,10 @@ class PlatformPackageTests(unittest.TestCase):
             self.assertEqual(names, {'Outbreak.Launcher', 'Assets/font.ttf', 'libReo.Platform.so',
                                      'game-source.zip', 'release.json', 'LICENSE',
                                      'NOTICE.md', 'PATCH_NOTES.md', 'LICENSES/MIT.txt',
-                                     'package-manifest.json'})
+                                     'recomplauncher.json', 'package-manifest.json'})
+            # RecompLauncher can install the zip too: its manifest starts this launcher.
+            starter = json.loads(archive.read(prefix + 'recomplauncher.json'))
+            self.assertIn('Outbreak.Launcher', starter['start']['program'])
             # The launcher updates in place from the inventory (launcher/Updates.Package.cs).
             listing = json.loads(archive.read(prefix + 'package-manifest.json'))
             self.assertEqual({i['path'] for i in listing} | {'package-manifest.json'}, names)
@@ -562,7 +567,7 @@ class PlatformPackageTests(unittest.TestCase):
         work = self.root / 'release'
         self.make_plan(work)
         with self.env():
-            release.attach(work, extra, ['linux-x64', 'osx-arm64'])
+            release.attach(work, extra, ['linux-x64', 'osx-arm64'], appimage=False)
             plan = release.verified_plan(work)
         self.assertEqual([a['name'] for a in plan['assets']],
                          ['RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1.zip',
@@ -580,20 +585,20 @@ class PlatformPackageTests(unittest.TestCase):
         work = self.root / 'release'
         self.make_plan(work)
         with self.env(), self.assertRaisesRegex(ValueError, 'Missing platform package'):
-            release.attach(work, package.parent, ['linux-x64', 'osx-arm64'])
+            release.attach(work, package.parent, ['linux-x64', 'osx-arm64'], appimage=False)
         with self.env(), self.assertRaisesRegex(ValueError, 'Unexpected platform release files'):
-            release.attach(work, package.parent, [])
+            release.attach(work, package.parent, [], appimage=False)
         (package.parent / 'leftover.txt').write_text('x')
         with self.env(), self.assertRaisesRegex(ValueError, 'Unexpected platform release files'):
-            release.attach(work, package.parent, ['linux-x64'])
+            release.attach(work, package.parent, ['linux-x64'], appimage=False)
         (package.parent / 'leftover.txt').unlink()
         with zipfile.ZipFile(package, 'a') as archive:
             archive.writestr('RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1/extra.txt', 'tampered')
         with self.env(), self.assertRaisesRegex(ValueError, 'checksum mismatch'):
-            release.attach(work, package.parent, ['linux-x64'])
+            release.attach(work, package.parent, ['linux-x64'], appimage=False)
         checksum.write_text(release.sha(package) + '  ' + package.name + '\n')
         with self.env(), self.assertRaisesRegex(ValueError, 'more than the launcher build'):
-            release.attach(work, package.parent, ['linux-x64'])
+            release.attach(work, package.parent, ['linux-x64'], appimage=False)
         package.unlink()
         checksum.unlink()
         package = self.package(work='work-again')
@@ -604,11 +609,82 @@ class PlatformPackageTests(unittest.TestCase):
         plan['source'] = 'e' * 40
         release.write_json(work / 'release-plan.json', plan)
         with self.env(GITHUB_SHA='e' * 40), self.assertRaisesRegex(ValueError, 'identity mismatch'):
-            release.attach(work, package.parent, ['linux-x64'])
+            release.attach(work, package.parent, ['linux-x64'], appimage=False)
         self.assertEqual(sorted(p.name for p in (work / 'assets').iterdir()),
                          ['RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip',
                           'RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip.sha256'])
 
+    # A stand-in for AppImage's type-2 runtime: an ELF64 header whose one section entry ends the
+    # runtime, with the AppImage magic. Its SHA-256 replaces the pinned one for these tests.
+    FAKE_RUNTIME = (b'\x7fELF\x02\x01\x01\x00AI\x02' + bytes(0x28 - 11) + struct.pack('<Q', 64) +
+                    bytes(0x3A - 0x30) + struct.pack('<HH', 64, 1) + bytes(4)).ljust(128, b'\x00')
+
+    def runtime(self):
+        path = self.root / 'runtime-x86_64'
+        path.write_bytes(self.FAKE_RUNTIME)
+        pinned = patch.dict(release.APPIMAGE_RUNTIME, sha256=hashlib.sha256(self.FAKE_RUNTIME).hexdigest())
+        pinned.start()
+        self.addCleanup(pinned.stop)
+        return path
+
+    def test_appimage_file_system_starts_after_the_runtime(self):
+        self.assertEqual(release.squashfs_offset(self.FAKE_RUNTIME + b'hsqs'), 128)
+        with self.assertRaisesRegex(ValueError, 'type-2 AppImage'):
+            release.squashfs_offset(b'\x7fELF\x02\x01\x01' + bytes(121))
+        self.assertEqual(release.appimage_name(self.TAG), 'RE-Outbreak-Enhanced-Linux-x86_64-v2.0.0-rc1.AppImage')
+
+    def test_appimage_needs_the_pinned_runtime_and_attach_needs_the_appimage(self):
+        package = self.package()
+        wrong = self.root / 'other-runtime'
+        wrong.write_bytes(self.FAKE_RUNTIME)
+        with self.env(), self.assertRaisesRegex(ValueError, 'not the pinned release'):
+            release.package_appimage(self.source, package.parent, wrong)
+        work = self.root / 'release'
+        self.make_plan(work)
+        with self.env(), self.assertRaisesRegex(ValueError, 'Missing AppImage'):
+            release.attach(work, package.parent, ['linux-x64'])
+
+    @unittest.skipUnless(shutil.which('mksquashfs') and shutil.which('unsquashfs'), 'needs squashfs-tools')
+    def test_appimage_holds_the_linux_package_for_recomplauncher(self):
+        package = self.package()
+        runtime = self.runtime()
+        with self.env():
+            release.package_appimage(self.source, package.parent, runtime)
+        image = package.parent / release.appimage_name(self.TAG)
+        self.assertEqual((package.parent / (image.name + '.sha256')).read_text(),
+                         release.sha(image) + '  ' + image.name + '\n')
+        self.assertTrue(image.stat().st_mode & 0o100)
+        self.assertEqual(image.read_bytes()[:128], self.FAKE_RUNTIME)
+        self.assertFalse((package.parent / 'AppDir').exists())
+        # The same commit gives the same image.
+        again = self.package(work='work-again')
+        with self.env():
+            release.package_appimage(self.source, again.parent, runtime)
+        self.assertEqual(release.sha(again.parent / image.name), release.sha(image))
+        # attach adds it beside the Linux zip, re-verified, and the notes name it.
+        work = self.root / 'release'
+        self.make_plan(work)
+        with self.env():
+            release.attach(work, package.parent, ['linux-x64'])
+        self.assertIn(image.name, {p.name for p in (work / 'assets').iterdir()})
+        self.assertIn('RecompLauncher installs ' + image.name, (work / 'release-notes.md').read_text())
+        # An AppImage whose files differ from the Linux zip is refused.
+        other = self.root / 'release-2'
+        self.make_plan(other)
+        changed = again.parent / 'changed.zip'
+        with zipfile.ZipFile(again) as source, zipfile.ZipFile(changed, 'w') as target:
+            for info in source.infolist():
+                data = source.read(info)
+                target.writestr(info, data + b'!' if info.filename.endswith('/LICENSE') else data)
+        with self.assertRaisesRegex(ValueError, 'differs from the Linux package'):
+            release.verify_appimage(again.parent / image.name, changed)
+        data = bytearray(image.read_bytes())
+        data[3] = 0
+        tampered = self.root / 'tampered.AppImage'
+        tampered.write_bytes(bytes(data))
+        tampered.chmod(0o755)
+        with self.assertRaisesRegex(ValueError, 'type-2 AppImage'):
+            release.verify_appimage(tampered, package)
 
 if __name__ == '__main__':
     unittest.main()

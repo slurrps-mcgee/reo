@@ -151,6 +151,16 @@ SHA-256, and marks the launcher root; the launcher unpacks the archive into its 
 when the player builds. No `distribution.json` is included. Each job
 unzips its package and runs the launcher's headless UI check from it.
 
+The controller bridge `libReo.Platform.so` is compiled in an `ubuntu:22.04` container (glibc
+2.35), and the job fails if it needs a newer glibc. `package-linux` then builds
+`RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage` for [RecompLauncher](RECOMPLAUNCHER.md)
+(`release.py appimage`: the zip's files in `usr/bin`, on AppImage's type-2 runtime pinned by
+SHA-256). It unpacks the AppImage, runs its `AppRun` with the headless UI check, and runs
+`--prepare` without a disc, which must answer `wrong-input` with exit code 2. `assemble`
+installs `squashfs-tools` and `attach` checks the AppImage again (runtime, files, manifest)
+before it joins the release. **Linux validation** builds and tests the AppImage the same way
+and uploads it, so a pull request's AppImage can be tried in RecompLauncher.
+
 **The macOS release job is commented out for now**: it waited a long time for GitHub's
 macOS arm64 runners (GitHub reports capacity constraints) and timed out. To turn it on,
 uncomment `package-macos`, add it to `assemble`'s `needs` and add `--platform osx-arm64`

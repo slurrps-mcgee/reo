@@ -199,6 +199,24 @@ internal static class HeadlessChecks {
         Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
         notes.Close();Dispatcher.UIThread.RunJobs();
         Check(window.patchNotesWindow==null,"Closing the patch notes window did not release it.");
+        // Setup guide: the sidebar's ? button opens one window with File #1 and File #2 steps,
+        // naming the Play page's own buttons. It never opens by itself in a capture run.
+        Check(window.setupGuideWindow==null&&!window.ShouldOpenSetupGuide(),"The setup guide opened by itself in a capture run.");
+        var guideButton=Control<Button>("SetupGuideButton");
+        Check(guideButton.IsVisible&&guideButton.Bounds.Width>0,"The setup guide's ? button is not shown.");
+        guideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
+        var guideWindow=window.setupGuideWindow;
+        Check(guideWindow is {IsVisible:true}&&guideWindow.Title==SetupGuide.Title,"The ? button did not open the setup guide.");
+        guideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
+        Check(window.setupGuideWindow==guideWindow,"The setup guide opened a second window.");
+        var guideText=guideWindow!.GetVisualDescendants().OfType<TextBlock>().Select(t=>t.Text??"").ToList();
+        foreach(string words in new[]{"Outbreak File #1","Outbreak File #2","SLUS-20765","SLUS-20984",
+                                      "Click "+SetupGuide.ChooseIso,"Click "+SetupGuide.Build,"Click "+SetupGuide.Play("File #1")})
+            Check(guideText.Any(t=>t.Contains(words)),"The setup guide does not say: "+words);
+        Check(window.SetupGuideLabelsMatch(),"The setup guide names buttons the Play page does not show.");
+        using(var bitmap=guideWindow.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Setup-guide.png"));
+        guideWindow.Close();Dispatcher.UIThread.RunJobs();
+        Check(window.setupGuideWindow==null,"Closing the setup guide did not release it.");
         window.ShowPage("Setup");var developer=Control<Expander>("DeveloperFiles");
         Check(developer.IsVisible==!AppLayout.Packaged(window.root),"Developer setup visibility does not match the installation type.");
         if(developer.IsVisible) {

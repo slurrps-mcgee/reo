@@ -13,7 +13,9 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import struct
 import subprocess
+import tempfile
 import time
 import zipfile
 
@@ -46,6 +48,38 @@ UPDATE_SOURCE = 'https://github.com/slurrps-mcgee/reo'
 UPDATABLE = ('win-x64', 'linux-x64')
 # Windows packages also carry the player documents and the source-only network server.
 WINDOWS_DOCUMENTS = ('README.md', 'REQUIREMENTS.md', 'recomplauncher.json')
+# RecompLauncher installs these packages from the release (docs/RECOMPLAUNCHER.md): each carries
+# recomplauncher.json at its top, naming its launcher in start.program.
+RECOMPLAUNCHER_MANIFEST = 'recomplauncher.json'
+RECOMPLAUNCHER_PLATFORMS = ('win-x64', 'linux-x64')
+# On Linux, RecompLauncher installs an AppImage: the Linux package's files in usr/bin and
+# recomplauncher.json at its root, on AppImage's type-2 runtime pinned here. RecompLauncher
+# unpacks it and starts AppRun from that folder (it never mounts it).
+APPIMAGE_PLATFORM = 'linux-x64'
+APPIMAGE_RUNTIME = {
+    'url': 'https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64',
+    'sha256': '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d',
+}
+APPIMAGE_ROOT_FILES = ('AppRun', RECOMPLAUNCHER_MANIFEST, 're-outbreak-enhanced.desktop',
+                       're-outbreak-enhanced.png', '.DirIcon')
+APPIMAGE_ICON = 'launcher/Assets/app-icon.png'
+APPRUN = """#!/bin/sh
+# RE: Outbreak Enhanced: the launcher and the game source are in usr/bin. RecompLauncher sets
+# APPDIR to the folder it unpacked this AppImage into; run directly, the AppImage runtime does.
+HERE=$(dirname "$(readlink -f "$0")")
+APPDIR=${APPDIR:-$HERE}
+export APPDIR
+exec "$APPDIR/usr/bin/Outbreak.Launcher" "$@"
+"""
+DESKTOP_ENTRY = """[Desktop Entry]
+Type=Application
+Name=RE: Outbreak Enhanced
+Comment=Builds Resident Evil Outbreak from your own disc and plays it
+Exec=Outbreak.Launcher
+Icon=re-outbreak-enhanced
+Categories=Game;
+Terminal=false
+"""
 
 
 def run(*args, cwd=None, input=None):
@@ -149,6 +183,12 @@ def platform_package_name(tag, platform):
     return f'RE-Outbreak-Enhanced-{PLATFORMS[platform]["label"]}-{tag}.zip'
 
 
+def appimage_name(tag):
+    """RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage: RecompLauncher picks a release's build by
+    the system and processor words in its name. Our own updater takes only the .zip."""
+    return f'RE-Outbreak-Enhanced-Linux-x86_64-{tag}.AppImage'
+
+
 def zip_member(archive, name, data, executable, date_time):
     info = zipfile.ZipInfo(name, date_time)
     info.create_system = 3  # Unix, so unzip and Archive Utility restore the permissions.
@@ -185,6 +225,8 @@ def verify_platform_package(path, tag, prerelease, source, platform):
         if windows:
             required |= {'THIRD-PARTY-NOTICES.txt', *WINDOWS_DOCUMENTS,
                          'network-server/server-manifest.json'}
+        if platform in RECOMPLAUNCHER_PLATFORMS:
+            required.add(RECOMPLAUNCHER_MANIFEST)
         if not required <= names:
             raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
         allowed = ('LICENSES/', *LAUNCHER_EXTRAS, *(('network-server/',) if windows else ()))
@@ -225,8 +267,8 @@ def verify_platform_package(path, tag, prerelease, source, platform):
                     raise ValueError('Package inventory mismatch: ' + item['path'])
             if set(listed) | {'package-manifest.json'} != names:
                 raise ValueError('Package inventory does not list every file.')
-        if windows:
-            starter = json.loads(archive.read(prefix + 'recomplauncher.json').decode('utf-8-sig'))
+        if platform in RECOMPLAUNCHER_PLATFORMS:
+            starter = json.loads(archive.read(prefix + RECOMPLAUNCHER_MANIFEST).decode('utf-8-sig'))
             if starter.get('format') != 1 or spec['launcher'] not in starter.get('start', {}).get('program', []):
                 raise ValueError('recomplauncher.json does not start the packaged launcher.')
         with zipfile.ZipFile(io.BytesIO(archive.read(prefix + game_name))) as game:
@@ -376,6 +418,7 @@ def package_platform(root, work, platform, launcher, server=None):
         identity = {'format': 1, 'layout': 'launcher-and-game-source', **identity}
         if platform == 'linux-x64':  # the launcher updates itself from this repository's releases
             identity.update(updateFormat=2, source=UPDATE_SOURCE)
+            files.append((RECOMPLAUNCHER_MANIFEST, (root / RECOMPLAUNCHER_MANIFEST).read_bytes(), False))
     files.append((spec['identity'], (json.dumps(identity, indent=2) + '\n').encode(), False))
     if platform in UPDATABLE:
         listing = [{'path': n, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
@@ -395,6 +438,113 @@ def package_platform(root, work, platform, launcher, server=None):
     print(json.dumps({'package': name, 'sha256': sha(package), 'source': source}))
 
 
+def package_files(package):
+    """A verified platform package's files below its top folder: {path: (bytes, executable)}."""
+    with zipfile.ZipFile(package) as archive:
+        members = entries(archive)
+        prefix = PurePosixPath(next(iter(members))).parts[0] + '/'
+        return {name[len(prefix):]: (archive.read(name), bool((info.external_attr >> 16) & 0o100))
+                for name, info in members.items()}
+
+
+def squashfs_offset(data):
+    """Where a type-2 AppImage's file system starts: the end of its runtime's ELF section table."""
+    if data[:4] != b'\x7fELF' or data[4] != 2 or data[8:11] != b'AI\x02':
+        raise ValueError('Not a 64-bit type-2 AppImage.')
+    (section_table,) = struct.unpack_from('<Q', data, 0x28)
+    entry_size, count = struct.unpack_from('<HH', data, 0x3A)
+    return section_table + entry_size * count
+
+
+def package_appimage(root, work, runtime):
+    """The Linux AppImage for RecompLauncher, made from the verified Linux package in `work`."""
+    opts = requested_options()
+    platform = APPIMAGE_PLATFORM
+    package = work / platform_package_name(opts['tag'], platform)
+    if not package.is_file():
+        raise ValueError('Package the Linux zip first: ' + package.name)
+    files = package_files(package)
+    revision = json.loads(files[PLATFORMS[platform]['identity']][0])['revision']
+    verify_platform_package(package, opts['tag'], opts['prerelease'], revision, platform)
+    loader = runtime.read_bytes()
+    if hashlib.sha256(loader).hexdigest() != APPIMAGE_RUNTIME['sha256']:
+        raise ValueError('The AppImage runtime is not the pinned release: ' + APPIMAGE_RUNTIME['url'])
+    mksquashfs = shutil.which('mksquashfs')
+    if mksquashfs is None:
+        raise ValueError('Building the AppImage needs mksquashfs (squashfs-tools).')
+    name = appimage_name(opts['tag'])
+    image, appdir, payload = work / name, work / 'AppDir', work / (name + '.squashfs')
+    appdir.mkdir()
+    try:
+        for relative, (data, executable) in files.items():
+            path = appdir / 'usr/bin' / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            path.chmod(0o755 if executable else 0o644)
+        icon = subprocess.run(['git', 'show', f'{revision}:{APPIMAGE_ICON}'], cwd=root, capture_output=True,
+                              check=True).stdout
+        for relative, data, mode in (('AppRun', APPRUN.encode(), 0o755),
+                                     ('re-outbreak-enhanced.desktop', DESKTOP_ENTRY.encode(), 0o644),
+                                     ('re-outbreak-enhanced.png', icon, 0o644), ('.DirIcon', icon, 0o644),
+                                     (RECOMPLAUNCHER_MANIFEST, files[RECOMPLAUNCHER_MANIFEST][0], 0o644)):
+            (appdir / relative).write_bytes(data)
+            (appdir / relative).chmod(mode)
+        when = run('git', 'show', '-s', '--format=%ct', revision, cwd=root)
+        # The same files and times give the same image: owner root, no extended attributes.
+        run(mksquashfs, str(appdir), str(payload), '-noappend', '-comp', 'zstd', '-all-root', '-no-xattrs',
+            '-all-time', when, '-mkfs-time', when, '-no-progress')
+        with image.open('xb') as out:
+            out.write(loader)
+            out.write(payload.read_bytes())
+        image.chmod(0o755)
+    finally:
+        shutil.rmtree(appdir, ignore_errors=True)
+        payload.unlink(missing_ok=True)
+    verify_appimage(image, package)
+    (work / (name + '.sha256')).write_text(sha(image) + '  ' + name + '\n', encoding='ascii')
+    print(json.dumps({'appimage': name, 'sha256': sha(image)}))
+
+
+def verify_appimage(image, package):
+    """The AppImage holds exactly the Linux package's files, on the pinned runtime."""
+    data = image.read_bytes()
+    offset = squashfs_offset(data)
+    if hashlib.sha256(data[:offset]).hexdigest() != APPIMAGE_RUNTIME['sha256']:
+        raise ValueError('The AppImage runtime is not the pinned release.')
+    if data[offset:offset + 4] != b'hsqs':
+        raise ValueError('The AppImage holds no SquashFS file system.')
+    if not image.stat().st_mode & 0o100:
+        raise ValueError('The AppImage is not executable.')
+    unsquashfs = shutil.which('unsquashfs')
+    if unsquashfs is None:
+        raise ValueError('Checking the AppImage needs unsquashfs (squashfs-tools).')
+    expected = package_files(package)
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary) / 'AppDir'
+        run(unsquashfs, '-no-xattrs', '-no-progress', '-offset', str(offset), '-dest', str(folder), str(image))
+        found = {}
+        for path in folder.rglob('*'):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError('The AppImage may hold only regular files: ' + path.name)
+            if path.is_file():
+                found[path.relative_to(folder).as_posix()] = path
+        inside = {name[len('usr/bin/'):]: path for name, path in found.items() if name.startswith('usr/bin/')}
+        if set(found) - {'usr/bin/' + name for name in inside} != set(APPIMAGE_ROOT_FILES):
+            raise ValueError('The AppImage holds more or less than the Linux package and its AppDir files.')
+        if set(inside) != set(expected):
+            raise ValueError('The AppImage files differ from the Linux package: ' +
+                             ', '.join(sorted(set(inside) ^ set(expected))[:8]))
+        for name, (content, executable) in expected.items():
+            if inside[name].read_bytes() != content or bool(inside[name].stat().st_mode & 0o100) != executable:
+                raise ValueError('The AppImage file differs from the Linux package: ' + name)
+        if found['AppRun'].read_text() != APPRUN or not found['AppRun'].stat().st_mode & 0o100:
+            raise ValueError('The AppImage does not start the launcher (AppRun).')
+        manifest = found[RECOMPLAUNCHER_MANIFEST].read_bytes()
+        if manifest != expected[RECOMPLAUNCHER_MANIFEST][0] or not any(
+                str(p).endswith('.AppImage') for p in json.loads(manifest).get('start', {}).get('program', [])):
+            raise ValueError('The AppImage recomplauncher.json does not start the AppImage.')
+
+
 def _zip_time(seconds):
     """A ZIP entry time a day before `seconds` (the commit time).
 
@@ -407,8 +557,11 @@ def _zip_time(seconds):
     return time.gmtime(seconds - seconds % 2)[:6]  # and counts seconds in steps of two.
 
 
-def attach(work, extra, platforms):
-    """Add the Linux/macOS packages, re-verified, to the Windows release plan."""
+def attach(work, extra, platforms, appimage=True):
+    """Add the Linux/macOS packages, re-verified, to the Windows release plan.
+
+    With linux-x64, its AppImage for RecompLauncher too (appimage=False only for tests that
+    cannot run squashfs-tools)."""
     opts = verified_plan(work)
     assets = work / 'assets'
     expected = set()
@@ -426,6 +579,15 @@ def attach(work, extra, platforms):
         verify_platform_package(package, opts['tag'], opts['prerelease'], opts['source'], platform)
         expected |= {name, name + '.sha256'}
         names.append(PLATFORMS[platform]['name'])
+        if platform == APPIMAGE_PLATFORM and appimage:
+            image = extra / appimage_name(opts['tag'])
+            image_checksum = extra / (image.name + '.sha256')
+            if not image.is_file() or not image_checksum.is_file():
+                raise ValueError('Missing AppImage: ' + image.name)
+            if image_checksum.read_text(encoding='ascii') != sha(image) + '  ' + image.name + '\n':
+                raise ValueError('AppImage checksum mismatch: ' + image.name)
+            verify_appimage(image, package)
+            expected |= {image.name, image_checksum.name}
     found = {p.name for p in extra.iterdir()} if extra.is_dir() else set()
     if found != expected:
         raise ValueError('Unexpected platform release files: ' + ', '.join(sorted(found ^ expected)))
@@ -440,6 +602,9 @@ def attach(work, extra, platforms):
         with (work / 'release-notes.md').open('a', encoding='utf-8') as notes:
             notes.write(f'\n{" and ".join(names)}: extract the zip and run Outbreak.Launcher '
                         '(see docs/LINUX.md).\n')
+            if appimage and APPIMAGE_PLATFORM in platforms:
+                notes.write(f'\nRecompLauncher installs {appimage_name(opts["tag"])} on Linux and the Windows '
+                            'zip on Windows (see docs/RECOMPLAUNCHER.md).\n')
     print(json.dumps({'assets': [a['name'] for a in opts['assets']]}))
 
 
@@ -599,13 +764,15 @@ def releases_for_tag(repo, tag):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('prepare', 'package', 'finalize', 'attach', 'tag', 'publish'))
+    parser.add_argument('command', choices=('prepare', 'package', 'appimage', 'finalize', 'attach', 'tag', 'publish'))
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--root', type=Path, default=Path.cwd())
     parser.add_argument('--platform', action='append', default=[],
                         help='package: the platform to package; attach: a platform package to require')
     parser.add_argument('--launcher', type=Path, help='package: the published launcher folder')
     parser.add_argument('--server', type=Path, help='package win-x64: the exported network server source')
+    parser.add_argument('--runtime', type=Path,
+                        help='appimage: the AppImage type-2 runtime (APPIMAGE_RUNTIME url, checked by SHA-256)')
     parser.add_argument('--from', dest='extra', type=Path,
                         help='finalize: folder of the Windows package; attach: folder of platform packages')
     args = parser.parse_args()
@@ -615,6 +782,10 @@ if __name__ == '__main__':
         if len(args.platform) != 1 or args.launcher is None:
             parser.error('package needs one --platform and --launcher')
         package_platform(args.root.resolve(), args.work.resolve(), args.platform[0], args.launcher, args.server)
+    elif args.command == 'appimage':
+        if args.runtime is None:
+            parser.error('appimage needs --runtime')
+        package_appimage(args.root.resolve(), args.work.resolve(), args.runtime.resolve())
     elif args.command == 'attach':
         if args.extra is None:
             parser.error('attach needs --from')

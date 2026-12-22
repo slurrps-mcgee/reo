@@ -51,6 +51,8 @@
     <Compile Include="../HostNetworking.cs" Link="Shared/HostNetworking.cs" />
     <Compile Include="../BuildPathLinks.cs" Link="Shared/BuildPathLinks.cs" />
     <Compile Include="../SourceGameBuild.cs" Link="Shared/SourceGameBuild.cs" />
+    <Compile Include="../RecompLauncherSetup.cs" Link="Shared/RecompLauncherSetup.cs" />
+    <Compile Include="../SetupGuide.cs" Link="Shared/SetupGuide.cs" />
     <Compile Include="../ServerPythonSetup.cs" Link="Shared/ServerPythonSetup.cs" />
     <Compile Include="../BuildResources.cs" Link="Shared/BuildResources.cs" />
     <Compile Include="../BuildFailure.cs" Link="Shared/BuildFailure.cs" />

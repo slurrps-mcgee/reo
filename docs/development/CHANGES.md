@@ -655,3 +655,59 @@ and nothing explained the whole system in one place.
   `native-*`, `recvx-crosscheck`) stay where they are, because code comments cite them.
 
 **Checked:** every relative link in the changed documents resolves. No code changed.
+
+## RecompLauncher installs and the setup guide (pull request pending)
+
+**Why:** players should be able to install the project from
+[RecompLauncher](https://recomplauncher.com) and have it set up without guessing, and players of
+our own launcher should see how to set up File #1 or File #2 the first time they open it.
+
+**How:**
+- [../RECOMPLAUNCHER.md](../RECOMPLAUNCHER.md) explains it all. `recomplauncher.json` (repo
+  `slurrps-mcgee/reo`, name RE: Outbreak Enhanced):
+  - one `game` input, a `.iso` checked for `SLUS_207.65` / `SLUS-20765`;
+  - `prepare` runs `--prepare --game={input:game}`, done when `{data}/recomplauncher-ready.json` exists;
+  - `start` runs `--play file1 --game={input:game}`;
+  - saves, folders and actions are under `{data}`;
+  - glibc 2.35. It passes RecompLauncher's JSON schema.
+- `launcher/RecompLauncherSetup.cs` is the windowless build step (wired in `desktop/Program.cs`
+  before Avalonia starts). It reuses `Settings.PrepareGame` and `SourceGameBuild.Build`.
+  - It maps `ImportProgress` to `progress` lines (import 0–10%, build 10–99%).
+  - It answers a wrong disc (`InvalidDataException`) with `wrong-input game <reason>` and exit 2.
+  - It finishes at once when this release's game is built from the same disc.
+  - It writes the ready file last and removes it first, and clears import staging folders that a
+    cancelled run left behind.
+- `PlatformPaths.DataHome` and `Storage.Resolve` use `RECOMPLAUNCHER_DATA` when it is set.
+  `--play` takes `--game=<iso>`, so a disc that was moved and chosen again is used from its new
+  place. `Updates.Updatable` is false under an AppImage runtime (`APPIMAGE` set).
+- `release.py`:
+  - the Linux zip carries `recomplauncher.json`, and both zips' manifests must start their launcher;
+  - `release.py appimage` builds the AppImage from the verified Linux zip (`mksquashfs`, zstd,
+    root-owned files, commit times, so the same commit gives the same image) on the type-2 runtime
+    pinned by SHA-256;
+  - `verify_appimage` unpacks it at the runtime's end and compares every file with the zip;
+  - `attach` requires the AppImage for `linux-x64`.
+- CI (release and Linux validation):
+  - the controller bridge is built in `ubuntu:22.04`, failing above glibc 2.35;
+  - the jobs build the AppImage, unpack it, run its `AppRun` headless check, and check that
+    `--prepare` without a disc answers `wrong-input`;
+  - `squashfs-tools` is installed for the release tests and `attach`.
+- Setup guide: a **?** button (`SetupGuideButton`) beside Patch notes opens
+  `MainWindow.SetupGuide.cs`, with its text in `SetupGuide.cs`. It names the Play page's own
+  buttons, checked against `NextStepActionLabel` and `PlayButtonLabel`. It opens once by itself
+  (`Settings.SetupGuideSeen`) while no disc is chosen, and not under `--play`, RecompLauncher or
+  a capture run.
+
+**Checked:**
+- cross-tests 2132 (23 new: arguments, progress lines in a German locale, the progress map,
+  `RECOMPLAUNCHER_DATA` over a saved storage folder, the manifest against the launcher);
+- headless check 359 (13 new: the ? button, one window, File #1 and File #2 steps and serials,
+  button names, no auto-open in capture runs);
+- `check_reference.py`; release tests 30 (the AppImage build test needs squashfs-tools and runs in CI);
+- the schema check of `recomplauncher.json`;
+- `--prepare` run by hand with no disc, a missing file and a non-ISO file: each prints
+  `wrong-input game …` and exits 2.
+
+Not tested: a full `--prepare` build from a real disc, and installing through RecompLauncher
+itself (the fork is not listed there yet).
+

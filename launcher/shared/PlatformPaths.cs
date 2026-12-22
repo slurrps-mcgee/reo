@@ -6,7 +6,13 @@ namespace Outbreak.Launcher;
 public static class PlatformPaths {
     public static string Platform => OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
     public static string RuntimeId => Platform + "-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+    // RecompLauncher gives each game one data folder ({data}, RECOMPLAUNCHER_DATA) that it
+    // moves, backs up and keeps through updates; everything the launcher writes goes there.
+    public static string? RecompLauncherData {
+        get { string? data=Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA"); return string.IsNullOrWhiteSpace(data)?null:data; }
+    }
     public static string DataHome(string root) {
+        if (RecompLauncherData is {} managed) return managed;
         if (OperatingSystem.IsWindows()) return Path.Combine(root,"data");
         string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (OperatingSystem.IsMacOS()) return Path.Combine(home,"Library","Application Support","OutbreakRecomp");
