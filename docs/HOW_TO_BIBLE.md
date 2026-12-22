@@ -234,6 +234,8 @@ The Modern control layout does not touch any game function. The game still reads
 
 This is the cheapest kind of feature: no game addresses, so it cannot break the game’s logic, and it works the same in File #1 and File #2.
 
+The **Hybrid** layout (`REO_CONTROL_LAYOUT=hybrid`) shows the next step up. Its buttons are the same input rewrite: with the Fixed camera the D-pad is sent as a full left-stick push, so the game's own analog movement turns it into screen-direction movement instead of tank turns. One behaviour needed a game hook. When the camera cuts, the game keeps the walk straight only while the stick is within 10°, so `recomp/overrides/reo_hybrid_movement.cpp` wraps o2 `6621F0`. For the player's character, while the stick is within 35°, it hands the function the remembered angle, calls the original and puts the real angle back. The game's own code still does the work; the hook only changes one input to it (File #1 only).
+
 ### Example 3: Modern camera, a native replacement
 
 The modern camera replaces the game’s room camera with native code. It lives in `recomp/overrides/native_camera/room_camera_adapter.cpp`.

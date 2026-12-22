@@ -32,6 +32,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - Modern: RB is the forward stance (the original R2), LT + B (or RB + B) is each character's special action, an LB tap is the Wait call, and left stick back + B is the quick turn.
 - Modern: sprint no longer sets off special actions such as Mark's guard or Jim's play dead, and aiming ends a toggled sprint.
 - Modern: Kevin's Pot-Shot is only on RB (the forward stance), as the controls guide says; an LT aim no longer charges it.
+- New Hybrid control layout for the Fixed camera: Modern's buttons without tank controls. The left stick and the D-pad move your character toward the direction you push on screen, and you keep walking the same way through a camera cut until you let go or push another way. The right stick makes the calls and R3 is the Wait call. The keyboard's movement keys move the same way. With the Third and First person camera Hybrid plays as Modern. Choose it in Controls > Control layout or on the in-game MODERN SETTINGS page.
 - Quick shot: RT alone fires as soon as the weapon is raised.
 - Controls guide: Controls > Button map explains what each button does, how to do every move and each character's special action, for the layout you chose.
 - The Modern layout also works with the keyboard; keys keep their bindings. Title screens and menus keep the original buttons.

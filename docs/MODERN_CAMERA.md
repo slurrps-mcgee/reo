@@ -70,7 +70,9 @@ game does not see the right stick, so right-stick ad-libs are off.
 
 With the **Modern** control layout ([CONTROL_LAYOUT.md](CONTROL_LAYOUT.md)), a controller aims
 with LT, fires with RT, switches third / first person with R3 and makes calls with the D-pad,
-so calls work while the camera runs.
+so calls work while the camera runs. The **Hybrid** layout gives the **Fixed** camera Modern's
+buttons with screen-direction movement instead of tank controls
+([CONTROL_LAYOUT.md](CONTROL_LAYOUT.md#hybrid-layout)).
 
 ## Smooth camera motion (60 fps)
 

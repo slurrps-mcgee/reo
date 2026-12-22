@@ -661,9 +661,10 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <compat:Rc1TextBlock x:Name="ControlLayoutLabel" Text="Control layout" FontSize="18" VerticalAlignment="Center" />
-                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern is a shooter layout for the third and first person camera: LT aim, RT attack, LT + B special action. The Button map tab explains every button.">
+                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern is a shooter layout for the third and first person camera: LT aim, RT attack, LT + B special action. Hybrid brings Modern's buttons to the fixed camera too, moving toward the direction you push on screen instead of tank turns. The Button map tab explains every button.">
                   <ComboBoxItem Content="Original" />
                   <ComboBoxItem Content="Modern" />
+                  <ComboBoxItem Content="Hybrid" />
                 </ComboBox>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <compat:Rc1TextBlock x:Name="SprintLabel" Text="Sprint (L3)" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -682,7 +683,7 @@
               </WrapPanel>
               <Border Height="1" Background="{StaticResource Line}" Margin="0,0,0,12" />
               <StackPanel x:Name="InputBindingsPanel">
-                <compat:Rc1TextBlock Text="Select a binding to change it. Right-click a binding to clear it." FontSize="14" TextWrapping="Wrap" Margin="0,0,0,12" Classes="Hint" />
+                <compat:Rc1TextBlock Text="Select a binding to change it. Right-click a binding to clear it. Hover a binding to see what it does in the chosen control layout; How to play, below the bindings, explains every button." FontSize="14" TextWrapping="Wrap" Margin="0,0,0,12" Classes="Hint" />
                 <compat:Rc1TextBlock x:Name="ControllerArtworkHint" Text="Import the game to display its original controller artwork. Bindings remain available below." FontSize="14" TextWrapping="Wrap" Margin="0,0,0,12" Classes="Hint" />
                 <Grid x:Name="CapturePanel" Margin="0,0,0,12" IsVisible="false">
                   <Grid.ColumnDefinitions>
@@ -698,7 +699,7 @@
                 <UniformGrid x:Name="BindingRows" Columns="2" />
                 <StackPanel x:Name="KeyboardStickBindingsPanel" IsVisible="false" Margin="0,20,0,0">
                   <compat:Rc1TextBlock Text="RIGHT STICK / VOICE COMMANDS" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
-                  <compat:Rc1TextBlock Text="D-pad keys use tank controls. Assigning a key clears its previous keyboard binding." Classes="Hint" FontSize="14" Margin="0,0,0,8" />
+                  <compat:Rc1TextBlock x:Name="KeyboardMovementNote" Text="D-pad keys use tank controls. Assigning a key clears its previous keyboard binding." TextWrapping="Wrap" Classes="Hint" FontSize="14" Margin="0,0,0,8" />
                   <UniformGrid x:Name="KeyboardStickBindings" Columns="2" />
                 </StackPanel>
                 <Grid Margin="0,14,0,8">
