@@ -318,7 +318,7 @@ public sealed class GameSession {
             // presses ("seconds:BUTTON:hold,...", LUP/LDOWN/LLEFT/LRIGHT for the left stick), final-image
             // captures every N seconds, the character to play (0-7) and the actor log.
             foreach (var name in new[] { "REO_PAD_SCRIPT", "REO_GPU_SHOT_EVERY_SECONDS", "REO_PAD_SCRIPT_AS_CONTROLLER",
-                                         "REO_CONTROL_LAYOUT", "REO_SPRINT", "REO_TEST_CHARACTER", "REO_ACTOR_LOG" })
+                                         "REO_CONTROL_LAYOUT", "REO_SPRINT", "REO_TEST_CHARACTER", "REO_ACTOR_LOG", "REO_GPU_SHOT_BURST", "REO_ACTOR_DUMP" })
                 if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) Set(name, value);
             if (diagnosticRoute == "gameplay-pickup") Set("REO_TEST_WEAPON_PICKUP", "1");
         }

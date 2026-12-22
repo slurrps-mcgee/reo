@@ -146,6 +146,36 @@ std::atomic<int> free_aim_units{0};
 std::atomic<std::int64_t> free_aim_ms{0};
 std::atomic<std::uint32_t> free_aim_actor{0};
 std::atomic<int> free_aim_yaw{0};  // actor yaw units toward the crosshair point
+// Free aim: the crosshair's world point, for turning the drawn upper body onto it (aim_bones).
+// Written by the camera and read by the scene draw, both on the game thread.
+t::Vector free_aim_point{};
+float aim_bone_limit = 0.f;  // degrees; 0 leaves the drawn pose as the game made it
+bool aim_bone_log = false;   // with the camera's frame log: the turn applied, once a second
+float aim_bone_weight = 0.f;  // 0..1: eased in once the gun is up (aim ready), so the raise is the game's own
+
+// Joints of the shared character skeleton (world matrices: three basis rows, then translation).
+// The gun hand's -X axis (minus its first basis row) is the barrel: level along the facing in the level
+// pose, 27 degrees up in the raised one (measured with Kevin's .45).
+constexpr unsigned chest_joint = 12, upper_body_last = 35, gun_hand_joint = 28;
+
+// The rotation (row-major 3x3, at most limit_degrees) that turns direction b onto direction d.
+std::optional<std::array<float, 9>> aim_turn(t::Vector b, t::Vector d, float limit_degrees, float weight = 1.f) {
+    const float bl = std::sqrt(b.x * b.x + b.y * b.y + b.z * b.z), dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (bl < 1e-3f || dl < 1e-3f) return std::nullopt;
+    b = {b.x / bl, b.y / bl, b.z / bl}; d = {d.x / dl, d.y / dl, d.z / dl};
+    t::Vector k{b.y * d.z - b.z * d.y, b.z * d.x - b.x * d.z, b.x * d.y - b.y * d.x};
+    const float sine = std::sqrt(k.x * k.x + k.y * k.y + k.z * k.z), cosine = b.x * d.x + b.y * d.y + b.z * d.z;
+    if (sine < 1e-5f) return std::nullopt;
+    const float angle = std::min(std::atan2(sine, cosine), limit_degrees * 0.01745329252f) * std::clamp(weight, 0.f, 1.f);
+    k = {k.x / sine, k.y / sine, k.z / sine};
+    const float c = std::cos(angle), s = std::sin(angle), v = 1.f - c;
+    return std::array<float, 9>{c + k.x * k.x * v,       k.x * k.y * v - k.z * s, k.x * k.z * v + k.y * s,
+                                k.y * k.x * v + k.z * s, c + k.y * k.y * v,       k.y * k.z * v - k.x * s,
+                                k.z * k.x * v - k.y * s, k.z * k.y * v + k.x * s, c + k.z * k.z * v};
+}
+t::Vector turned_by(const std::array<float, 9>& r, t::Vector v) {
+    return {r[0] * v.x + r[1] * v.y + r[2] * v.z, r[3] * v.x + r[4] * v.y + r[5] * v.z, r[6] * v.x + r[7] * v.y + r[8] * v.z};
+}
 // First person: the actor record the scene draw skips, and the steady-clock ms the camera last
 // asked (stale after 100 ms, so cutscenes and menus always draw everyone).
 std::atomic<std::uint32_t> hide_actor{0};
@@ -206,6 +236,19 @@ struct ThirdPerson {
     // Free aim holds the character's aim still until the crosshair moves more than steady_aim
     // degrees: Kevin's Pot-Shot (aim and stand still) builds up only while the aim is still.
     float steady_aim{0.6f};
+    // Free aim measures the crosshair point at least aim_min_reach units ahead and glides to a new
+    // depth (its inverse) in aim_reach_time seconds: the gun sits below and beside the eye, so the raw hit
+    // distance made the aim (and the arm's pose) jump whenever the crosshair crossed a near edge,
+    // and a close wall raised the arm into the view. pose_margin: degrees past a pose's limit
+    // before the arm changes pose, so it cannot flicker at the limit.
+    float aim_min_reach{300.f}, aim_reach_time{0.15f}, pose_margin{3.f};
+    // Free aim turns the drawn upper body (at most aim_bones degrees; 0 = off) so the gun points at
+    // the crosshair between and beyond the game's three arm poses (File #1).
+    float aim_bones{35.f};
+    // First person with aim_bones: the eye's place from the turned gun hand, along the view
+    // (back), screen up and screen left (measured from the level aim pose with Kevin's .45).
+    float fp_gun_back{42.f}, fp_gun_up{17.f}, fp_gun_side{17.f};
+    float gun_view_time{0.12f}, gun_eye_time{0.06f};  // easing onto the gun once it is up; pose changes
     float distance{170.f}, pivot{155.f}, pitch{5.f}, side{45.f};
     float yaw_speed{4.f}, pitch_speed{3.f}, invert_y{0.f}, turn_sign{1.f};
     float aim_distance{90.f}, aim_side{50.f}, aim_pivot{160.f};
@@ -217,6 +260,11 @@ struct ThirdPerson {
     float turn_rate{25.f}; // maximum forward-movement turn in degrees per frame
     float yield_delay{20.f}; // frames a scripted camera selection must last before the game's camera shows
     float smoothing{0.5f}, pitch_min{-50.f}, pitch_max{60.f};
+    // Pitch ceiling and floor (degrees up / down) in first person and while aiming, inside
+    // pitch_min/pitch_max: the view stops before it looks into the character's own body, and the
+    // aim stops where the game's raised and lowered arm poses end, so the gun stays in view.
+    // A view switch or a new aim past a limit eases back in limit_time seconds.
+    float fp_pitch_up{50.f}, fp_pitch_down{45.f}, aim_pitch_up{40.f}, aim_pitch_down{40.f}, limit_time{0.1f};
     // Glides, as time constants in seconds (0: instant). They follow real time, so 30 and 60
     // FPS look the same. aim_blend: between the walking and aiming rigs (was an 80-unit cut).
     // wall_return: back out after a wall pushed the camera in (it still moves in at once, so
@@ -255,7 +303,9 @@ struct ThirdPerson {
                 {"head_smoothing", &t.head_smoothing}, {"fp_aim_up", &t.fp_aim_up}, {"fp_aim_back", &t.fp_aim_back}, {"fp_aim_side", &t.fp_aim_side},
                 {"follow", &t.follow}, {"follow_time", &t.follow_time}, {"look_hold", &t.look_hold},
                 {"recentre_time", &t.recentre_time}, {"fov", &t.fov}, {"aim_fov", &t.aim_fov}, {"hide_body", &t.hide_body}, {"fp_near", &t.fp_near}, {"fp_aim_near", &t.fp_aim_near},
-                {"auto_aim", &t.auto_aim}, {"lock_time", &t.lock_time}, {"lock_height", &t.lock_height}, {"steady_aim", &t.steady_aim}};
+                {"auto_aim", &t.auto_aim}, {"lock_time", &t.lock_time}, {"lock_height", &t.lock_height}, {"steady_aim", &t.steady_aim},
+                {"aim_min_reach", &t.aim_min_reach}, {"aim_bones", &t.aim_bones}, {"fp_gun_back", &t.fp_gun_back}, {"fp_gun_up", &t.fp_gun_up}, {"fp_gun_side", &t.fp_gun_side}, {"gun_view_time", &t.gun_view_time}, {"gun_eye_time", &t.gun_eye_time}, {"fp_pitch_up", &t.fp_pitch_up}, {"fp_pitch_down", &t.fp_pitch_down}, {"aim_pitch_up", &t.aim_pitch_up},
+                {"aim_pitch_down", &t.aim_pitch_down}, {"limit_time", &t.limit_time}, {"aim_reach_time", &t.aim_reach_time}, {"pose_margin", &t.pose_margin}};
             const char* at = tune;
             while (*at) {
                 const char* end = std::strchr(at, ',');
@@ -301,6 +351,15 @@ struct ThirdPersonState {
     bool have_aim_origin{};
     int held_face{}, held_elevation{};
     bool have_held{};
+    float aim_reach{};            // smoothed crosshair depth for free aim
+    bool have_aim_reach{};
+    int pose_stick{0x80};         // the arm's pose this aim (0x00 up, 0x80 level, 0xff down)
+    bool have_pose{};
+    float gun_view{};             // first person: 0..1, how far the eye is held to the gun hand
+    t::Vector gun_eye{};          // that held eye, glided
+    bool have_gun_eye{};
+    std::uint8_t potshot_start{};  // Kevin's Pot-Shot countdown when the game's aim took over
+    bool have_potshot_start{};
     // After a lock the game's own aim keeps the target (its shot, readjust and Pot-Shot as with
     // RB) until the player looks or moves; looked = free aim until the next target.
     bool looked_after_lock{}, target_live{};
@@ -678,6 +737,43 @@ public:
         return any;
     }
 
+    // World position of one joint of the character's skeleton, if the model table is ready.
+    static std::optional<t::Vector> joint_position(const Guest& g, std::uint32_t actor, unsigned index) {
+        const auto model = g.get<std::uint32_t>(actor + actor_model) & 0x1fffffffu;
+        if (model < 0x100000u || model >= 0x1f00000u) return std::nullopt;
+        const auto joint = g.get<std::uint32_t>(model + world_joint_table + index * 4) & 0x1fffffffu;
+        if (joint < 0x100000u || joint >= 0x1f00000u) return std::nullopt;
+        return g.get<t::Vector>(joint + joint_translation);
+    }
+
+    // Whether the character's equipped item is a firearm (runtime/input/hud.h has the tables):
+    // only a gun's barrel is the hand's axis; knives, pipes and empty hands keep the game's pose.
+    static bool holds_firearm(const Guest& g, std::uint32_t actor) {
+#if defined(REO_GAME_FILE2)
+        (void)g; (void)actor;
+        return false;  // File #2's item tables are not mapped yet
+#else
+        const unsigned id = g.get<std::uint8_t>(actor + 0xc7c);
+        if (!id) return false;
+        const std::uint32_t row = 0x3c5630u + id * 60u;
+        if (g.get<std::uint8_t>(row) != 1 || g.get<std::uint16_t>(row + 2) != id) return false;
+        const unsigned index = g.get<std::uint8_t>(row + 0x2b);
+        if (index >= 129) return false;
+        const std::uint32_t info = 0x74bb50u + index * 24u;
+        return g.get<std::uint16_t>(info + 18) == g.get<std::uint16_t>(row + 6) &&
+               (g.get<std::uint32_t>(info) & 0x100005u) == 0x100001u;
+#endif
+    }
+
+    // One basis row (0-2) of a joint's world matrix.
+    static std::optional<t::Vector> joint_axis(const Guest& g, std::uint32_t actor, unsigned index, unsigned row) {
+        const auto model = g.get<std::uint32_t>(actor + actor_model) & 0x1fffffffu;
+        if (model < 0x100000u || model >= 0x1f00000u) return std::nullopt;
+        const auto joint = g.get<std::uint32_t>(model + world_joint_table + index * 4) & 0x1fffffffu;
+        if (joint < 0x100000u || joint >= 0x1f00000u) return std::nullopt;
+        return g.get<t::Vector>(joint + row * 16);
+    }
+
     t::Vector pose_head(const Guest& g, std::uint32_t actor, t::Vector position) const {
         // Both games use this model slot and world joint in their model-height update.
         const auto model = g.get<std::uint32_t>(actor + actor_model) & 0x1fffffffu;
@@ -818,6 +914,7 @@ public:
         };
         // Screen right is -(cos yaw, 0, -sin yaw) (the presentation warp's basis, checked
         // against rendered frames), so looking right lowers the yaw.
+        const float pitch_before = tps.pitch;
         tps.yaw -= tp.turn_sign * axis(pad.right_x) * tp.yaw_speed * degrees;
         tps.pitch += (tp.invert_y != 0.f ? -1.f : 1.f) * axis(pad.right_y) * tp.pitch_speed * degrees;
         if (mouse_captured) {
@@ -844,6 +941,21 @@ public:
         if (tps.glides_reset) tps.aim_blend = aiming ? 1.f : 0.f;
         tps.aim_blend += ((aiming ? 1.f : 0.f) - tps.aim_blend) * glide(tp.aim_blend);
         if (std::fabs((aiming ? 1.f : 0.f) - tps.aim_blend) < 0.002f) tps.aim_blend = aiming ? 1.f : 0.f;
+        {
+            // Ceiling and floor: a look stops at the limit; a pitch already past it (the view or
+            // the aim just changed) eases back and the stick cannot push it further out.
+            float low = tp.pitch_min, high = tp.pitch_max;
+            if (tps.first_person) { low = std::max(low, -tp.fp_pitch_up); high = std::min(high, tp.fp_pitch_down); }
+            if (aiming) { low = std::max(low, -tp.aim_pitch_up); high = std::min(high, tp.aim_pitch_down); }
+            low *= degrees; high *= degrees;
+            if (low > high) low = high;
+            if (pitch_before >= low - 0.0001f && pitch_before <= high + 0.0001f) {
+                tps.pitch = std::clamp(tps.pitch, low, high);
+            } else {
+                const float back = pitch_before + (std::clamp(pitch_before, low, high) - pitch_before) * glide(tp.limit_time);
+                tps.pitch = pitch_before < low ? std::clamp(tps.pitch, back, high) : std::clamp(tps.pitch, low, back);
+            }
+        }
         const auto mix = [&](float walking, float aimed) { return walking + (aimed - walking) * tps.aim_blend; };
         constexpr float full_turn = 6.28318530718f;
         if (tps.recentring) {
@@ -857,7 +969,10 @@ public:
         }
         // Auto aim: the game picks a target as the aim starts (and again on LB); the camera
         // glides onto it once, then the right stick aims freely.
-        if (aiming && !tps.was_aiming) { tps.lock_pending = true; tps.lock_wait = 0; tps.lock_target = 0; tps.have_held = false; }
+        if (aiming && !tps.was_aiming) {
+            tps.lock_pending = true; tps.lock_wait = 0; tps.lock_target = 0; tps.have_held = false;
+            tps.have_aim_reach = false; tps.have_pose = false; tps.have_potshot_start = false;
+        }
         if (!aiming) { tps.lock_pending = false; tps.locking = false; tps.lock_target = 0; }
         tps.target_live = false;
         if (aiming && looking) tps.looked_after_lock = true;
@@ -943,6 +1058,15 @@ public:
                                     position.y, position.z + (head.z - position.z) * horizontal_follow};
         const float bottom = position.y + tp.floor;
         const float top = std::max(bottom, position.y + tp.ceiling);
+        // Free aim holds the gun on the crosshair (aim_bones) only once the gun is up (stance 2,
+        // substate 1: aim ready): the raise starts with the hand low, and turning the body or
+        // following the hand with the eye during it would swoop at each new aim.
+        {
+            const bool ready = g.get<std::uint8_t>(base + 8) == 2 && g.get<std::uint8_t>(base + 9) == 1 && holds_firearm(g, base);
+            tps.gun_view += ((ready && aiming ? 1.f : 0.f) - tps.gun_view) * glide(tp.gun_view_time);
+            if (tps.glides_reset) tps.gun_view = ready && aiming ? 1.f : 0.f;
+            aim_bone_weight = tps.gun_view;
+        }
         const float lift = tps.first_person ? tp.eye_height + mix(0.f, tp.fp_aim_up) : mix(tp.pivot, tp.aim_pivot);
         const float target_y = std::clamp(position.y + lift - pose_drop, bottom, top);
         const t::Vector anchor{position.x, target_y, position.z};
@@ -951,6 +1075,33 @@ public:
             const float ahead = tp.eye_ahead - mix(0.f, tp.fp_aim_back);
             const float side = mix(0.f, tp.fp_aim_side);
             eye = {head.x + flat.x * ahead + right.x * side, target_y, head.z + flat.z * ahead + right.z * side};
+#if !defined(REO_GAME_FILE2)
+            if (tp.aim_bones > 0.f && tps.aim_blend > 0.f) {
+                // The drawn upper body turns about the chest until the gun points at the crosshair
+                // (turn_upper_body). Hold the aiming eye at a fixed place behind, above and left of
+                // that turned gun hand in the view's own frame, as modern games hold their weapon
+                // view: the hands keep their place on screen as the camera looks up or down.
+                const auto hand = joint_position(g, base, gun_hand_joint), chest = joint_position(g, base, chest_joint);
+                const auto barrel = joint_axis(g, base, gun_hand_joint, 0);
+                if (hand && chest && barrel && tps.gun_view > 0.001f && std::fabs(chest->y - position.y - 138.f) < 60.f) {
+                    const t::Vector up_view{std::sin(tps.yaw) * sp, cp, std::cos(tps.yaw) * sp};  // screen up
+                    const t::Vector to_eye = add(add(add(t::Vector{}, forward, -tp.fp_gun_back), up_view, tp.fp_gun_up), right, -tp.fp_gun_side);
+                    const float reach = tps.have_aim_reach ? tps.aim_reach : tp.aim_min_reach;
+                    t::Vector drawn_hand = *hand;
+                    if (const auto turn = aim_turn({-barrel->x, -barrel->y, -barrel->z}, add(to_eye, forward, reach), tp.aim_bones, tps.gun_view))
+                        drawn_hand = add(*chest, turned_by(*turn, {hand->x - chest->x, hand->y - chest->y, hand->z - chest->z}), 1.f);
+                    const t::Vector held = add(drawn_hand, to_eye, 1.f);
+                    // Glide it a little: a change of the game's arm pose moves the hand in a few frames.
+                    if (!tps.have_gun_eye) { tps.gun_eye = held; tps.have_gun_eye = true; }
+                    else tps.gun_eye = add(tps.gun_eye, {held.x - tps.gun_eye.x, held.y - tps.gun_eye.y, held.z - tps.gun_eye.z},
+                                           glide(tp.gun_eye_time));
+                    eye = add(eye, {tps.gun_eye.x - eye.x, tps.gun_eye.y - eye.y, tps.gun_eye.z - eye.z},
+                              std::min(tps.aim_blend, tps.gun_view));
+                } else {
+                    tps.have_gun_eye = false;
+                }
+            }
+#endif
             tps.aim_origin = eye; tps.have_aim_origin = true;
             tps.smoothed = false; tps.snapped = false;
             ++tps.first_person_frames;
@@ -1022,18 +1173,41 @@ public:
         const bool game_holds_target = aiming && tp.auto_aim != 0.f && tps.target_live && !tps.locking &&
                                        !tps.looked_after_lock && sx == 0.f && sy == 0.f;
         if (game_holds_target) {
-            // Auto aim on target, stick and character still: the game's own aim (as with RB).
+            // Auto aim on target, stick and character still: the game's own aim (as the original R1).
             reo_pad_tap::set_aim_left(-1); free_aim_ms.store(0);
-            tps.have_held = false;
+            tps.have_held = false; tps.have_aim_reach = false; tps.have_pose = false;
             ++tps.game_aim_frames; ++tps.aim_frames; ++tps.aim_session_game;
+#if !defined(REO_GAME_FILE2)
+            // Kevin's Pot-Shot belongs to the forward stance (RB): with LT the game's aim on a
+            // locked target would charge it, and its stance change made the hands hop each time
+            // the stick or camera handed the aim back. Hold the countdown (+0x10) where it started.
+            if (g.get<std::uint8_t>(base + 0xb98) == 0) {  // character id 0: Kevin
+                if (!tps.have_potshot_start) { tps.potshot_start = g.get<std::uint8_t>(base + 0x10); tps.have_potshot_start = true; }
+                else g.put<std::uint8_t>(base + 0x10, tps.potshot_start);
+            }
+#endif
+            if (tp.frames_log)
+                std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-AIM-FRAME] f=%llu mode=game cam_yaw=%.2f cam_pitch=%.2f actor_yaw=%.2f "
+                             "target=%06x countdown=%u fp=%d\n", static_cast<unsigned long long>(tps.frames), tps.yaw / degrees,
+                             tps.pitch / degrees, actor_angle / degrees, tps.lock_target,
+                             unsigned(g.get<std::uint8_t>(base + 0x10)), int(tps.first_person));
         } else if (aiming) {
             // Measure the crosshair point from the gun so shots land under the
             // crosshair even when the camera is offset from the shoulder.
             t::Vector point = add(eye, forward, 3000.f);
+            float hit_reach = 3000.f;
             try {
                 t::Vector hit{};
-                if (segment(ctx, g, eye, point, hit)) point = hit;
+                if (segment(ctx, g, eye, point, hit))
+                    hit_reach = std::sqrt((hit.x - eye.x) * (hit.x - eye.x) + (hit.y - eye.y) * (hit.y - eye.y) +
+                                          (hit.z - eye.z) * (hit.z - eye.z));
             } catch (...) {}
+            hit_reach = std::max(hit_reach, tp.aim_min_reach);
+            // Glide the inverse depth: the gun's angle off the camera line goes with 1 / depth,
+            // so a crosshair moving from a near edge into open space turns the gun evenly.
+            if (!tps.have_aim_reach) { tps.aim_reach = hit_reach; tps.have_aim_reach = true; }
+            else tps.aim_reach = 1.f / (1.f / tps.aim_reach + (1.f / hit_reach - 1.f / tps.aim_reach) * glide(tp.aim_reach_time));
+            point = add(eye, forward, tps.aim_reach);
             const t::Vector gun{pose_center.x, position.y + tp.gun_height - pose_drop, pose_center.z};
             const float aim_dx = point.x - gun.x, aim_dy = point.y - gun.y, aim_dz = point.z - gun.z;
             const float horizontal = std::hypot(aim_dx, aim_dz);
@@ -1058,9 +1232,41 @@ public:
             // pose made the hands hop in first person each time the aim settled or moved.
             g.put<std::int16_t>(base + actor_yaw, face_units);
             free_aim_units.store(elevation_units); free_aim_yaw.store(face_units); free_aim_actor.store(base);
+            free_aim_point = point;
             free_aim_ms.store(reo_pad_tap::steady_ms());
-            // Nearest of the game's three aim poses (the shot itself uses the exact elevation).
-            reo_pad_tap::set_aim_left(elevation_degrees > -tp.aim_up ? 0x00 : elevation_degrees < -tp.aim_down ? 0xff : 0x80);
+            // The game's three aim poses (the shot itself uses the exact elevation): the nearest at
+            // the start of an aim, then a change only pose_margin degrees past the limit.
+            const float up_limit = -tp.aim_up, down_limit = -tp.aim_down, margin = tps.have_pose ? tp.pose_margin : 0.f;
+            int pose_stick = tps.have_pose ? tps.pose_stick : 0x80;
+            if (pose_stick == 0x00) { if (elevation_degrees < up_limit - margin) pose_stick = elevation_degrees < down_limit ? 0xff : 0x80; }
+            else if (pose_stick == 0xff) { if (elevation_degrees > down_limit + margin) pose_stick = elevation_degrees > up_limit ? 0x00 : 0x80; }
+            else if (elevation_degrees > up_limit + margin) pose_stick = 0x00;
+            else if (elevation_degrees < down_limit - margin) pose_stick = 0xff;
+            tps.pose_stick = pose_stick; tps.have_pose = true;
+            reo_pad_tap::set_aim_left(pose_stick);
+            if (tp.frames_log && (tps.frames % 120) == 0) {
+                const auto model = g.get<std::uint32_t>(base + actor_model) & 0x1fffffffu;
+                std::string line;
+                for (unsigned j = 0; j < 64 && model >= 0x100000u && model < 0x1f00000u; ++j) {
+                    const auto joint = g.get<std::uint32_t>(model + world_joint_table + j * 4) & 0x1fffffffu;
+                    if (joint < 0x100000u || joint >= 0x1f00000u) break;
+                    const auto at = g.get<t::Vector>(joint + joint_translation);
+                    const float dx = at.x - position.x, dz = at.z - position.z;
+                    const float fa = float(g.get<std::int16_t>(base + actor_yaw)) * yaw_turn;
+                    char part[64];  // actor frame: ahead, right, up
+                    std::snprintf(part, sizeof part, " %u:%.0f,%.0f,%.0f", j, dx * std::sin(fa) + dz * std::cos(fa),
+                                  dx * -std::cos(fa) + dz * std::sin(fa), at.y - position.y);
+                    line += part;
+                }
+                std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-JOINTS] f=%llu pose=%d%s\n", static_cast<unsigned long long>(tps.frames),
+                             tps.pose_stick, line.c_str());
+            }
+            if (tp.frames_log)
+                std::fprintf(stderr, "[NATIVE-ROOM-CAMERA-AIM-FRAME] f=%llu mode=free cam_yaw=%.2f cam_pitch=%.2f face=%.2f elev=%.2f "
+                             "reach=%.0f hit=%.0f pose=%d actor_yaw=%.2f eye=%.1f,%.1f,%.1f fp=%d\n",
+                             static_cast<unsigned long long>(tps.frames), tps.yaw / degrees, tps.pitch / degrees,
+                             face_units * yaw_turn / degrees, elevation_units * yaw_turn / degrees,
+                             tps.aim_reach, hit_reach, pose_stick, actor_angle / degrees, eye.x, eye.y, eye.z, int(tps.first_person));
             ++tps.aim_frames;
             camera_move(sx, sy);
         } else if (reo_pad_tap::game_aim.load(std::memory_order_relaxed)) {
@@ -1279,9 +1485,83 @@ void aim_update_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
 }
 
 #if !defined(REO_GAME_FILE2)
+// Free aim (aim_bones): turn the chest joint and every joint above it (arms, head, gun) about the
+// chest, at most limit_degrees and by aim_bone_weight, until the gun hand's barrel axis points at
+// the crosshair point. Each joint's matrix is saved in `turned` first, for putting back.
+void turn_upper_body(Guest& g, std::uint32_t actor, t::Vector point, float limit_degrees,
+                     std::vector<std::pair<std::uint32_t, std::array<float, 16>>>& turned) {
+    const auto model = g.get<std::uint32_t>(actor + actor_model) & 0x1fffffffu;
+    if (model < 0x100000u || model >= 0x1f00000u) return;
+    std::uint32_t joint[upper_body_last + 1];
+    for (unsigned j = 0; j <= upper_body_last; ++j) {
+        joint[j] = g.get<std::uint32_t>(model + world_joint_table + j * 4) & 0x1fffffffu;
+        if (joint[j] < 0x100000u || joint[j] >= 0x1f00000u) return;  // another skeleton: leave it
+    }
+    const auto at = [&](unsigned j) { return g.get<t::Vector>(joint[j] + joint_translation); };
+    const auto hand = at(gun_hand_joint), pivot = at(chest_joint);
+    const t::Vector b{-g.get<float>(joint[gun_hand_joint]), -g.get<float>(joint[gun_hand_joint] + 4), -g.get<float>(joint[gun_hand_joint] + 8)};
+    const t::Vector d{point.x - hand.x, point.y - hand.y, point.z - hand.z};
+    const float bl = std::sqrt(b.x * b.x + b.y * b.y + b.z * b.z), dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (bl < 0.5f || bl > 2.f || dl < 30.f) return;  // not a joint basis, or the point is at the gun
+    const auto turn = aim_turn(b, d, limit_degrees, aim_bone_weight);
+    if (!turn) return;
+    if (aim_bone_log) {
+        static unsigned calls = 0;
+        if (calls++ % 60 == 0) {
+            const float bl1 = std::sqrt(b.x * b.x + b.y * b.y + b.z * b.z), dl1 = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            const float need = std::acos(std::clamp((b.x * d.x + b.y * d.y + b.z * d.z) / (bl1 * dl1), -1.f, 1.f)) / degrees;
+            const auto after = turned_by(*turn, b);
+            const float left = std::acos(std::clamp((after.x * d.x + after.y * d.y + after.z * d.z) / (bl1 * dl1), -1.f, 1.f)) / degrees;
+            std::fprintf(stderr, "[AIM-BONES] barrel_elev=%.1f target_elev=%.1f turn=%.1f left=%.2f\n",
+                         std::asin(std::clamp(b.y / bl1, -1.f, 1.f)) / degrees, std::asin(std::clamp(d.y / dl1, -1.f, 1.f)) / degrees, need, left);
+        }
+    }
+    const auto& r = *turn;
+    const auto rotate = [&r](float x, float y, float z, float out[3]) {
+        const auto v = turned_by(r, {x, y, z}); out[0] = v.x; out[1] = v.y; out[2] = v.z;
+    };
+    for (unsigned j = chest_joint; j <= upper_body_last; ++j) {
+        std::array<float, 16> m{};
+        for (unsigned i = 0; i < 16; ++i) m[i] = g.get<float>(joint[j] + i * 4);
+        turned.emplace_back(joint[j], m);
+        float out[3];
+        for (unsigned row = 0; row < 3; ++row) {
+            rotate(m[row * 4], m[row * 4 + 1], m[row * 4 + 2], out);
+            for (unsigned i = 0; i < 3; ++i) g.put<float>(joint[j] + (row * 4 + i) * 4, out[i]);
+        }
+        rotate(m[12] - pivot.x, m[13] - pivot.y, m[14] - pivot.z, out);
+        g.put<float>(joint[j] + 0x30, pivot.x + out[0]);
+        g.put<float>(joint[j] + 0x34, pivot.y + out[1]);
+        g.put<float>(joint[j] + 0x38, pivot.z + out[2]);
+    }
+}
+
 // First person: the player's own body is left out of this frame's scene draw. Byte 1 (render)
 // is cleared only while the draw runs and put back right after, so game logic never sees it.
+// Free aim (aim_bones): the game's arm has three poses, so the drawn upper body is turned onto
+// the crosshair for this draw only (turn_upper_body). The joints are put back right after, so
+// game logic, the shot and the camera keep the game's own pose.
 void scene_draw_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
+    std::vector<std::pair<std::uint32_t, std::array<float, 16>>> turned;
+    if (aim_bone_limit > 0.f && free_aim_ms.load() && reo_pad_tap::steady_ms() - free_aim_ms.load() < 100) {
+        try {
+            reo_source_instrumentation::EntryScope scope(rt, ctx);
+            Guest guest(ram);
+            turn_upper_body(guest, free_aim_actor.load(), free_aim_point, aim_bone_limit, turned);
+        } catch (...) {}
+    }
+    struct Restore {  // also when the draw throws (a non-synchronous return)
+        std::uint8_t* ram; R5900Context* ctx; PS2Runtime* rt;
+        std::vector<std::pair<std::uint32_t, std::array<float, 16>>>& list;
+        ~Restore() {
+            if (list.empty()) return;
+            try {
+                reo_source_instrumentation::EntryScope scope(rt, ctx);
+                Guest guest(ram);
+                for (auto& [at, m] : list) for (unsigned i = 0; i < 16; ++i) guest.put<float>(at + i * 4, m[i]);
+            } catch (...) {}
+        }
+    } restore{ram, ctx, rt, turned};
     const auto actor = hide_actor.load();
     const bool fresh = actor && reo_pad_tap::steady_ms() - hide_actor_ms.load() < 100;
     bool cleared = false;
@@ -1468,7 +1748,9 @@ bool install_before_run(PS2Runtime& rt, Mode mode) noexcept {
             rt.registerOverlayFunction(overlay_base, overlay_magic, overlay_id_offset, overlay_o2, aim_update_entry,
                                        aim_update_hook);
 #if !defined(REO_GAME_FILE2)
-            if (owned->third_person.hide_body != 0.f)
+            aim_bone_limit = owned->third_person.aim_bones;
+            aim_bone_log = owned->third_person.frames_log;
+            if (owned->third_person.hide_body != 0.f || aim_bone_limit > 0.f)
                 rt.registerOverlayFunction(submain_base, overlay_magic, overlay_id_offset, submain_id, scene_draw_entry,
                                            scene_draw_hook);
 #endif

@@ -36,7 +36,7 @@ so settings written by older launchers keep their choice.
 | Aiming field of view | Field of view while aiming (25–90, default 40); it glides in and out with the aim |
 | Camera follows the character | Moving swings the camera behind the character (default on, see below) |
 | Move while aiming | Walk slowly (45 units a second) with the weapon raised; off: stand still as in the original |
-| Show crosshair | Crosshair at the screen centre whenever the modern camera is on, in third and first person (default on) |
+| Show crosshair | Crosshair at the exact screen centre whenever the modern camera is on, in third and first person (default on); never with the Fixed camera |
 
 ## Follow camera and free look
 
@@ -113,6 +113,10 @@ While aiming, the eye rises and moves back and to the left of the head (`fp_aim_
 `fp_aim_back` 18, `fp_aim_side` -12) and the near plane moves out to 40 units (`fp_aim_near`), so
 the hands and gun sit in the lower right and the middle of the screen stays clear, in the style
 of recent first-person Resident Evil games. The near plane returns to `fp_near` when the aim ends.
+With a firearm, once the gun is up the eye is instead held to the gun hand in the view's own frame
+(`fp_gun_back` 42 behind it along the view, `fp_gun_up` 17 above, `fp_gun_side` 17 to the left,
+eased in over `gun_view_time` 0.12 s and glided by `gun_eye_time` 0.06 s): see
+[The gun on the crosshair](#the-gun-on-the-crosshair).
 
 The view controls the aim: while aiming, the character and gun turn to the crosshair and the
 shot lands on it (the game's auto-aim turn is replaced every frame). Small crosshair changes
@@ -120,12 +124,71 @@ shot lands on it (the game's auto-aim turn is replaced every frame). Small cross
 make the character re-aim.
 
 Kevin's Pot-Shot (the power shot of the .45 Auto: hold the aim still until his stance steadies,
-then fire) charges only while the aim's elevation rests on one of the game's aim poses (level,
-up or down). The game counts down character `+0x10` from 15 once the aim is ready (substate
-`+0x9` = 1) and arms the shot (`+0xBA5` = 9) about a second after it reaches 0; any other
-elevation restarts the count. Free aim writes the exact camera elevation, so it does not charge;
-RB (the forward stance, the game's own aim) does. An earlier version snapped a steady free aim onto the level pose,
-but in first person the hands hopped each time the aim settled or moved, so it was removed.
+then fire) belongs to the forward stance: **RB** with the Modern layout, the game's own aim
+([CONTROL_LAYOUT.md](CONTROL_LAYOUT.md)). The game counts down character `+0x10` once the aim is
+ready (substate `+0x9` = 1) and arms the shot (`+0xBA5` = 9) when it reaches 0. Free aim with LT
+writes the exact camera elevation, so it never charges. When auto aim hands an LT aim to the
+game's own aim on a locked target, the camera holds Kevin's countdown where it started, so the
+Pot-Shot cannot arm there either: its stance change made the hands hop each time a look or a step
+handed the aim back to free aim.
+
+### Pitch ceiling and floor
+
+The camera stops looking up or down at a limit, as modern games do: while aiming at 40° up and
+40° down (`aim_pitch_up`, `aim_pitch_down`), where the game's raised and lowered arm poses end,
+and in first person at 50° up and 45° down (`fp_pitch_up`, `fp_pitch_down`), before the view
+looks into the character's own body. When an aim starts or the view switches while the camera
+is past a limit, it eases back in `limit_time` (0.1 s) instead of jumping, and the stick cannot
+push it further out. `pitch_min` / `pitch_max` (-50 / 60) still bound everything.
+
+### Aim stutter
+
+The game's arm has three aim poses (up, level and down, chosen by the left stick's Y). Free aim
+picks one from the crosshair's elevation and turns the character's yaw toward the crosshair
+point, measured from the gun. Three things made the hands and gun stutter, fixed in stage B:
+
+- The crosshair point was the raw hit of the screen-centre ray. Near a wall or an edge that hit
+  jumped between a few units and thousands, and because the gun sits below and beside the eye,
+  the aim (and with it the arm pose) jumped too; a close wall also raised the arm into the view.
+  The point is now at least `aim_min_reach` (300) units out, and its depth glides in
+  `aim_reach_time` (0.15 s) as an inverse (the gun's angle off the camera line goes with
+  1 / depth, so it turns evenly).
+- The pose changed exactly at its limit, so it could flicker between two poses. It now changes
+  only `pose_margin` (3°) past the limit.
+- The game's pose switches are instant (measured: no blend frames), so the arm still snapped. The
+  drawn upper body now covers the difference (next section).
+
+Measured with Kevin's .45 in first person, panning right, up and left (runtime check, 60 FPS):
+frame-to-frame aim jumps over 1° beyond the camera's own motion went from 31 to 12, and pose
+flips from 3 to 1. In third person a crosshair moving off a near edge turned the gun 9.8° in one
+frame; with the inverse depth glide, 2.0° at most.
+
+### The gun on the crosshair
+
+The game's aim poses only point the gun at a few elevations (the raised pose about 27° up), so
+the gun pointed past the crosshair between them and the hands could not follow the camera.
+With a firearm equipped and the gun up (stance 2, substate 1), free aim turns the **drawn** upper
+body for each frame (File #1, `aim_bones`, at most 35°): just before the scene draw (submain
+0x371BA0) the chest joint and every joint above it (arms, head, gun) are turned about the chest
+until the gun hand's barrel axis points at the crosshair point, and they are put back right after
+the draw. Game logic, the shot and the camera keep the game's own pose; only the picture changes.
+
+- Skeleton (all characters): the model (`+0x34`) has a table of world joint matrices at `+0x820`
+  (pointers; three basis rows then the translation at `+0x30`). Joint 12 is the chest, 13–15 and
+  32–35 the left arm and hand, 16–19 and 28 the right arm and gun hand, 20–27 the neck and head,
+  29–31 the gun. The gun hand's -X axis (minus its first row) is the barrel: level along the
+  facing in the level pose, 26.7° up in the raised one.
+- The turn eases in over `gun_view_time` once the gun is up, so the raise animation stays the
+  game's own. Melee weapons and empty hands are left alone (the equipped item must be a firearm,
+  item info flags `& 0x100005 == 0x100001`).
+- Measured after the turn: the barrel points at the crosshair point within 0.03°, looking up,
+  level and down, with Kevin's .45 and Mark's handgun (`[AIM-BONES]` lines with
+  `REO_CAMERA_TPS_LOG`). The other characters start without a firearm and keep the game's pose.
+- In first person the eye is held to the turned gun hand (see First-person aiming), so the hands
+  raise and lower with the camera and keep their place on screen.
+
+The crosshair is drawn by the present shader at the exact screen centre (measured: 512, 384 on a
+1024×768 frame, both views) and only while the modern camera is live; the Fixed camera clears it.
 
 ## Auto aim
 
@@ -177,6 +240,7 @@ selections (doors, events) hand the camera back to the game only after they last
 - Aiming: after the game's aim update (File #1 `0x586AA0`, File #2 `0x5A2020`) the
   character's yaw and gun elevation (`+0xBC8` / `+0xBE0`) point at the crosshair
   point (the screen-centre ray hit-tested against the room), measured from the gun.
+  File #1 then turns the drawn upper body onto it for each frame (see The gun on the crosshair).
 - The camera follows the animated player model as it lowers during a crouch or fall.
 - Both views check room geometry from the player's current position and pull the
   camera in before it reaches a wall. Movement while aiming also checks room geometry.
@@ -196,17 +260,26 @@ Game switches (set by the launcher): `REO_NATIVE_ROOM_CAMERA=1`,
 `smoothing`, `pitch_min`, `pitch_max`, `zoom_step`, `turn_sign`, `eye_height`,
 `eye_ahead`, `aim_up`, `aim_down`, `strafe`, `strafe_speed`, `body_radius`, `face`, `turn_rate`,
 `yield_delay`, `aim_blend`, `wall_return`, `head_smoothing`, `fp_aim_up`, `fp_aim_back`,
-`fp_aim_side`, `fp_aim_near`, `hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`).
+`fp_aim_side`, `fp_aim_near`, `hide_body`, `fp_near`, `auto_aim`, `lock_time`, `lock_height`, `steady_aim`,
+`aim_min_reach`, `aim_reach_time`, `pose_margin`, `aim_bones`, `fp_gun_back`, `fp_gun_up`, `fp_gun_side`,
+`gun_view_time`, `gun_eye_time`, `fp_pitch_up`, `fp_pitch_down`, `aim_pitch_up`, `aim_pitch_down`, `limit_time`).
 `REO_CAMERA_TPS_LOG=frames` writes one `[NATIVE-ROOM-CAMERA-TPS-FRAME]` line per camera
 update (actor, follow pivot, eye, wall reach, frame step); the launcher's gameplay runtime
 check sets it and fails if the eye moves 40 units or more away from the character in one
 update. Updates logged with `snap=1` start the camera again where the game left it (after a
-scene or a view switch) and are not counted.
+scene or a view switch) and are not counted. The same switch logs `[NATIVE-ROOM-CAMERA-AIM-FRAME]`
+per aiming frame (`mode=free`: facing, elevation, crosshair depth, pose; `mode=game`: the game's
+own aim and Kevin's countdown), `[NATIVE-ROOM-CAMERA-JOINTS]` every 120 aiming frames (each
+joint ahead, right and up of the feet) and `[AIM-BONES]` once a second (barrel and target
+elevation, the turn, what is left after it).
 
 ## Limits
 
 - Moving while aiming slides the character in the aim pose (the engine has no
   separate upper/lower body animation).
+- The game's arm still changes between its three aim poses; the upper-body turn keeps the gun on
+  the crosshair through the change, but the elbows and shoulders change shape in a few frames.
+- File #2's skeleton and item tables are not mapped yet, so its gun keeps the game's poses.
 - Geometry that no fixed camera ever showed can pop in or show room edges.
 - NPCs and props can come between the camera and the character (collision is
   against room walls only).
