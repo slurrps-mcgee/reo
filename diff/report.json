@@ -1,0 +1,314 @@
+{
+  "Play": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.81,
+    "changedPercent": 3.66,
+    "regions": {
+      "sidebar": {
+        "mean": 3.53,
+        "changedPercent": 3.47
+      },
+      "page": {
+        "mean": 4.37,
+        "changedPercent": 4.32
+      },
+      "footer": {
+        "mean": 1.5,
+        "changedPercent": 0.72
+      }
+    }
+  },
+  "Graphics": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.91,
+    "changedPercent": 3.35,
+    "regions": {
+      "sidebar": {
+        "mean": 3.58,
+        "changedPercent": 3.49
+      },
+      "page": {
+        "mean": 4.6,
+        "changedPercent": 3.83
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Audio": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.74,
+    "changedPercent": 3.55,
+    "regions": {
+      "sidebar": {
+        "mean": 3.57,
+        "changedPercent": 3.48
+      },
+      "page": {
+        "mean": 4.34,
+        "changedPercent": 4.14
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Controller": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 8.99,
+    "changedPercent": 7.36,
+    "regions": {
+      "sidebar": {
+        "mean": 4.56,
+        "changedPercent": 3.51
+      },
+      "page": {
+        "mean": 12.04,
+        "changedPercent": 9.95
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Saves": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 2.67,
+    "changedPercent": 2.19,
+    "regions": {
+      "sidebar": {
+        "mean": 4.63,
+        "changedPercent": 3.5
+      },
+      "page": {
+        "mean": 2.37,
+        "changedPercent": 2.06
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Coop": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 2.37,
+    "changedPercent": 1.79,
+    "regions": {
+      "sidebar": {
+        "mean": 4.57,
+        "changedPercent": 3.47
+      },
+      "page": {
+        "mean": 1.93,
+        "changedPercent": 1.46
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Mods": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 2.33,
+    "changedPercent": 1.75,
+    "regions": {
+      "sidebar": {
+        "mean": 4.6,
+        "changedPercent": 3.48
+      },
+      "page": {
+        "mean": 1.86,
+        "changedPercent": 1.39
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Cheats": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.5,
+    "changedPercent": 3.29,
+    "regions": {
+      "sidebar": {
+        "mean": 4.3,
+        "changedPercent": 3.46
+      },
+      "page": {
+        "mean": 3.74,
+        "changedPercent": 3.75
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Setup": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.89,
+    "changedPercent": 4.26,
+    "regions": {
+      "sidebar": {
+        "mean": 4.57,
+        "changedPercent": 6.89
+      },
+      "page": {
+        "mean": 4.25,
+        "changedPercent": 4.12
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Launcher": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 2.03,
+    "changedPercent": 1.75,
+    "regions": {
+      "sidebar": {
+        "mean": 3.46,
+        "changedPercent": 3.44
+      },
+      "page": {
+        "mean": 1.77,
+        "changedPercent": 1.4
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Logs": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 3.0,
+    "changedPercent": 2.37,
+    "regions": {
+      "sidebar": {
+        "mean": 3.51,
+        "changedPercent": 3.44
+      },
+      "page": {
+        "mean": 3.23,
+        "changedPercent": 2.35
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  },
+  "Developer": {
+    "rc1Size": [
+      984,
+      657
+    ],
+    "commonSize": [
+      984,
+      657
+    ],
+    "mean": 8.03,
+    "changedPercent": 6.89,
+    "regions": {
+      "sidebar": {
+        "mean": 3.51,
+        "changedPercent": 3.44
+      },
+      "page": {
+        "mean": 10.92,
+        "changedPercent": 9.26
+      },
+      "footer": {
+        "mean": 1.0,
+        "changedPercent": 0.71
+      }
+    }
+  }
+}
