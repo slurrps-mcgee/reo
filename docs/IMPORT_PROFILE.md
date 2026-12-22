@@ -13,7 +13,7 @@ included in v1.0.11.
 
 ## Implemented candidate and measured improvement
 
-The later [compilation update](COMPILATION_PERFORMANCE.md) measures a complete
+A later compilation update (1.x kit build, since removed) measured a complete
 cold build: 79m31s to 69m45s from scheduling alone, with byte-identical object files,
 and 65m09s in a larger-batch experiment excluded after a code difference was found.
 Those compilation measurements are separate from
@@ -106,7 +106,7 @@ physical disk traffic. Timings below are separate component measurements, not
 an end-to-end install stopwatch. Nested stages and compiler passes overlap and
 must not be added. The console harness does not measure WPF rendering latency.
 
-Developer tools: [tools/import_profile](../tools/import_profile/README.md).
+The profiling tool (`tools/import_profile`) was removed with the 1.x kits; it remains in git history.
 Private receipts are under `build-ninja/import-profile-20261020/`; generated game
 sources, binaries, ISO contents, and compiler installations remain ignored.
 

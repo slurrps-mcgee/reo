@@ -566,3 +566,46 @@ player west of UTC; and artifacts downloaded as a zip inside a zip.
 **Checked:** release tests 27, cross-tests 2098, a Linux package built and checked locally,
 a Prepare release dry run and Windows validation on GitHub, the downloaded artifact. Not
 done: a real publish run (only from `main`).
+
+## PR #21: launcher updates from this project's releases; sharper case artwork
+
+**Why:** **Check for updates** still read the upstream repository, Linux could only open the
+release page, and the 3D cases looked soft on screens above 1080p.
+
+**How:**
+- `Updates.RepositoryPath` is `slurrps-mcgee/reo`; `release.py` writes it as the `source` of
+  each package's `release.json` (`updateFormat` 2), and `ParseRelease` picks the running
+  platform's zip.
+- Linux installs in place (`Updates.InstallInPlace`, holding `.reo-update.lock`) through the
+  same `UpdateWorker.InstallFiles` swap Windows uses after its `--apply-update` helper: one
+  replace per file, a backup and full rollback, identity and manifest written last. A release
+  whose notes carry `<!-- reo:requires-rebuild -->` warns that the game will be compiled again.
+- `CaseRaster` renders the cases at the window's physical resolution (up to 1440 lines),
+  `GameCaseView` uses high-quality interpolation, covers keep up to 1024 rows and placeholders
+  draw at twice the size.
+
+**Checked:** cross-tests 2109 (11 new Linux update checks), release tests 27, the desktop
+build and its headless check (14 pages, 346 checks, smooth case edges in the capture).
+
+## Documentation overhaul and the How To Bible
+
+**Why:** the developer documents had drifted: removed 1.x kit packaging, the retired RC1
+comparison launcher, an old clone address and finished issue notes sat beside current docs,
+and nothing explained the whole system in one place.
+
+**How:**
+- [../HOW_TO_BIBLE.md](../HOW_TO_BIBLE.md): the build from source, the launcher, how features
+  get into the game (function table, bootstrap, input bridge, renderer, present shader, source
+  recipes), releases and CI, in-launcher updates, packs and mods, adding features, the release
+  checklist (including `DefaultVersion`) and troubleshooting.
+- [../README.md](../README.md): one index of every document, by what the reader wants to do.
+- Removed `PRERELEASE.md` (kit packaging; replaced by the release checklist),
+  `RC1_INTEGRATION.md`, `BUILD_PERFORMANCE.md`, `COMPILATION_PERFORMANCE.md` (1.x kit build
+  measurements), `SLOWDOWN_CHECKER_IMPLEMENTATION.md` (an unbuilt spec superseded by
+  `LIVE_SLOWDOWN_CHECKER.md`) and `ISSUE_28_DUALSENSE.md` (a closed issue). They remain in
+  git history. Links to them now point at current pages.
+- `BUILDING.md`, `launcher/README.md`, `SHARED-LAUNCHER.md`, `CI.md`, `CONTRIBUTING.md`,
+  `tools/README.md` and the root README brought up to date. Research notes (`SYMBOLS_*`,
+  `native-*`, `recvx-crosscheck`) stay where they are, because code comments cite them.
+
+**Checked:** every relative link in the changed documents resolves. No code changed.

@@ -1,5 +1,9 @@
 # Continuous integration
 
+The big picture of how releases and updates fit together is in the
+[How To Bible](HOW_TO_BIBLE.md#6-releases-and-ci); this page is the reference for each
+workflow and job.
+
 Four workflows check every change, two per platform:
 
 | Workflow | Runs on | What it checks |
@@ -106,10 +110,11 @@ accepts an existing tag that names the selected commit.
 
 ### Common rules
 
-A suffix (`v1.0.20-rc3`) makes a testing prerelease that is never marked Latest; no
-suffix (`v1.0.20`) makes a stable release, which is refused unless the commit is on
+A suffix (`v2.0.0-rc3`) makes a testing prerelease that is never marked Latest; no
+suffix (`v2.0.0`) makes a stable release, which is refused unless the commit is on
 `main`. The numeric version must match the committed launcher `DefaultVersion`
-(`launcher/Updates.cs`).
+(`launcher/Updates.cs`), so commit that first. The full release checklist is in the
+[How To Bible](HOW_TO_BIBLE.md#10-making-a-release).
 
 No package carries a game build: every platform compiles the game from source on the
 player's computer. The Windows job (`package-windows`, `windows-2025`) runs the publication audit and the

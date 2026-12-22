@@ -1,9 +1,13 @@
 # Developer tools
 
-Keep build tools and regression checks in source control. Their output, captures, and machine-specific experiments belong in ignored build directories.
+Keep build tools and regression checks in source control. Their output, captures, and machine-specific experiments belong in ignored build directories. How the build, release and update tools fit together is in the [How To Bible](../docs/HOW_TO_BIBLE.md).
 
 | Area | Tools |
 | --- | --- |
+| Building the game from source | `linux/build.py`, `windows/build.py` (`--check` builds everything that needs no disc), `local_build/` (source recipes, VU reconstruction) |
+| Releases | `release/release.py` (`package` and `publish`, with `test_release.py`), `ci/windows.ps1`, `launcher/` (reference contract and frontend packaging) |
+| Asset packs | `assets/extract_assets.py`, `assets/pack_assets.py` (see [MODDING.md](../docs/MODDING.md)) |
+| Repository hygiene | `format_code.py`, `check_repository.py` |
 | Dependencies and game build | `setup_deps.ps1`, `iso_extract/`, `elf_analyze/` |
 | Recompilation and overlays | `overlay_extract.py`, `overlay_recomp.py`, `extra_recomp.py`, Ghidra export scripts |
 | Interactive and smoke runs | `play.ps1`, `smoke_test.ps1` |

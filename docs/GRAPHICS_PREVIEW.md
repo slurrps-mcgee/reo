@@ -110,20 +110,11 @@ renderer code and shaders, with no owned game assets.
 
 ## Verification
 
-`--self-test` includes bounded missing/invalid/unsafe asset-pack checks.
-`--test-graphics-ui <output>` requires an isolated `--data-home` with owned asset
-packs for both editions. It checks image pixel changes for each picture option,
-animation over time, persisted settings, reset, independent scrolling at minimum
-size, edition changes, native hit testing, mouse capture/release, direct rotation,
-wheel zoom, disabled launcher tooltips and rendering
-suspension. It verifies hardware GPU selection and measures production performance
-with diagnostic readback disabled. Screenshots explicitly read pixels back from
-the GPU because WPF's capture omits native child windows; that diagnostic path
-adds overhead and is not used for the production FPS measurement. The test writes
-screenshots and a JSON receipt, then restores the settings file. No OS input is
-injected or game session
-started. Owned asset checks separately verify textures, mesh references, finite
-animation output, grounded feet and absence of accumulated pose drift.
+The shared tests (`launcher/cross-tests`, `AssetPakTests`) include bounded missing/invalid/unsafe asset-pack checks.
+`--headless-check <folder>` opens the Graphics page with every other page, round-trips its
+settings and writes screenshots. An earlier WPF-only `--test-graphics-ui` check (pixel
+changes per picture option, animation, scrolling, hit testing, GPU selection and preview
+performance) was retired with the WPF launcher; the results below come from it.
 
 Fresh-install resource verification on 2026-10-31 passed 26 owned-data checks
 using separate empty caches for File #1 and File #2, with no exported PAKs.

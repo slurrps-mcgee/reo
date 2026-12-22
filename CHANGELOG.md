@@ -3,6 +3,7 @@
 ## v2.0.0-rc1 prerelease
 
 - **Version 2.0.0** (this prerelease is `v2.0.0-rc1`). Player-facing notes are in [PATCH_NOTES.md](PATCH_NOTES.md).
+- **Developer documentation**: new [How To Bible](docs/HOW_TO_BIBLE.md) (how the build, launcher, feature hooks, releases and updates work, with examples) and a [docs index](docs/README.md); stale 1.x kit, RC1 and issue notes removed, the rest brought up to date.
 - **Patch notes** button in the launcher sidebar, above Check for updates: opens the embedded `PATCH_NOTES.md` in a scrolling window. The release workflow publishes the matching section as the GitHub release notes when no notes are given.
 - **Windows and Linux release packages that build from source**: each release publishes `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip` and `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`, each with a `.sha256` file. Each holds the single-file launcher and the game source (`build-inputs.zip` on Windows, keeping the layout 1.x updaters need; `game-source.zip` on Linux); **Build game** compiles the game from the player's disc. No package contains a game build. macOS is not shipped for now (its release job is commented out).
 - **Higher-resolution case artwork**: `CaseRaster` draws the 3D cases at the window's physical lines (`RenderScaling`, capped at 1440) instead of a fixed 720 lines, and enlarges any remainder smoothly; `ArtworkLoader.Ps2Texture` keeps 1024 cover rows (was 512, still 15-bit with ordered dithering); the case and disc placeholders are drawn at twice the size.

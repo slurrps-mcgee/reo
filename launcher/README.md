@@ -1,18 +1,49 @@
 # Launcher
 
-The v1.0.20-rc0 Windows download includes the .NET runtime. Extract the complete
-folder and open **Outbreak.Launcher.exe**; players do not need to install .NET,
-Visual Studio or a compiler separately. See [requirements](../REQUIREMENTS.md).
+The launcher is the app players open. It checks and imports their disc, compiles the game
+from source, holds every setting, starts the game with those settings, and installs updates.
 
-Choose your own supported NTSC-U disc: File #1 v2.00 / SLUS-20765 or File #2
-v1.05 / SLUS-20984. The launcher verifies the disc, imports its files without
-mounting, generates native sources locally, then compiles and caches the game.
-Other executable revisions are rejected. A Vulkan-capable GPU driver is required.
-File #2 and its Randomizer are experimental; see
-[the verified paths and remaining limits](../docs/FILE2_RANDOMIZER.md).
+- Players: start with [REQUIREMENTS.md](../REQUIREMENTS.md).
+- Developers: start with the [How To Bible](../docs/HOW_TO_BIBLE.md#4-the-launcher), which
+  explains the two layers (core logic in `launcher/`, the window in `launcher/desktop/`) and
+  maps every page to its code.
+
+This page describes what each page does and how the launcher behaves, in detail.
+
+## Building and running from source
+
+The launcher is .NET 10 with an Avalonia window; the release build is self-contained, so
+players need no .NET install.
+
+```powershell
+# Windows: .NET 10 SDK and Visual Studio C++ tools
+powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
+```
+
+Open `StartLauncher.cmd` (Windows) or `StartLauncher.sh` (Linux) in a source checkout.
+**Developer options** in Game files selects an existing local game build; it is hidden in
+release packages. Packages compile the game from source with `tools/windows/build.py` or
+`tools/linux/build.py` ([local builds](../docs/LOCAL_BUILDS.md)). Linux setup is in
+[LINUX.md](../docs/LINUX.md) and Windows setup in [BUILDING.md](../docs/BUILDING.md).
+
+Checks:
+
+```bash
+dotnet run --project launcher/cross-tests -c Release        # core logic, about 2,100 checks
+Outbreak.Launcher --headless-check <folder>                 # every page, with screenshots
+```
+
+## Supported discs
+
+Your own NTSC-U disc: File #1 v2.00 (SLUS-20765). File #2 v1.05 (SLUS-20984) support is
+experimental; see [the File #2 port](../docs/FILE2_PORT.md). The launcher verifies the disc,
+imports its files without mounting, compiles the game locally and caches the result. Other
+executable revisions are rejected. A Vulkan-capable GPU driver is required.
+
+## Windows build tools
 
 On first build the launcher downloads and prepares the pinned LLVM/MinGW x64
-compiler automatically. Keep **build-inputs.zip** and **build-inputs-file2.zip**
+compiler automatically. Keep **build-inputs.zip** (the game source)
 beside the launcher. No terminal commands or environment variables are required.
 The compiler is shared between games; later launches reuse verified completed
 builds. Nothing is installed system-wide or added to PATH.
@@ -37,6 +68,8 @@ Its SHA-256 is `2d96a4b758f7f8deaec5065833fe025aa53cfc5f704d0524002510984da0ccf4
 The original manual archive is kept. A modified or different-version archive is rejected.
 Alternatively, `REO_LLVM_MINGW` can point to an extracted compatible toolchain folder
 (the folder containing `bin`); the launcher checks it before downloading or importing an archive.
+
+## Background videos and storage
 
 After disc import, the launcher also prepares that game's two title-screen
 demonstration videos as silent H.264 MP4s at CRF 20 using the medium encoder
@@ -69,32 +102,20 @@ launcher prepares Python and its packages in the selected data folder. Joining
 an existing host does not need those hosting tools. Dependency-source archives
 are separate developer downloads.
 
-Developers can build the universal launcher with the .NET 10 SDK and Visual Studio C++ tools.
-The Windows build includes its runtime, controller adapter and movie decoder helper:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
-```
-
-Open `StartLauncher.cmd` in a source checkout. **Developer options** in Game files
-allows selecting an existing local native build; it is hidden in packaged installs.
-Packages compile the game from source with tools/windows/build.py or
-tools/linux/build.py ([local builds](../docs/LOCAL_BUILDS.md)).
-
 ## Pages
 
-- **Play:** select File #1 or File #2. The next-step box guides disc selection, setup and Play. The readiness checklist shows the launcher runtime (bundled in RC0), Vulkan driver, free disk space and supported disc. Required first-build tools are prepared automatically.
+- **Play:** select File #1 or File #2. The next-step box guides disc selection, setup and Play. The readiness checklist shows the launcher runtime (bundled in the release), Vulkan driver, free disk space and supported disc. Required first-build tools are prepared automatically.
 - **Game files:** choosing an ISO runs a quick read-only check; a green ✓ enables Import, a red ✗ explains the problem. **Use existing build** imports a completed compatible build. **Remove game** deletes the imported disc data, the built game and its compile cache (optionally also saves and the shared build/hosting tools) after a confirmation; the ISO stays. Import/build progress stays visible at the bottom of every page.
 - **Graphics:** window resolution, borderless fullscreen, image scaling, 3D texture filtering, anisotropic filtering (Off/2×/4×/8×/16×), FXAA or SMAA, brightness, gamma and async geometry. Changes apply next launch.
 - **Movies:** the launcher probes MPEG-2 support to choose the initial checkbox state. Verified GPUs start checked; GPUs previously using CPU stay unchecked. **Graphics > Movies > Decode movies on the graphics card** is always available, including on NVIDIA/Intel or when the check fails. Explicit CPU or GPU choices are saved and honored at launch. Uncheck it to return to CPU playback if GPU movies fail. See the [GPU family list, known issues, and probe details](../docs/GPU_MOVIE_SUPPORT.md).
-- **Controls:** choose keyboard, DualSense, DualShock 4 or Xbox/XInput; remap buttons and keys; adjust dead zones and stick options. DualSense discovery works independently of recent input and uses Windows HID identity over USB/Bluetooth. Basic, padded basic and enhanced Bluetooth reports are supported. USB and Bluetooth discovery/input are physically tested through the native game adapter; Bluetooth power-cycle/reconnect retains simulated coverage. DualSense light bar and rumble are supported; adaptive triggers are unsupported. See `docs/ISSUE_28_DUALSENSE.md` for measured checks. DualShock 4 (both revisions) is input-only over USB and Bluetooth. Bluetooth input is physically tested with a CUH-ZCT1; USB has simulated coverage.
+- **Controls:** choose keyboard, DualSense, DualShock 4 or Xbox/XInput; remap buttons and keys; adjust dead zones and stick options. DualSense discovery works independently of recent input and uses Windows HID identity over USB/Bluetooth. Basic, padded basic and enhanced Bluetooth reports are supported. USB and Bluetooth discovery/input are physically tested through the native game adapter; Bluetooth power-cycle/reconnect retains simulated coverage. DualSense light bar and rumble are supported; adaptive triggers are unsupported. DualShock 4 (both revisions) is input-only over USB and Bluetooth. Bluetooth input is physically tested with a CUH-ZCT1; USB has simulated coverage.
 - **Save games:** open the selected game's memory-card folder or create a ZIP backup while the game is closed. Save/load itself remains in the game.
 - **Log:** read session debug/output logs, with optional follow mode.
 - **Co-op:** Play alone, Host a game or Join a game; player name; hosting address, ports and firewall; games found on the local network; optional automatic waiting room. See [Co-op](#co-op).
 - **Cheats:** built-in gameplay toggles and optional compatible PCSX2 data cheats.
 - **Mods:** import and enable packages separately for each game. The bundled File #1 and File #2 Randomizer examples use a fresh seed per solo/host launch; joiners use the host settings.
 
-Check for updates uses [GitHub Releases](https://github.com/Ninjacornix/reo/releases). Packaged installations can download, verify and install newer releases; source checkouts open the release page. See [Updates](#updates).
+**Check for updates** uses this repository's [GitHub Releases](https://github.com/slurrps-mcgee/reo/releases). Release packages on Windows and Linux download, verify and install newer releases, then restart; source checkouts open the release page. The flow is in [the How To Bible](../docs/HOW_TO_BIBLE.md#7-in-launcher-updates).
 
 ## Co-op
 
@@ -192,7 +213,7 @@ The launcher copies and verifies the selected executable and dependencies in an 
 
 The selected ISO is imported once without mounting. The original ISO stays available for direct sector reads; the supported ELF identity is checked before import. Required presentation shaders are copied from the selected native build. GPU-resident VU ownership is disabled in this launcher configuration because it conflicts with the async worker.
 
-## Artwork and validation
+## Artwork
 
 The Play page shows 190 × 135 × 14 mm 3D cases using cover images. Ready games turn
 slowly; unavailable games are grayscale. Motion stops when the page is hidden,
@@ -204,14 +225,12 @@ the case still selects that game. The Play page gives both cases a larger shared
 archive stage; the camera adapts to the available viewport so all drag angles fit.
 
 Artwork is selected from the ISO's boot serial and region, defaulting to NTSC-U.
-Personal covers live in the selected data folder's `artwork/` directory.
-Maintainers can also package predownloaded covers under `Assets/Covers/`; see
-[cover naming and fallback rules](Assets/Covers/README.md). The launcher does
-not automatically download images. NTSC-U front, spine and back scans were predownloaded into the
-packaged folder; see [artwork sources](Assets/Covers/ARTWORK-NOTICE.md).
-See [asset provenance](Assets/PROVENANCE.md).
+Personal covers live in the selected data folder's `artwork/` directory and win over
+downloaded ones. See [cover naming and fallback rules](Assets/Covers/README.md),
+[artwork sources](Assets/Covers/ARTWORK-NOTICE.md) and [asset provenance](Assets/PROVENANCE.md).
 
-## Cover artwork
+The cases are drawn at the screen's own resolution (up to 1440 lines) and covers keep up to
+1024 rows, so they stay sharp above 1080p.
 
 On first normal launch, the launcher downloads cover scans automatically with
 progress at the bottom, then applies them to the 3D cases. Verified images are

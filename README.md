@@ -31,11 +31,14 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page | File #1 |
 | Patch notes window: what changed in each version | Launcher sidebar | |
+| [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates | |
+| Sharper game case artwork on screens above 1080p | Play | File #1, File #2 |
 | [Manual releases](#manual-releases) | GitHub Actions | |
 | [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |
 
 How each of these was built, PR by PR, is in
-[docs/development/CHANGES.md](docs/development/CHANGES.md).
+[docs/development/CHANGES.md](docs/development/CHANGES.md). How the whole project works,
+and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 
 ## Choose your camera
 
@@ -175,8 +178,10 @@ How each of these was built, PR by PR, is in
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
 > Windows and a Linux zip (macOS will follow later), and the launcher's **Patch notes** button shows what
 > changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
-> source on the player's computer; no game build is published. See
-> [docs/CI.md](docs/CI.md#releases).
+> source on the player's computer; no game build is published. **Check for updates** in the
+> launcher reads this repository's releases, and **Install** updates the launcher in place on
+> Windows and Linux, then restarts it. See [docs/CI.md](docs/CI.md#releases) and
+> [the How To Bible](docs/HOW_TO_BIBLE.md#7-in-launcher-updates).
 
 ## Online and quality-of-life improvements (from igorgum/reo)
 
@@ -250,6 +255,17 @@ run `./Outbreak.Launcher`. The full guide, including building from a checkout, i
 [docs/LINUX.md](docs/LINUX.md).
 
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+# Documentation
+
+| Read | For |
+| --- | --- |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Players: what you need and how to install |
+| [docs/HOW_TO_BIBLE.md](docs/HOW_TO_BIBLE.md) | Developers, start here: how everything fits together, with examples |
+| [docs/README.md](docs/README.md) | Every document, grouped by what you want to do |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Rules for contributions |
 
 ---
 
