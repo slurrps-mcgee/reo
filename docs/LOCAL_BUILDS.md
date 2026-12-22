@@ -9,7 +9,7 @@ own disc. No package contains a game executable, generated game code or disc dat
 | --- | --- | --- | --- |
 | Windows x64 | `build-inputs.zip` | `distribution.json` (`gameSource`, `gameSourceSha256`) | `tools/windows/build.py` |
 | Linux x64 | `game-source.zip` | `release.json` | `tools/linux/build.py` |
-| macOS arm64 | `game-source.zip` | `release.json` | `tools/macos/build.py` |
+| macOS arm64 (not shipped for now) | `game-source.zip` | `release.json` | `tools/macos/build.py` |
 
 The archive is the release commit's source (`git archive`), plus the launcher's game icon
 and UTF-8 manifest for the Windows executable. The Windows name `build-inputs.zip` is the
@@ -22,7 +22,10 @@ workflow.
 1. The launcher checks the chosen ISO and imports its game data.
 2. It unpacks the game source once into the data folder, named by the archive's SHA-256
    (`data/src/<8 hex digits>` on Windows, kept short; `data/game-source/<16>` on Linux).
-   A partial unpack is never used, and a new release unpacks beside the old one.
+   A partial unpack is never used, and a new release unpacks beside the old one. Unpacked
+   files take the unpack time: ZIP times carry no time zone, and a file dated in the
+   future would keep ninja from ever finishing. (Packages also store a time a day before
+   the release commit, `release.py` `_zip_time`.)
 3. It runs the platform's build script with `--iso`. On Windows the launcher first
    provides the official embeddable Python 3.12 (players have no Python); the script then
    downloads the pinned LLVM/MinGW UCRT compiler, CMake, Ninja, MinGit and glslang from

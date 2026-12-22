@@ -1,5 +1,10 @@
 # macOS port (RC1)
 
+> **Not shipped for now.** Releases carry Windows and Linux packages only; the macOS
+> release job and the macOS launcher check are commented out until macOS is debugged
+> (GitHub's macOS runners were not available to this repository). This guide covers
+> building from a checkout on an Apple Silicon Mac.
+
 This branch starts at `v1.0.20-rc1` and targets Apple Silicon. The graphics path
 is native ARM64 code → paraLLEl-GS Vulkan compute → MoltenVK → Metal, with a
 CAMetalLayer swapchain. It does not use Wine or Rosetta. Raylib still supplies
@@ -12,9 +17,9 @@ service tools; no external .NET or Python installation is needed to run the app.
 Open `build-macos/common-launcher/Outbreak.app` or `StartOutbreakMac.command`.
 See [the common launcher implementation and checks](SHARED-LAUNCHER.md).
 
-Releases carry `RE-Outbreak-<tag>-macOS-arm64.zip`: the source at that release with the
-common launcher published in `build-launcher/osx-arm64/` (no game files, not notarized);
-see [CI.md](CI.md#linux-and-macos-packages). With that package, or a checkout, build the game from your disc with `python3 tools/macos/build.py --iso ...`,
+When macOS returns to the release, its package will be
+`RE-Outbreak-Enhanced-macOS-arm64-<tag>.zip`: the launcher and the game source, with no game
+files and not notarized; see [CI.md](CI.md#linux-and-macos-packages). From a checkout, build the game from your disc with `python3 tools/macos/build.py --iso ...`,
 then start `StartOutbreakMac.command`. macOS may ask you to allow the unsigned launcher in
 System Settings > Privacy & Security.
 

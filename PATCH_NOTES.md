@@ -80,6 +80,11 @@ report problems on the issue tracker.
 - The HUD no longer flickers between characters.
 - The game no longer hangs on exit on Linux.
 - Linux: the crosshair, the screen shown while intros are skipped and the online connecting screen appear in the game window.
+- Windows: texture packs and the in-game settings work in folders whose names have non-English characters.
+- A graphics driver that crashes or hangs during the launcher's Vulkan check no longer closes the launcher; Try anyway stays available.
+- Online: enemy updates are accepted only from the player who controls those enemies in that room, and the server gives them their own rate limit, so enemies stay in step.
+- Removing items to the Trash on Linux works for files on other drives.
+- Large texture pack images are rejected safely instead of using too much memory.
 
 ### Before you update
 

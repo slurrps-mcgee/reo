@@ -154,8 +154,8 @@ Hot loop while paused: `FUN_001ddd10` (callers include `FUN_001edcb0` <- `FUN_00
   (`REO_MOVIE_SERIAL`). Window captures with `REO_GPU_MOVIE=1` show the opening credits advancing
   every 4 s (previously ~4 decoded frames/s on the CPU route, stuck on "CAPCOM Presents").
 - `REO_SHOT_AT` produces nothing with the GPU presenter; window captures were used instead.
-- Release note: the wrapped File #1 sources change their SHA-256, so the build kit's
-  native-source equivalence inputs must be regenerated for the next release.
+- Release note: the wrapped File #1 sources change, so players compile the game again
+  after the next release (releases ship the game source, not a build).
 
 2026-10-26 pause menu at scenario start (fixed, confirmed by window capture): ovl2 0x619740 sets the
 pause request 0x4DB454 every frame while main 0x13CB90 reports the pad as unusable; it requires pad
@@ -314,11 +314,10 @@ launching follow the selected game. File #2 co-op was added in the subsequent
 work recorded below. Gameplay cheats and randomizer mods were added on
 2026-10-28 (see below and `FILE2_RANDOMIZER.md`).
 
-Packaged setup supports a separate `build-kit-file2` directory, or
-`build-inputs-file2.zip` with `file2KitSha256` and `file2InputsSha256` distribution
-metadata. Existing File #1 kits are never used for File #2. The release exporter
-and build worker still need File #2 kit production; no new release was packaged
-or published here. Developer builds can launch `reo_recomp_file2.exe` directly.
+Releases compile the game from source, and File #2 has no source build script yet
+(`tools/linux/build.py` and `tools/windows/build.py` build File #1), so release packages
+show File #2 as unavailable. Developer builds can launch `reo_recomp_file2.exe` directly.
+(The kit-based packaging this section once described was removed in 2.0.)
 
 Validation: Release launcher build passed without warnings; all 470 launcher
 self-test checks passed, including File #2 disc rejection/acceptance, separate

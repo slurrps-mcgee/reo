@@ -10,8 +10,8 @@ computer ([local builds](LOCAL_BUILDS.md)); no game build is prepared or uploade
    (`2.0.0` for `v2.0.0-rc1`).
 2. Add a `## <tag> ...` section to `PATCH_NOTES.md`; the release notes and the launcher's
    **Patch notes** popup use it.
-3. Check that **Windows build script**, **Linux build script**, **Source checks** and
-   **Windows launcher** passed on the commit.
+3. Check that **Windows build script**, **Linux build script**, **Source checks**,
+   **Windows launcher** and **Linux launcher** passed on the commit.
 4. Build the game from the packages on real machines: extract each zip, choose an ISO,
    **Build game**, then play a room route. CI cannot do this (it has no disc).
 
@@ -19,7 +19,7 @@ computer ([local builds](LOCAL_BUILDS.md)); no game build is prepared or uploade
 
 Run **Prepare release** with **publish** off first. It writes
 `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip`, `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`
-(and `...-macOS-arm64-<tag>.zip` once that job is enabled), each with a `.sha256` file,
+(macOS ships later: its job is commented out), each with a `.sha256` file,
 checks each package's inventory and runs the launcher's headless UI check from the
 extracted zip. Download the `RE-Outbreak-Enhanced-…zip` artifacts from the run to test them before publishing (each downloads as that one zip; ignore the `internal-…` ones).
 

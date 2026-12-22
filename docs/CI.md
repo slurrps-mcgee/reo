@@ -134,9 +134,10 @@ used instead.
 
 ### Linux and macOS packages
 
-Two more jobs build `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` (Ubuntu 24.04) and
-`RE-Outbreak-Enhanced-macOS-arm64-<tag>.zip` (`macos-latest`, Apple Silicon) from the same commit,
-with the same tag, version and `main` checks (`release.py package`). These players
+`package-linux` builds `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` (Ubuntu 24.04) from the
+same commit, with the same tag, version and `main` checks (`release.py package`).
+`package-macos`, commented out for now, would build `RE-Outbreak-Enhanced-macOS-arm64-<tag>.zip`
+(`macos-latest`, Apple Silicon) the same way. These players
 compile the game from their own disc, so each zip holds only the launcher (published as
 one self-contained file, like Windows) with its controller bridge, and
 `game-source.zip`: the commit's source (`git archive`) without docs, launcher source,

@@ -315,8 +315,8 @@ one check on File #2 (`adxsnd_usa.afs`).
 
 **T5. Co-op, docs, release.** Co-op refuses asset packs in v1 with a clear message.
 Later: an overlay fingerprint checked like the randomizer host plan. Document packs in
-`docs/MODDING.md`. The runtime change means a new build kit: the release notes need
-`<!-- reo:requires-rebuild -->`.
+`docs/MODDING.md`. The runtime change ships in the next release's game source, which players compile again: the
+release notes need `<!-- reo:requires-rebuild -->`.
 
 ## 5. Open questions for the implementer
 
