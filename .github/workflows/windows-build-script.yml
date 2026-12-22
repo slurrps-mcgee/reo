@@ -1,0 +1,62 @@
+name: Windows build script
+# The Windows source build (tools/windows/build.py) on a clean Windows machine, as a
+# player's launcher runs it: it downloads its pinned compiler, CMake, Ninja, Git and shader
+# compiler, checks their SHA-256, builds spirv-val, fetches and patches the pinned
+# dependencies, then compiles everything that needs no disc (--check): the recompiler,
+# the graphics library and the native gameplay libraries. The game itself needs the
+# player's disc and is not built here. Prepare release also runs this (workflow_call).
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'third_party/patches/**'
+      - 'tools/windows/**'
+      - 'tools/linux/**'
+      - 'tools/macos/build.py'
+      - 'tools/parallel_gs_check/**'
+      - 'game/native/**'
+      - 'cmake/**'
+      - '.github/workflows/windows-build-script.yml'
+  push:
+    # Any branch, so the check runs before a pull request is opened.
+    paths:
+      - 'third_party/patches/**'
+      - 'tools/windows/**'
+      - 'tools/linux/**'
+      - 'tools/macos/build.py'
+      - 'tools/parallel_gs_check/**'
+      - 'game/native/**'
+      - 'cmake/**'
+      - '.github/workflows/windows-build-script.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow is the caller's name under workflow_call, so a push never cancels the
+  # check a release is waiting for.
+  group: windows-build-script-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tools, dependencies and disc-free builds
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        # No submodules: the script clones third_party/PS2Recomp at its own pin.
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build everything that needs no disc
+        run: |
+          python -B tools/windows/build.py --check --build "$env:RUNNER_TEMP\build-windows"
+          if ($LASTEXITCODE) { throw "Windows build check failed ($LASTEXITCODE)." }

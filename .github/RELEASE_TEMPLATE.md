@@ -41,7 +41,7 @@ Game data and precompiled Windows game executables are not included.
 ## Verification and limits
 
 Before publishing, replace this paragraph with receipts for the exact assembled
-RC2 packages: sealed-kit identities, cold builds, cached launches, actual
+packages: cold source builds on each platform, cached launches, actual
 game/scenario checks and target-machine macOS results. Distinguish launcher CI
 and controlled regressions from gameplay verification. Disclose skipped checks,
 signing/notarization status and remaining

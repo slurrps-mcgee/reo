@@ -78,8 +78,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
 
 Open `StartLauncher.cmd` in a source checkout. **Developer options** in Game files
 allows selecting an existing local native build; it is hidden in packaged installs.
-The ordinary package script rejects precompiled-game distribution. Maintainer
-build-kit instructions are in [local builds](../docs/LOCAL_BUILDS.md).
+Packages compile the game from source with tools/windows/build.py or
+tools/linux/build.py ([local builds](../docs/LOCAL_BUILDS.md)).
 
 ## Pages
 

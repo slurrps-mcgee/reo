@@ -1,5 +1,6 @@
 import hashlib
 import io
+import stat
 import json
 import os
 from pathlib import Path
@@ -24,24 +25,6 @@ def zipped(files):
 def inventory(files):
     return [{'path': name, 'sha256': hashlib.sha256(value).hexdigest(), 'bytes': len(value)}
             for name, value in files.items()]
-
-
-def player_package(tag, source):
-    dist = {'version': '1.0.20', 'releaseTag': tag, 'prerelease': True, 'revision': source}
-    files = {name: b'fixture' for name in ('Outbreak.Launcher.exe', 'XINPUT1_4.dll', 'reo-movie-check.exe',
-                                         'THIRD-PARTY-NOTICES.txt', 'network-server/server-manifest.json')}
-    files['recomplauncher.json'] = (Path(__file__).resolve().parents[2] / 'recomplauncher.json').read_bytes()
-    for game, archive_name, kit_key, input_key in (
-            ('file1', 'build-inputs.zip', 'kitSha256', 'inputsSha256'),
-            ('file2', 'build-inputs-file2.zip', 'file2KitSha256', 'file2InputsSha256')):
-        sources = {'source/runtime/test.h': b'verified source'}
-        manifest = json.dumps({'format': 1, 'architecture': 'win-x64', 'toolchain': 'llvm-mingw',
-                               'elfSha256': release.ELFS[game], 'files': inventory(sources)}).encode()
-        files[archive_name] = zipped({**sources, 'build-kit.json': manifest})
-        dist[kit_key] = hashlib.sha256(manifest).hexdigest()
-        dist[input_key] = hashlib.sha256(files[archive_name]).hexdigest()
-    files['distribution.json'] = json.dumps(dist).encode()
-    return zipped({**files, 'package-manifest.json': json.dumps(inventory(files)).encode()})
 
 
 class ReleaseTests(unittest.TestCase):
@@ -77,99 +60,6 @@ class ReleaseTests(unittest.TestCase):
                 if requested is None:
                     os.environ.pop('PUBLISH', None)
                 self.assertEqual(release.requested_options()['publication'], publication)
-
-    def test_input_repository_defaults_to_this_repository_and_is_validated(self):
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo', 'INPUTS_REPOSITORY': ''}):
-            self.assertEqual(release.inputs_repository(), 'owner/repo')
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo', 'INPUTS_REPOSITORY': 'Upstream/reo'}):
-            self.assertEqual(release.inputs_repository(), 'Upstream/reo')
-        for bad in ('upstream', 'a/b/c', '../x', 'owner/re po', 'owner/repo;rm', '-owner/repo', 'owner/..'):
-            with self.subTest(repo=bad), patch.dict(os.environ, {'GITHUB_REPOSITORY': 'owner/repo',
-                                                                 'INPUTS_REPOSITORY': bad}), \
-                    self.assertRaises(ValueError):
-                release.inputs_repository()
-
-    def test_reuse_refuses_changed_game_sources_and_recipes(self):
-        release.check_reuse(['launcher/OnlineOptions.cs', '.github/workflows/release.yml',
-                             'docs/CI.md', 'network/server/native/protocol.py', 'tools/release/release.py'])
-        for name in ['runtime/new.h', 'recomp/config/extra_functions.csv', 'network/native/new.cpp',
-                     'third_party/PS2Recomp', 'third_party/patches/new.patch', 'deps/elfio/header.hpp',
-                     'CMakeLists.txt', '.gitmodules', 'tools/local_build/generate_game.py',
-                     'tools/parallel_gs_backend/resident_gs/gs_renderer.cpp']:
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Refresh and validate'):
-                release.check_reuse([name])
-
-    def test_archive_hashes_paths_and_inventory(self):
-        files = {'source/runtime/test.h': b'checked source\n'}
-        listing = inventory(files)
-        with zipfile.ZipFile(io.BytesIO(zipped({**files, 'build-kit.json': b'{}'}))) as archive:
-            release.verify_files(archive, listing, 'build-kit.json')
-        for content in [{**files, 'extra': b'unlisted', 'build-kit.json': b'{}'},
-                        {'source/runtime/test.h': b'edited', 'build-kit.json': b'{}'},
-                        {'../escape': b'x', 'build-kit.json': b'{}'},
-                        {'FILE': b'x', 'file': b'x', 'build-kit.json': b'{}'},
-                        {'C:/file': b'x', 'build-kit.json': b'{}'}]:
-            with self.subTest(names=list(content)), self.assertRaises(ValueError):
-                with zipfile.ZipFile(io.BytesIO(zipped(content))) as archive:
-                    release.verify_files(archive, listing, 'build-kit.json')
-
-    def test_game_edition_and_private_content(self):
-        for game in ('file1', 'file2'):
-            files = {'source/runtime/check.h': b'source'}
-            manifest = {'format': 1, 'architecture': 'win-x64', 'toolchain': 'llvm-mingw',
-                        'elfSha256': release.ELFS[game], 'files': inventory(files)}
-            kit = self.root / (game + '.zip')
-            kit.write_bytes(zipped({**files, 'build-kit.json': json.dumps(manifest).encode()}))
-            release.verify_kit(kit, self.root / 'manifest.json', game)
-            with self.assertRaises(ValueError):
-                release.verify_kit(kit, self.root / 'manifest.json', 'file2' if game == 'file1' else 'file1')
-            files['game.elf'] = b'private'
-            manifest['files'] = inventory(files)
-            kit.write_bytes(zipped({**files, 'build-kit.json': json.dumps(manifest).encode()}))
-            with self.assertRaisesRegex(ValueError, 'Private'):
-                release.verify_kit(kit, self.root / 'manifest.json', game)
-
-    def test_unapplied_sdk_patch_or_missing_pause_now_in_kit_is_refused(self):
-        patch_path = 'source/third_party/patches/ps2recomp/0120-audio-paused-voice-drains-only-accepted-pcm.patch'
-        patch_bytes = (
-            b'diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.h '
-            b'b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.h\n'
-            b'--- a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.h\n'
-            b'+++ b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.h\n'
-            b'@@ -1,1 +1,2 @@\n'
-            b' void drain(uint32_t voice);\n'
-            b'+void pauseNow(uint32_t voice, bool paused);\n'
-            b'diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.cpp '
-            b'b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.cpp\n'
-            b'--- a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.cpp\n'
-            b'+++ b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.cpp\n'
-            b'@@ -1,1 +1,2 @@\n'
-            b' void drain(uint32_t voice) {}\n'
-            b'+void pauseNow(uint32_t voice, bool paused) {}\n'
-        )
-        cri_h = 'source/third_party/PS2Recomp/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.h'
-        cri_cpp = 'source/third_party/PS2Recomp/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/CriAudio.cpp'
-        audio_h = 'source/recomp/overrides/reo_audio.h'
-        unpatched = {
-            patch_path: patch_bytes,
-            audio_h: b'ps2_cri_audio::pauseNow(handle, on == 1u);\n',
-            cri_h: b'void drain(uint32_t voice);\n',
-            cri_cpp: b'void drain(uint32_t voice) {}\n',
-        }
-        manifest = {'format': 1, 'architecture': 'win-x64', 'toolchain': 'llvm-mingw',
-                    'elfSha256': release.ELFS['file1'], 'files': inventory(unpatched)}
-        kit = self.root / 'unpatched.zip'
-        kit.write_bytes(zipped({**unpatched, 'build-kit.json': json.dumps(manifest).encode()}))
-        with self.assertRaisesRegex(ValueError, 'Unapplied SDK patch'):
-            release.verify_kit(kit, self.root / 'manifest.json', 'file1')
-        patched = {
-            **unpatched,
-            cri_h: b'void drain(uint32_t voice);\nvoid pauseNow(uint32_t voice, bool paused);\n',
-            cri_cpp: b'void drain(uint32_t voice) {}\nvoid pauseNow(uint32_t voice, bool paused) {}\n',
-        }
-        manifest['files'] = inventory(patched)
-        kit.write_bytes(zipped({**patched, 'build-kit.json': json.dumps(manifest).encode()}))
-        release.verify_kit(kit, self.root / 'manifest.json', 'file1')
 
     def make_plan(self, publication='publish', prerelease=True):
         tag = 'v1.0.20-rc3' if prerelease else 'v1.0.20'
@@ -320,96 +210,24 @@ class ReleaseTests(unittest.TestCase):
             release.publish(self.root)
         run.assert_not_called()
 
-    def test_prepare_and_finalize_produce_complete_artifacts_without_writes_to_github(self):
+    def test_prepare_checks_the_release_without_network(self):
         (self.root / 'launcher').mkdir()
-        (self.root / 'launcher/Updates.cs').write_text('public const string DefaultVersion = "1.0.20";')
-        seed, target = 'v1.0.20-rc2-hotfix', 'v1.0.20-rc3'
-        downloads = {f'RE-Outbreak-{seed}-Windows-x64.zip': player_package(seed, 'b' * 40),
-                     f'RE-Outbreak-{seed}-Dependency-Sources.zip': zipped({'LICENSE': b'independent sources'})}
-        metadata = {'prerelease': True, 'draft': False, 'assets':
-                    [{'name': name, 'digest': 'sha256:' + hashlib.sha256(value).hexdigest()}
-                     for name, value in downloads.items()]}
-        work = self.root / 'work'
-        def runner(*command, **kwargs):
-            if command[:3] == ('git', 'rev-parse', 'HEAD'):
-                return 'a' * 40
-            if command[:2] == ('git', 'rev-parse'):
-                return 'b' * 40
-            if command[:2] == ('git', 'diff'):
-                self.assertIn('--no-renames', command)
-                return 'launcher/OnlineOptions.cs'
-            if command[:3] == ('gh', 'release', 'download'):
-                name = command[command.index('--pattern') + 1]
-                (work / name).write_bytes(downloads[name])
-                return ''
-            raise AssertionError(command)
-        environment = {'RELEASE_TAG': target, 'PRERELEASE': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
-                       'GITHUB_REPOSITORY': 'owner/repo', 'INPUTS_RELEASE': seed,
-                       'GITHUB_SHA': 'a' * 40, 'GITHUB_REF': 'refs/heads/develop'}
-        with patch.dict(os.environ, environment), patch.object(release, 'run', side_effect=runner), \
-                patch.object(release, 'api', return_value=metadata) as api:
-            release.prepare(self.root, work)
-            self.assertEqual(api.call_args.args, (f'repos/owner/repo/releases/tags/{seed}',))
-            self.assertEqual(api.call_count, 1)
-        (work / 'staged').mkdir()
-        (work / 'staged' / f'RE-Outbreak-{target}-Windows-x64.zip').write_bytes(player_package(target, 'a' * 40))
-        release.finalize(work)
-        plan = json.loads((work / 'release-plan.json').read_text())
-        self.assertEqual(len(plan['assets']), 4)
-        self.assertEqual(plan['source'], 'a' * 40)
-        self.assertEqual(plan['publication'], 'validate-only')
-        self.assertIn('not rerun', (work / 'release-notes.md').read_text())
-        for asset in plan['assets']:
-            self.assertEqual(release.sha(work / 'assets' / asset['name']), asset['sha256'])
-        with patch.object(release, 'api') as api:
-            release.publish(work)
+        (self.root / 'launcher/Updates.cs').write_text('public const string DefaultVersion = "2.0.0";')
+        environment = {'RELEASE_TAG': 'v2.0.0-rc1', 'PRERELEASE': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                       'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_SHA': 'a' * 40,
+                       'GITHUB_REF': 'refs/heads/develop'}
+        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api') as api:
+            release.prepare(self.root, self.root / 'work')
         api.assert_not_called()
-
-    def test_prepare_reuses_kits_from_another_repository(self):
-        (self.root / 'launcher').mkdir()
-        (self.root / 'launcher/Updates.cs').write_text('public const string DefaultVersion = "1.0.20";')
-        seed, target = 'v1.0.20-rc2', 'v1.0.20-fork1'
-        downloads = {f'RE-Outbreak-{seed}-Windows-x64.zip': player_package(seed, 'b' * 40),
-                     f'RE-Outbreak-{seed}-Dependency-Sources.zip': zipped({'LICENSE': b'independent sources'})}
-        metadata = {'prerelease': True, 'draft': False, 'assets':
-                    [{'name': name, 'digest': 'sha256:' + hashlib.sha256(value).hexdigest()}
-                     for name, value in downloads.items()]}
-        work, commands = self.root / 'work', []
-        def runner(*command, **kwargs):
-            commands.append(command)
-            if command[:3] == ('git', 'rev-parse', 'HEAD'):
-                return 'a' * 40
-            if command[:2] == ('git', 'rev-parse'):
-                self.assertEqual(command[2], f'refs/release-inputs/{seed}^{{commit}}')
-                return 'b' * 40
-            if command[:2] in (('git', 'fetch'), ('git', 'diff')):
-                return ''
-            if command[:3] == ('gh', 'release', 'download'):
-                self.assertEqual(command[command.index('--repo') + 1], 'Upstream/reo')
-                name = command[command.index('--pattern') + 1]
-                (work / name).write_bytes(downloads[name])
-                return ''
-            raise AssertionError(command)
-        environment = {'RELEASE_TAG': target, 'PRERELEASE': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
-                       'GITHUB_REPOSITORY': 'fork/reo', 'INPUTS_REPOSITORY': 'Upstream/reo',
-                       'INPUTS_RELEASE': seed, 'GITHUB_SHA': 'a' * 40, 'GITHUB_REF': 'refs/heads/main',
-                       'PUBLISH': 'true'}
-        with patch.dict(os.environ, environment), patch.object(release, 'run', side_effect=runner), \
-                patch.object(release, 'api', return_value=metadata) as api:
-            release.prepare(self.root, work)
-        self.assertEqual(api.call_args.args, (f'repos/Upstream/reo/releases/tags/{seed}',))
-        fetch = next(c for c in commands if c[:2] == ('git', 'fetch'))
-        self.assertIn('https://github.com/Upstream/reo.git', fetch)
-        self.assertIn(f'refs/tags/{seed}:refs/release-inputs/{seed}', fetch)
-        opts = json.loads((work / 'options.json').read_text())
-        self.assertEqual((opts['repository'], opts['inputsRepository'], opts['publication']),
-                         ('fork/reo', 'Upstream/reo', 'publish'))
+        opts = json.loads((self.root / 'work/options.json').read_text())
+        self.assertEqual((opts['source'], opts['repository'], opts['publication']),
+                         ('a' * 40, 'owner/repo', 'validate-only'))
 
     def test_stable_preparation_from_develop_refused_before_network(self):
         environment = {'RELEASE_TAG': 'v1.0.20', 'PRERELEASE': 'false', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
                        'GITHUB_REPOSITORY': 'owner/repo',
-                       'INPUTS_RELEASE': 'v1.0.20-rc2-hotfix', 'GITHUB_SHA': 'a' * 40,
-                       'GITHUB_REF': 'refs/heads/develop'}
+                       'GITHUB_SHA': 'a' * 40, 'GITHUB_REF': 'refs/heads/develop'}
         with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
                 patch.object(release, 'api') as api, self.assertRaisesRegex(ValueError, 'Select main'):
             release.prepare(self.root, self.root / 'work')
@@ -418,8 +236,7 @@ class ReleaseTests(unittest.TestCase):
     def test_stable_tag_off_main_refused_before_network(self):
         environment = {'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/develop',
                        'RELEASE_TAG': 'v1.0.20', 'PRERELEASE': 'false', 'PUBLISH': 'true',
-                       'GITHUB_REPOSITORY': 'owner/repo', 'INPUTS_RELEASE': 'v1.0.20-rc2-hotfix',
-                       'GITHUB_SHA': 'a' * 40}
+                       'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_SHA': 'a' * 40}
         def runner(*command, **kwargs):
             if command[:3] == ('git', 'merge-base', '--is-ancestor'):
                 raise RuntimeError('git failed (1): ')
@@ -460,14 +277,38 @@ class PlatformPackageTests(unittest.TestCase):
         self.files = {'CMakeLists.txt': 'project(reo)\n',
                       'launcher/Updates.cs': 'public const string DefaultVersion = "2.0.0";\n',
                       'tools/linux/build.py': 'print("build")\n', 'tools/macos/build.py': 'print("build")\n',
-                      'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n'}
+                      'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n',
+                      'LICENSE': 'license\n', 'NOTICE.md': 'notice\n', 'PATCH_NOTES.md': '# Notes\n',
+                      'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n',
+                      'tools/windows/build.py': 'print("build")\n', 'launcher/native.manifest': '<assembly/>\n',
+                      'launcher/Assets/game-icon.rc': '1 ICON "app-icon.ico"\n', 'launcher/Assets/app-icon.ico': 'ico',
+                      'launcher/Main.cs': 'class Main {}\n',
+                      'README.md': 'See [setup](network/server/SETUP.md) and [builds](docs/LOCAL_BUILDS.md).\n',
+                      'REQUIREMENTS.md': 'Vulkan 1.3\n',
+                      'recomplauncher.json': (Path(__file__).resolve().parents[2] / 'recomplauncher.json').read_text()}
         self.commit()
-        self.launcher = self.root / 'launcher-out'
-        (self.launcher / 'Assets').mkdir(parents=True)
-        (self.launcher / 'Assets/font.ttf').write_bytes(b'font')
-        for name in ('Outbreak.Launcher', 'libReo.Platform.so', 'libReo.Platform.dylib'):
-            (self.launcher / name).write_bytes(b'binary')
-        (self.launcher / 'Outbreak.Launcher').chmod(0o755)
+        self.launchers = {}
+        for platform, spec in release.PLATFORMS.items():
+            launcher = self.launchers[platform] = self.root / ('launcher-' + platform)
+            (launcher / 'Assets').mkdir(parents=True)
+            (launcher / 'Assets/font.ttf').write_bytes(b'font')
+            for name in (spec['launcher'], spec['bridge'], *spec['helpers'], 'LICENSE'):
+                (launcher / name).write_bytes(b'binary')
+            (launcher / spec['launcher']).chmod(0o755)
+        # publish-windows.ps1 copies the runtime licences, which the repository may also ship.
+        (self.launchers['win-x64'] / 'LICENSES').mkdir()
+        (self.launchers['win-x64'] / 'LICENSES/MIT.txt').write_text('runtime copy\n')
+        (self.launchers['win-x64'] / 'LICENSES/Runtime-NOTICES.TXT').write_text('runtime\n')
+        self.launcher = self.launchers['linux-x64']
+        self.server = self.root / 'server'
+        (self.server / 'source').mkdir(parents=True)
+        server_files = {'source/run.py': b'print("server")\n', 'requirements.txt': b'aiohttp\n',
+                        'README.md': b'server\n'}
+        for name, data in server_files.items():
+            (self.server / name).write_bytes(data)
+        release.write_json(self.server / 'server-manifest.json', {
+            'format': 2, 'runtime': 'external-python', 'architecture': 'win-x64',
+            'files': [{'path': n, 'sha256': hashlib.sha256(d).hexdigest()} for n, d in server_files.items()]})
 
     def git(self, *args):
         return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
@@ -494,28 +335,104 @@ class PlatformPackageTests(unittest.TestCase):
 
     def package(self, platform='linux-x64', work='work'):
         with self.env():
-            release.package_platform(self.source, self.root / work, platform, self.launcher)
+            release.package_platform(self.source, self.root / work, platform, self.launchers[platform],
+                                     self.server if platform == 'win-x64' else None)
         return self.root / work / release.platform_package_name(self.TAG, platform)
 
-    def test_linux_package_is_a_source_checkout_with_the_launcher_inside(self):
+    def test_linux_package_holds_the_launcher_build_and_one_game_source_archive(self):
         package = self.package()
-        self.assertEqual(package.name, 'RE-Outbreak-v2.0.0-rc1-Linux-x64.zip')
+        self.assertEqual(package.name, 'RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1.zip')
         self.assertEqual((package.parent / (package.name + '.sha256')).read_text(),
                          release.sha(package) + '  ' + package.name + '\n')
-        self.assertFalse((package.parent / 'source.tar').exists())
-        prefix = 'RE-Outbreak-v2.0.0-rc1-Linux-x64/'
+        self.assertFalse((package.parent / 'game-source.zip').exists())
+        prefix = 'RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1/'
         with zipfile.ZipFile(package) as archive:
-            names = set(archive.namelist())
-            self.assertIn(prefix + 'tools/linux/build.py', names)
-            self.assertIn(prefix + 'build-launcher/linux-x64/Assets/font.ttf', names)
-            self.assertNotIn(prefix + 'build-launcher/linux-x64/distribution.json', names)
+            names = {n[len(prefix):] for n in archive.namelist()}
+            self.assertEqual(names, {'Outbreak.Launcher', 'Assets/font.ttf', 'libReo.Platform.so',
+                                     'game-source.zip', 'release.json', 'LICENSE',
+                                     'NOTICE.md', 'PATCH_NOTES.md', 'LICENSES/MIT.txt'})
             mode = lambda name: archive.getinfo(prefix + name).external_attr >> 16
-            self.assertEqual(mode('StartLauncher.sh') & 0o777, 0o755)
-            self.assertEqual(mode('build-launcher/linux-x64/Outbreak.Launcher') & 0o777, 0o755)
-            self.assertEqual(mode('CMakeLists.txt') & 0o777, 0o644)
+            self.assertEqual(mode('Outbreak.Launcher') & 0o777, 0o755)
+            self.assertEqual(archive.read(prefix + 'LICENSE'), b'license\n')
             identity = json.loads(archive.read(prefix + 'release.json'))
+            game = archive.read(prefix + 'game-source.zip')
         self.assertEqual((identity['releaseTag'], identity['version'], identity['revision'], identity['layout']),
-                         (self.TAG, '2.0.0', self.sha, 'source-build'))
+                         (self.TAG, '2.0.0', self.sha, 'launcher-and-game-source'))
+        self.assertEqual(identity['gameSourceSha256'], hashlib.sha256(game).hexdigest())
+        with zipfile.ZipFile(io.BytesIO(game)) as inner:
+            files = {n for n in inner.namelist() if not n.endswith('/')}
+        self.assertIn('tools/linux/build.py', files)
+        self.assertIn('runtime/a.cpp', files)
+        self.assertFalse(any(n.startswith('docs/') for n in files))
+        self.assertEqual({n for n in files if n.startswith('launcher/')}, set(release.GAME_SOURCE_LAUNCHER_FILES))
+
+    def test_windows_package_is_a_v1_updater_compatible_source_build(self):
+        package = self.package('win-x64')
+        self.assertEqual(package.name, 'RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip')
+        # v1.x launchers pick a release's only RE-Outbreak-*Windows-x64*.zip (Updates.ParseRelease).
+        self.assertTrue(package.name.startswith('RE-Outbreak-') and 'Windows-x64' in package.name)
+        prefix = package.name[:-len('.zip')] + '/'
+        with zipfile.ZipFile(package) as archive:
+            names = {n[len(prefix):] for n in archive.namelist()}
+            self.assertEqual(names, {'Outbreak.Launcher.exe', 'XINPUT1_4.dll', 'reo-movie-check.exe',
+                                     'Assets/font.ttf', 'build-inputs.zip', 'distribution.json',
+                                     'package-manifest.json', 'THIRD-PARTY-NOTICES.txt', 'README.md',
+                                     'REQUIREMENTS.md', 'recomplauncher.json', 'LICENSE', 'NOTICE.md',
+                                     'PATCH_NOTES.md', 'LICENSES/MIT.txt', 'LICENSES/Runtime-NOTICES.TXT',
+                                     'network-server/server-manifest.json',
+                                     'network-server/source/run.py', 'network-server/requirements.txt',
+                                     'network-server/README.md'})
+            # A licence the repository ships is packaged once, from the repository.
+            self.assertEqual(archive.read(prefix + 'LICENSES/MIT.txt'), b'mit\n')
+            dist = json.loads(archive.read(prefix + 'distribution.json'))
+            listing = json.loads(archive.read(prefix + 'package-manifest.json'))
+            readme = archive.read(prefix + 'README.md').decode()
+            game = archive.read(prefix + 'build-inputs.zip')
+        # What a v1.x updater requires before it installs a Windows package (Updates.Validate).
+        self.assertEqual((dist['format'], dist['updateFormat'], dist['installMode'], dist['platform'],
+                          dist['source'], dist['version'], dist['layout']),
+                         (2, 2, 'local-build', 'win-x64', 'https://github.com/Ninjacornix/reo', '2.0.0',
+                          'self-contained-single-file'))
+        self.assertTrue(dist['serverSourceBundled'])
+        self.assertFalse(dist['bundledServer'])
+        self.assertEqual((dist['gameSource'], dist['gameSourceSha256'], dist['gameBuild']),
+                         ('build-inputs.zip', hashlib.sha256(game).hexdigest(), 'tools/windows/build.py'))
+        self.assertNotIn('kitSha256', dist)
+        self.assertEqual({item['path'] for item in listing}, names - {'package-manifest.json'})
+        self.assertIn('(network-server/README.md)', readme)
+        self.assertIn(f'(https://github.com/owner/repo/blob/{self.sha}/docs/LOCAL_BUILDS.md)', readme)
+        with zipfile.ZipFile(io.BytesIO(game)) as inner:
+            files = {n for n in inner.namelist() if not n.endswith('/')}
+        self.assertIn('tools/windows/build.py', files)
+        self.assertIn('launcher/native.manifest', files)
+        self.assertNotIn('launcher/Main.cs', files)
+
+    def test_windows_package_refuses_missing_server_helpers_and_changed_files(self):
+        with self.assertRaisesRegex(ValueError, '--server'):
+            with self.env():
+                release.package_platform(self.source, self.root / 'w0', 'win-x64', self.launchers['win-x64'])
+        (self.server / 'source/run.py').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Server package verification failed'):
+            self.package('win-x64', 'w1')
+        (self.server / 'source/run.py').write_bytes(b'print("server")\n')
+        (self.launchers['win-x64'] / 'reo-movie-check.exe').unlink()
+        with self.assertRaisesRegex(ValueError, 'missing reo-movie-check.exe'):
+            self.package('win-x64', 'w2')
+        (self.launchers['win-x64'] / 'reo-movie-check.exe').write_bytes(b'binary')
+        package = self.package('win-x64', 'w3')
+        prefix = package.name[:-len('.zip')] + '/'
+        changed = self.root / 'changed.zip'
+        with zipfile.ZipFile(package) as source, zipfile.ZipFile(changed, 'w') as target:
+            for item in source.infolist():
+                data = source.read(item)
+                target.writestr(item, b'swapped' if item.filename == prefix + 'XINPUT1_4.dll' else data)
+        with self.assertRaisesRegex(ValueError, 'inventory mismatch'):
+            release.verify_platform_package(changed, self.TAG, True, self.sha, 'win-x64')
+
+    def test_package_refuses_a_launcher_that_is_not_single_file(self):
+        (self.launcher / 'Avalonia.Base.dll').write_bytes(b'x')
+        with self.assertRaisesRegex(ValueError, 'single file'):
+            self.package()
 
     def test_package_refuses_incomplete_launcher_private_files_and_wrong_version(self):
         (self.launcher / 'libReo.Platform.so').unlink()
@@ -530,18 +447,27 @@ class PlatformPackageTests(unittest.TestCase):
             self.package('osx-arm64')
 
     def make_plan(self, work):
-        (work / 'assets').mkdir(parents=True)
-        (work / 'assets/player.zip').write_bytes(b'windows')
-        plan = release.options(self.TAG, True, 'publish')
-        plan.update(source=self.sha, repository='owner/repo',
-                    assets=[{'name': 'player.zip', 'sha256': release.sha(work / 'assets/player.zip')}])
-        release.write_json(work / 'release-plan.json', plan)
-        (work / 'release-notes.md').write_text('Notes\n')
+        windows = self.package('win-x64', 'work-windows-' + work.name)
+        with self.env():
+            release.prepare(self.source, work)
+            release.finalize(work, windows.parent, self.source)
+        return windows.name
+
+    def test_finalize_starts_the_plan_with_the_windows_package(self):
+        work = self.root / 'release'
+        name = self.make_plan(work)
+        with self.env():
+            plan = release.verified_plan(work)
+        self.assertEqual([a['name'] for a in plan['assets']], [name, name + '.sha256'])
+        self.assertEqual(plan['platforms'], ['win-x64'])
+        notes = (work / 'release-notes.md').read_text()
+        self.assertIn('<!-- reo:requires-rebuild -->', notes)
+        self.assertIn('No game build is included', notes)
 
     def test_attach_adds_verified_packages_to_the_release_plan(self):
         extra = self.root / 'extra'
         extra.mkdir()
-        for platform in release.PLATFORMS:
+        for platform in ('linux-x64', 'osx-arm64'):
             package = self.package(platform, 'work-' + platform)
             for path in (package, package.parent / (package.name + '.sha256')):
                 path.rename(extra / path.name)
@@ -551,9 +477,13 @@ class PlatformPackageTests(unittest.TestCase):
             release.attach(work, extra, ['linux-x64', 'osx-arm64'])
             plan = release.verified_plan(work)
         self.assertEqual([a['name'] for a in plan['assets']],
-                         ['RE-Outbreak-v2.0.0-rc1-Linux-x64.zip', 'RE-Outbreak-v2.0.0-rc1-Linux-x64.zip.sha256',
-                          'RE-Outbreak-v2.0.0-rc1-macOS-arm64.zip', 'RE-Outbreak-v2.0.0-rc1-macOS-arm64.zip.sha256',
-                          'player.zip'])
+                         ['RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1.zip',
+                          'RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1.zip.sha256',
+                          'RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip',
+                          'RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip.sha256',
+                          'RE-Outbreak-Enhanced-macOS-arm64-v2.0.0-rc1.zip',
+                          'RE-Outbreak-Enhanced-macOS-arm64-v2.0.0-rc1.zip.sha256'])
+        self.assertEqual(plan['platforms'], ['win-x64', 'linux-x64', 'osx-arm64'])
         self.assertIn('Linux x64 and macOS', (work / 'release-notes.md').read_text())
 
     def test_attach_refuses_missing_extra_tampered_and_foreign_packages(self):
@@ -570,16 +500,26 @@ class PlatformPackageTests(unittest.TestCase):
             release.attach(work, package.parent, ['linux-x64'])
         (package.parent / 'leftover.txt').unlink()
         with zipfile.ZipFile(package, 'a') as archive:
-            archive.writestr('RE-Outbreak-v2.0.0-rc1-Linux-x64/extra.txt', 'tampered')
+            archive.writestr('RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1/extra.txt', 'tampered')
         with self.env(), self.assertRaisesRegex(ValueError, 'checksum mismatch'):
             release.attach(work, package.parent, ['linux-x64'])
         checksum.write_text(release.sha(package) + '  ' + package.name + '\n')
+        with self.env(), self.assertRaisesRegex(ValueError, 'more than the launcher build'):
+            release.attach(work, package.parent, ['linux-x64'])
+        package.unlink()
+        checksum.unlink()
+        package = self.package(work='work-again')
+        package.rename(checksum.parent / package.name)
+        (package.parent / (package.name + '.sha256')).rename(checksum)
+        package = checksum.parent / package.name
         plan = json.loads((work / 'release-plan.json').read_text())
         plan['source'] = 'e' * 40
         release.write_json(work / 'release-plan.json', plan)
         with self.env(GITHUB_SHA='e' * 40), self.assertRaisesRegex(ValueError, 'identity mismatch'):
             release.attach(work, package.parent, ['linux-x64'])
-        self.assertEqual(sorted(p.name for p in (work / 'assets').iterdir()), ['player.zip'])
+        self.assertEqual(sorted(p.name for p in (work / 'assets').iterdir()),
+                         ['RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip',
+                          'RE-Outbreak-Enhanced-Windows-x64-v2.0.0-rc1.zip.sha256'])
 
 
 if __name__ == '__main__':

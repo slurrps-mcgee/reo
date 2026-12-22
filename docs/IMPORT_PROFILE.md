@@ -1,5 +1,9 @@
 # Import and local-build profile — 2026-10-20
 
+> **Historical.** Measured with the 1.x prebuilt-kit build, which 2.0 removed: releases now
+> compile the game from source ([local builds](LOCAL_BUILDS.md)). The tools named here may no
+> longer exist; see the git history.
+
 The largest observed opportunities are the native recompiler's source
 instrumentation, pathological generated C++ compilation units, and thousands of
 small-file operations. ISO extraction and compiler installation matter, but they

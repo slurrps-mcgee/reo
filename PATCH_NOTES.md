@@ -14,7 +14,9 @@ This is a testing prerelease: report problems on the issue tracker.
 - Windows, Linux and macOS packages are published together on the GitHub release page, each with a .sha256 checksum file.
 - Native Linux build of File #1 (x86-64, Vulkan): choose your ISO on the Play tab and press Build game. The Linux package holds the source with the launcher already built; start it with StartLauncher.sh. Nothing is emulated and Wine is not used.
 - macOS package for Apple Silicon: the source with the shared launcher already built. Build the game from your disc with tools/macos/build.py, then open StartOutbreakMac.command. The launcher is not notarized, so macOS may ask you to allow it in System Settings > Privacy & Security.
-- Linux and macOS packages contain no game files: they compile the game from your own disc on your computer.
+- Windows now builds the game from source too, like Linux: Build game downloads the pinned tools once and compiles File #1 on your computer. The Windows download no longer carries a prebuilt game kit.
+- No package contains game files: each compiles the game from your own disc on your computer.
+- Release downloads are named RE-Outbreak-Enhanced-<platform>-<version>.zip.
 
 ### Controls
 
@@ -80,7 +82,8 @@ This is a testing prerelease: report problems on the issue tracker.
 
 ### Before you update
 
-- Game build kits changed, so existing Windows installations rebuild the game once after updating.
+- Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
+- The Windows download builds File #1 only so far: keep a 1.x installation if you play File #2.
 - Linux builds File #1 only so far. File #2 on Linux, full scenario runs and physical controllers on macOS still need testing.
 
 ## v1.0.20

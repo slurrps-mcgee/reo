@@ -190,9 +190,7 @@ public partial class MainWindow {
         RefreshGameSourceUi();
         RefreshOriginalAssetExportUi();
         RefreshGameFilesUi();
-        ExistingBuildHint.Text = LocalBuildKit
-            ? "Choose reo_recomp.exe from a compatible launcher build. Keep its entire folder, including local-build.json, DLLs and shaders. Your selected ISO or game PAK is still required."
-            : OperatingSystem.IsWindows()
+        ExistingBuildHint.Text = OperatingSystem.IsWindows()
             ? "Choose " + (settings.Game.Id == "file2" ? "reo_recomp_file2.exe" : "reo_recomp.exe") +
               " from your developer build. Keep its DLLs and shaders together. Your selected ISO or game PAK is still required."
             : "Choose " + (settings.Game.Id == "file2" ? "reo_recomp_file2" : "reo_recomp") +
@@ -205,8 +203,8 @@ public partial class MainWindow {
         bool verified = discCheck is { Ok: true } && discCheck.Matches(settings.GetGameSource(), settings.Game.Id);
         ImportDiscButton.IsEnabled = Playable(settings.Game.Id) && settings.FilesPresent(root) &&
                                      verified && idle;
-        // Linux checkouts compile the game locally; once a build exists it can be compiled again.
-        RebuildGameButton.IsVisible = !LocalBuildKit && LinuxGameBuild.Available(root, settings.Game.Id) &&
+        // Source builds (Linux, and Windows source packages) compile locally; a build can be compiled again.
+        RebuildGameButton.IsVisible = SourceGameBuild.Available(root, settings.Game.Id) &&
                                       File.Exists(settings.GetExe());
         RebuildGameButton.IsEnabled = Playable(settings.Game.Id) && verified && idle;
         ExistingBuildButton.IsEnabled = Playable(settings.Game.Id) && idle;
@@ -222,13 +220,11 @@ public partial class MainWindow {
         if (File.Exists(settings.GetGameSource()) && !known && !checkingDisc)
             _ = CheckSelectedDisc();
         ImportState.Text =
-            LocalBuildKit && !LocalGameBuild.Available(root, settings.Game.Id)
-                ? "This package is missing setup files for " + settings.Game.Name + "."
-            : DiscImport.Ready(settings) ? "Game data imported."
+            DiscImport.Ready(settings) ? "Game data imported."
             : File.Exists(settings.GetGameSource())
                 ? (settings.UsesGamePak() ? "Import prepares verified game files from the PAK and builds the game once. It needs extra disk space for the game-data cache."
-                   : LinuxGameBuild.Available(root, settings.Game.Id) && !File.Exists(settings.GetExe()) ? "Import copies the disc and compiles the game once with tools/linux/build.py. It can take a while."
-                   : "Import copies the disc and builds the game once. It downloads build tools (about 173 MB) and can take a while.")
+                   : SourceGameBuild.Available(root, settings.Game.Id) && !File.Exists(settings.GetExe()) ? "Import copies the disc and compiles the game once from its source. It can take a while."
+                   : "Import copies the disc and prepares the game files.")
                 : (settings.UsesGamePak() ? "Choose PAK to start setup." : "Choose ISO to start setup. " + DiscValidation.RequiredFor(settings.Game.Id));
     }
     async void UseExistingBuild(object? sender, RoutedEventArgs e) {
@@ -236,44 +232,16 @@ public partial class MainWindow {
             return;
         var dialog = new OpenFileDialog { Title = "Choose a completed RE: Outbreak build",
                                           Filter = !OperatingSystem.IsWindows() ? "Native game|*"
-                                              : LocalBuildKit ? "Native game (reo_recomp.exe)|reo_recomp.exe"
                                               : "Native game|reo_recomp.exe;reo_recomp_file2.exe",
                                           CheckFileExists = true };
-        string cached = LocalGameBuild.TargetPath(root, settings.Game.Id);
-        if (File.Exists(cached))
-            dialog.InitialDirectory = Path.GetDirectoryName(cached);
+        if (File.Exists(settings.GetExe()))
+            dialog.InitialDirectory = Path.GetDirectoryName(settings.GetExe());
         if (await dialog.ShowDialog(this) != true)
             return;
-        if (!LocalBuildKit && !LocalGameBuild.Available(root, settings.Game.Id)) {
-            // Developer checkout without a build kit: use the chosen build directly.
-            settings.SetFile("exe", dialog.FileName);
-            settings.Save();
-            Status.Text = "Using the selected game build.";
-            RefreshGameUi();
-            return;
-        }
-        SetLaunching(true);
-        try {
-            var progress = BeginDiscImport();
-            RefreshGameUi();
-            string imported = await LocalGameBuild.ImportExisting(root, dialog.FileName, progress,
-                                                                  importCancellation!.Token, game: settings.Game.Id);
-            if (!LocalBuildKit)
-                settings.SetFile("exe", imported);
-            settings.Save();
-            Status.Text =
-                DiscImport.Ready(settings)
-                    ? "Existing game build ready. Compilation skipped."
-                    : "Game build imported. Choose your ISO for game data; compilation will be skipped.";
-        } catch (OperationCanceledException) {
-            Status.Text = "Build import canceled. Previous build preserved.";
-        } catch (Exception error) {
-            Status.Text = "Could not use existing build: " + error.Message;
-        } finally {
-            SetLaunching(false);
-            EndDiscImport();
-            RefreshGameUi();
-        }
+        settings.SetFile("exe", dialog.FileName);
+        settings.Save();
+        Status.Text = "Using the selected game build.";
+        RefreshGameUi();
     }
     void CancelImport(object? sender, RoutedEventArgs e) => importCancellation?.Cancel();
     async void ImportDisc(object? sender, RoutedEventArgs e) => await ImportSelectedDisc();
@@ -281,10 +249,9 @@ public partial class MainWindow {
     async Task ImportSelectedDisc(bool rebuild = false) {
         if (updating || game.Running || launching || backingUp)
             return;
-        bool linuxBuild = !LocalBuildKit && LinuxGameBuild.Available(root, settings.Game.Id);
-        if (LocalBuildKit ? !LocalGameBuild.Available(root, settings.Game.Id)
-                          : !File.Exists(settings.GetExe()) && !linuxBuild) {
-            Status.Text = "This installation is missing its compatible local build kit.";
+        bool sourceBuild = SourceGameBuild.Available(root, settings.Game.Id);
+        if (!File.Exists(settings.GetExe()) && !sourceBuild) {
+            Status.Text = "This installation has no game build or build script. Extract the complete release zip.";
             return;
         }
         SetLaunching(true);
@@ -295,10 +262,8 @@ public partial class MainWindow {
             var imported = await settings.PrepareGame(progress, importCancellation!.Token);
             settings.SetImport(imported.Root);
             PrepareImportedBackgroundVideos();
-            if (LocalBuildKit)
-                await LocalGameBuild.Ensure(root, imported, progress, importCancellation!.Token, game: settings.Game.Id);
-            else if (linuxBuild && (rebuild || !File.Exists(settings.GetExe())))
-                settings.SetFile("exe", await LinuxGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token));
+            if (sourceBuild && (rebuild || !File.Exists(settings.GetExe())))
+                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token));
             settings.Save();
             OriginalAssetExport? originalAssets = null;
             if (!settings.UsesGamePak() && settings.WantsOriginalAssetPaks()) {
@@ -311,7 +276,7 @@ public partial class MainWindow {
                 : imported.Reused ? "Game data is already imported." : "Game imported. Ready to play.";
         } catch (OperationCanceledException) {
             Status.Text = exportingOriginalAssets ? "Asset export canceled. Imported game files are kept."
-                : rebuild ? "Rebuild canceled. See build-linux/launcher-build.log." : "Import canceled.";
+                : rebuild ? "Rebuild canceled. See " + SourceGameBuild.LogPath(root) + "." : "Import canceled.";
         } catch (Exception error) {
             Status.Text = exportingOriginalAssets ? "Game ready. Original asset export failed: " + error.Message
                 : (rebuild ? "Could not rebuild: " : "Could not import: ") + error.Message;

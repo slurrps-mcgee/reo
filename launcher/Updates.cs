@@ -126,7 +126,10 @@ public static partial class Updates {
                             (a.Name.Contains("Windows-x64", StringComparison.OrdinalIgnoreCase) ||
                              a.Name.Contains("win-x64", StringComparison.OrdinalIgnoreCase)))
                 .ToList();
+        // RE-Outbreak-Enhanced-Windows-x64-<tag>.zip since 2.0; RE-Outbreak-<tag>-Windows-x64.zip before.
         var package =
+            packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-Enhanced-Windows-x64-{tag}.zip",
+                                                       StringComparison.OrdinalIgnoreCase)) ??
             packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-{tag}-Windows-x64.zip",
                                                        StringComparison.OrdinalIgnoreCase));
         if (package == null && packages.Count == 1)
@@ -135,7 +138,7 @@ public static partial class Updates {
             throw new IOException(packages.Count == 0
                                       ? "The latest release has no Windows x64 package yet."
                                       : "The latest release has multiple Windows packages; name " +
-                                            "its updater asset RE-Outbreak-<tag>-Windows-x64.zip.");
+                                            "its updater asset RE-Outbreak-Enhanced-Windows-x64-<tag>.zip.");
         if (package.Size <= 0 || package.Size > MaxZip)
             throw new IOException("Release package size is invalid.");
         var checksum = assets.FirstOrDefault(

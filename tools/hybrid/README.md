@@ -6,20 +6,9 @@ They need your own File #1 ISO import; nothing here contains game data.
 
 ## Build a hybrid game
 
-1. Refresh a kit with changed/added sources (`tools/local_build/refresh_inputs.py`),
-   using an existing native candidate kit as the seed.
-2. Add the native Stage 4 archives and a per-unit define:
-
-   ```
-   python tools/hybrid/kit_add_native_archives.py KIT NATIVE_BUILD ARCHIVE_LIST DEFINE UNIT [UNIT ...]
-   ```
-
-   `NATIVE_BUILD` is the LLVM build of `game/native` (same llvm-mingw as the game);
-   `ARCHIVE_LIST` holds one archive path per line, relative to it. Archives are added
-   as `authored-runtime` independent inputs and the kit manifest is resealed.
-3. Build with the kit's own `tools/local_build/build_game.py`. When reusing a work
-   directory, delete `precompiled-headers/*.pch` first: refreshed sources get new
-   timestamps and the old headers are refused.
+Build the game from source with `tools/windows/build.py` or `tools/linux/build.py`:
+both link the native `game/native` archives (the room camera, analog control and input
+owners) into the game (`recomp/CMakeLists.txt`).
 
 ## Drive a scenario
 

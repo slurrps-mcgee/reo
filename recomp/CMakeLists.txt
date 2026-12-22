@@ -136,7 +136,7 @@ if(REO_BUILD_GPU_GS)
 
         get_filename_component(_stem "${_entry}" NAME)
 
-        if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW)
             list(APPEND _reo_gpu_libraries "${REO_PARALLEL_GS_BUILD}/parallel-gs/${_part}/lib${_stem}.a")
         else()
             list(APPEND _reo_gpu_libraries "${REO_PARALLEL_GS_BUILD}/parallel-gs/${_part}/Release/${_stem}.lib")
@@ -214,7 +214,14 @@ if(REO_BUILD_GPU_GS)
     # One handwritten TU. Header dependencies automatically rebuild the private
     # adapter when Config/Frame/presenter/route changes; no generated TU defines
     # or include paths are introduced by this target.
-    add_library(reo_parallel_backend_native STATIC "${_reo_adapter_source}/parallel_backend.cpp")
+    # MinGW links these objects directly: from an archive, ld.lld
+    # leaves the inline thread_local actualPreEntryIntegerSource's TLS init routine unresolved.
+    if(MINGW)
+        set(_reo_backend_library_kind OBJECT)
+    else()
+        set(_reo_backend_library_kind STATIC)
+    endif()
+    add_library(reo_parallel_backend_native ${_reo_backend_library_kind} "${_reo_adapter_source}/parallel_backend.cpp")
     target_include_directories(reo_parallel_backend_native PRIVATE
         "${_reo_adapter_source}" "${_reo_route_source}" "${_reo_native_gs_dir}"
         "${REO_PARALLEL_GS_SOURCE}/gs" "${REO_PARALLEL_GS_SOURCE}/Granite/vulkan"
@@ -242,7 +249,10 @@ if(REO_BUILD_GPU_GS)
         # NT-handle close emits a receipt used by the ownership transaction.
         set(_reo_movie_allocator_source "${REO_PARALLEL_GS_SOURCE}/Granite/vulkan/memory_allocator.cpp")
         file(SHA256 "${_reo_movie_allocator_source}" _reo_movie_allocator_sha)
-        if(NOT _reo_movie_allocator_sha STREQUAL "259c858fe1af5daff2a8a61129e333bf8dff0daa52219f0eeea63d63150a4143")
+        # The same reviewed file with CRLF (a Windows checkout) or LF line endings (the
+        # source builds, which keep dependency files byte-for-byte so patches apply).
+        if(NOT _reo_movie_allocator_sha STREQUAL "259c858fe1af5daff2a8a61129e333bf8dff0daa52219f0eeea63d63150a4143" AND
+           NOT _reo_movie_allocator_sha STREQUAL "0ddbdb07f91886617390c5175457ef352fb9bf870cc63c72b4d726b3a90aea97")
             message(FATAL_ERROR "Native movie import provider requires its reviewed pinned Granite allocator")
         endif()
         file(READ "${_reo_movie_allocator_source}" _reo_movie_allocator_original)
@@ -414,6 +424,8 @@ if(APPLE)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoMacOS.cmake")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoLinux.cmake")
+elseif(WIN32 AND MINGW)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ReoWindowsMinGW.cmake")
 endif()
 
 if(WIN32)
@@ -936,14 +948,41 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         target_sources(${TARGET_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../network/native/snap_iop_transport.cpp")
         set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
+    elseif(MINGW)
+        target_compile_options(${TARGET_NAME} PRIVATE ${REO_MINGW_GAME_OPTIONS})
+        # A windowed program: no console window opens with the game.
+        target_link_options(${TARGET_NAME} PRIVATE -mwindows)
+        # The game icon and manifest (UTF-8 code page). Game source
+        # packages carry these three launcher files; windres reads them from one folder.
+        set(_reo_resource_files "${CMAKE_SOURCE_DIR}/launcher/Assets/game-icon.rc"
+            "${CMAKE_SOURCE_DIR}/launcher/Assets/app-icon.ico" "${CMAKE_SOURCE_DIR}/launcher/native.manifest")
+        set(_reo_resources_present ON)
+        foreach(_reo_resource IN LISTS _reo_resource_files)
+            if(NOT EXISTS "${_reo_resource}")
+                set(_reo_resources_present OFF)
+            endif()
+        endforeach()
+        if(_reo_resources_present)
+            foreach(_reo_resource IN LISTS _reo_resource_files)
+                get_filename_component(_reo_resource_name "${_reo_resource}" NAME)
+                configure_file("${_reo_resource}" "${CMAKE_CURRENT_BINARY_DIR}/resources/${_reo_resource_name}" COPYONLY)
+            endforeach()
+            target_sources(${TARGET_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/resources/game-icon.rc")
+        endif()
+        set_property(SOURCE overrides/reo_hw_bridge.cpp TARGET_DIRECTORY ${TARGET_NAME}
+            APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     endif()
 
-    # Linux modern camera: the room camera, analog control and input owners with the
-    # game/native archives they call (Windows release kits add the same units).
-    if(REO_LINUX_NATIVE_DIR AND GAME_DEFINE STREQUAL "REO_GAME_FILE1")
-        file(GLOB_RECURSE _reo_native_archives "${REO_LINUX_NATIVE_DIR}/*.a")
+    # Modern camera for Linux and the Windows source build: the room camera, analog control
+    # and input owners with the game/native archives they call.
+    set(_reo_native_dir "${REO_LINUX_NATIVE_DIR}")
+    if(NOT _reo_native_dir)
+        set(_reo_native_dir "${REO_WINDOWS_NATIVE_DIR}")
+    endif()
+    if(_reo_native_dir AND GAME_DEFINE STREQUAL "REO_GAME_FILE1")
+        file(GLOB_RECURSE _reo_native_archives "${_reo_native_dir}/*.a")
         if(NOT _reo_native_archives)
-            message(FATAL_ERROR "No game/native archives in ${REO_LINUX_NATIVE_DIR}")
+            message(FATAL_ERROR "No game/native archives in ${_reo_native_dir}")
         endif()
         set(_reo_camera_sources
             overrides/native_camera/room_camera_adapter.cpp
@@ -1024,8 +1063,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         set(_present_modules "${_present_output}/present_opaque.vert.spv" "${_present_output}/present_native.frag.spv" "${_present_output}/present_smaa_edge.frag.spv" "${_present_output}/present_smaa_weights.frag.spv" "${_present_output}/present_smaa_blend.frag.spv")
 
         # GPU helper shaders the game loads from reo-gpu-present (shader_location.hpp): movies,
-        # IMAGE uploads, context clears and GS readbacks. Release kits carry prebuilt copies;
-        # without them the first readback (LOCAL_TO_HOST transfer) stops the game.
+        # IMAGE uploads, context clears and GS readbacks. Without them the first readback (LOCAL_TO_HOST transfer) stops the game.
         set(_helper_source "${_present_source}/resident_gs/shaders")
         foreach(_helper IN ITEMS "movie_ipu_csc_nv12|${_present_source}/movie_runtime/assets/movie_ipu_csc_nv12.comp|-DREO_HELPER"
                                  "resident_image_upload|${_helper_source}/resident_image_upload.comp|-DREO_HELPER"

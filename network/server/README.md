@@ -9,10 +9,9 @@ Router/firewall configuration is still necessary for Internet hosting.
 
 `tools/local_build/export_server_source.py` selects verified server source from
 the frozen component and writes a format-2 server-manifest.json, requirements.txt
-and setup README. `launcher/package-slim.ps1 -Server PATH` verifies that manifest
-and excludes interpreters, vendor packages, wheels, databases and source archives.
-The older export_server.py remains a maintainer tool for constructing the frozen
-reference component; its Python/dependency payload is not shipped in v1.0.6.
+and setup README. The release (`tools/release/release.py package --server PATH`)
+verifies that manifest and excludes interpreters, vendor packages, wheels, databases
+and source archives.
 
 The native clients can use [openSNAP](https://github.com/GrenderG/openSNAP), a
 separate server project. RC2 pins upstream revision

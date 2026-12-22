@@ -11,12 +11,17 @@ internal static class GameRemoval {
                                        bool tools, string? home = null) {
         home ??= Settings.Home;
         var targets = new List<Target> {
-            new(Path.Combine(home, "local-games", game), "built game and compile cache"),
             new(Path.Combine(home, "imports", game), "imported disc data"),
             new(Path.Combine(home, "play", game), "game working folder"),
             new(Path.Combine(home, "game-cache"), "prepared game image"),
-            new(Path.Combine(home, "build-kits"), "unpacked build files"),
+            // Left by 1.x launchers, which compiled the game from a prebuilt kit.
+            new(Path.Combine(home, "local-games", game), "game built by an older launcher"),
+            new(Path.Combine(home, "build-kits"), "build files from an older launcher"),
         };
+        // The unpacked game source and its build (SourceGameBuild): File #1 only so far.
+        if (game == "file1")
+            foreach (string name in new[] { "src", "game-source" })
+                targets.Add(new(Path.Combine(home, name), "game source and its build"));
         if (saves) {
             // Cards can contain saves for both games, including upgraded legacy
             // defaults. Keep the card and shared metadata; remove only this title.
@@ -39,7 +44,7 @@ internal static class GameRemoval {
             AddTitleSaves(settings.CardFolder(root));
         }
         if (tools)
-            foreach (string name in new[] { "toolchains", "server-python", "server-python-runtime",
+            foreach (string name in new[] { "tools", "toolchains", "server-python", "server-python-runtime",
                                             "server-tools", "media-tools" })
                 targets.Add(new(Path.Combine(home, name), "build and hosting tools"));
         return targets.Where(t => Directory.Exists(t.Path))

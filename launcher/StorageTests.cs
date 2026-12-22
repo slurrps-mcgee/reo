@@ -33,8 +33,8 @@ internal static class StorageTests {
             Directory.CreateDirectory(Path.Combine(source, "empty card"));
             File.WriteAllText(Path.Combine(source, ".storage.lock"), "not user data");
             File.WriteAllText(Path.Combine(source, "card.reo-lock"), "not user data");
-            string signed = Path.Combine(source, "build-kits", "kit"); Directory.CreateDirectory(signed);
-            File.WriteAllText(Path.Combine(signed, "build-kit.json"), "{\"path\":\"leave signed input unchanged\"}");
+            string signed = Path.Combine(source, "src", "abcd1234"); Directory.CreateDirectory(signed);
+            File.WriteAllText(Path.Combine(signed, "native-build.json"), "{\"path\":\"leave build record unchanged\"}");
             await Storage.Select(root, source, destination, null, default);
             check(Storage.Resolve(root) == destination, "New storage locator publishes after verified data copy");
             check(JsonNode.Parse(File.ReadAllText(Path.Combine(root, Storage.LocatorName)))!["folder"]!.GetValue<string>() == "custom data",
@@ -56,8 +56,8 @@ internal static class StorageTests {
                   "Original settings and saves remain available as a backup");
             check(Directory.Exists(Path.Combine(destination, "empty card")) && !File.Exists(Path.Combine(destination, ".storage.lock")) &&
                   !File.Exists(Path.Combine(destination, "card.reo-lock")), "Empty folders are retained while live lease files are not copied");
-            check(File.ReadAllText(Path.Combine(signed, "build-kit.json")) == File.ReadAllText(Path.Combine(destination, "build-kits", "kit", "build-kit.json")),
-                  "Signed build-kit inputs are never rewritten during migration");
+            check(File.ReadAllText(Path.Combine(signed, "native-build.json")) == File.ReadAllText(Path.Combine(destination, "src", "abcd1234", "native-build.json")),
+                  "Game source and build records are never rewritten during migration");
             check(!Directory.GetDirectories(root, ".reo-storage-*").Any(), "Successful migration leaves no staging directory");
             string oldLocator = File.ReadAllText(Path.Combine(root, Storage.LocatorName));
             string missing = Path.Combine(root, "missing-drive", "data");

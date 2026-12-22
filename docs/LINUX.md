@@ -28,11 +28,19 @@ libgl-dev libsdl2-dev`, plus the .NET 10 SDK. You also need a working Vulkan dri
 
 ## From a release package
 
-Each release has `RE-Outbreak-<tag>-Linux-x64.zip`: the project's source at that
-release with the launcher already published in `build-launcher/linux-x64/`. It contains no
-game files. Install the packages listed above, extract the zip, then run `./StartLauncher.sh`
-and continue from step 2 below. The launcher compiles the game from your disc on your
-computer, so the first build needs network access to fetch the pinned dependencies.
+Each release has `RE-Outbreak-<tag>-Linux-x64.zip`. It holds no game files and no
+repository checkout:
+
+- `Outbreak.Launcher`, the launcher (one self-contained file)
+- `libReo.Platform.so`, its controller bridge
+- `game-source.zip`, the game source for that release, which the launcher compiles
+- `release.json`, the release identity (and the checksum of `game-source.zip`)
+- the licence notices and `PATCH_NOTES.md`
+
+Install the packages listed above, extract the zip and run `./Outbreak.Launcher`. Import your
+disc and choose **Build game**: the launcher unpacks `game-source.zip` once into
+`~/.local/share/OutbreakRecomp/game-source/` and compiles the game there. The first build
+needs network access to fetch the pinned dependencies. Keep the extracted files together.
 
 ## Build and play from the launcher
 
@@ -115,8 +123,8 @@ sends SIGTERM, and the game shuts down cleanly.
   game in gameplay for ten more seconds. Both views passed: over 300 native camera frames
   each, an Xbox One Elite 2 controller connected through SDL, and a clean exit.
 - The game build compiles the GPU helper shaders (movies, IMAGE uploads, context clears
-  and GS readbacks) into `reo-gpu-present` beside the game, as the Windows release kits
-  ship them. Before, a Linux build had none, and the first GS readback stopped the game
+  and GS readbacks) into `reo-gpu-present` beside the game, as the Windows build does.
+  Before, a Linux build had none, and the first GS readback stopped the game
   (`[GS-BACKEND-FAIL] Pinned GPU readback shader missing`), which showed most often when
   many buttons were pressed with the fixed camera. With the fixed camera,
   `REO_CHECK_PLAY_SECONDS` (10-120) keeps the runtime check playing; 50 seconds of random

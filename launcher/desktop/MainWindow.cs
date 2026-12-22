@@ -585,8 +585,12 @@ public partial class MainWindow : Window {
 
     internal async Task PlayFromCommandLine(string? gameId) {
         if (gameId != null) {
-            if (!Playable(gameId)) {
+            if (gameId is not ("file1" or "file2")) {
                 Status.Text = "--play: unknown game \"" + gameId + "\". Use file1 or file2.";
+                return;
+            }
+            if (!Playable(gameId)) {
+                Status.Text = "Outbreak: File #2 is not available in this package yet.";
                 return;
             }
             settings.SelectedGame = gameId;

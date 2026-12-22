@@ -50,14 +50,10 @@
     <Compile Include="../IntroSkip.cs" Link="Shared/IntroSkip.cs" />
     <Compile Include="../HostNetworking.cs" Link="Shared/HostNetworking.cs" />
     <Compile Include="../BuildPathLinks.cs" Link="Shared/BuildPathLinks.cs" />
-    <Compile Include="../LocalGameBuild.cs" Link="Shared/LocalGameBuild.cs" />
-    <Compile Include="../LinuxGameBuild.cs" Link="Shared/LinuxGameBuild.cs" />
-    <Compile Include="../PortableCompilerSetup.cs" Link="Shared/PortableCompilerSetup.cs" />
+    <Compile Include="../SourceGameBuild.cs" Link="Shared/SourceGameBuild.cs" />
     <Compile Include="../ServerPythonSetup.cs" Link="Shared/ServerPythonSetup.cs" />
     <Compile Include="../BuildResources.cs" Link="Shared/BuildResources.cs" />
-    <Compile Include="../ExistingGameBuild.cs" Link="Shared/ExistingGameBuild.cs" />
     <Compile Include="../BuildFailure.cs" Link="Shared/BuildFailure.cs" />
-    <Compile Include="../LocalBuildPayload.cs" Link="Shared/LocalBuildPayload.cs" />
     <Compile Include="../Updates.cs" Link="Shared/Updates.cs" />
     <Compile Include="../Updates.Versions.cs" Link="Shared/Updates.Versions.cs" />
     <Compile Include="../Updates.Download.cs" Link="Shared/Updates.Download.cs" />
@@ -75,7 +71,6 @@
     <Compile Include="../Palette.cs" Link="Shared/Palette.cs" />
     <Compile Include="../OnlineOptions.cs" Link="Shared/OnlineOptions.cs" />
     <Compile Include="../HostedServer.cs" Link="Shared/HostedServer.cs" />
-    <Compile Include="../CompilerSetup.cs" Link="Shared/CompilerSetup.cs" />
     <Compile Include="../NetworkTrace.cs" Link="Shared/NetworkTrace.cs" />
     <Compile Include="../GameControllerArtwork.cs" Link="Shared/GameControllerArtwork.cs" />
     <Compile Include="../Controller.cs" Link="Shared/Controller.cs" />

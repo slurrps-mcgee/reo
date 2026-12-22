@@ -19,7 +19,7 @@ internal static class UpdateWorkerChecks {
     static void Fixture(string root, string version, string probe, bool launcher, string? tag = null) {
         Directory.CreateDirectory(root);
         foreach (string name in new[] { "Outbreak.Launcher.dll", "Outbreak.Launcher.deps.json",
-                     "Outbreak.Launcher.runtimeconfig.json", "build-kit/build-kit.json" }) {
+                     "Outbreak.Launcher.runtimeconfig.json", "build-inputs.zip", "Assets/font.ttf" }) {
             string path = Updates.SafePath(root, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, version + ":" + name);
@@ -37,7 +37,7 @@ internal static class UpdateWorkerChecks {
         if (compact) {
             Require(new FileInfo(Path.Combine(root, "Outbreak.Launcher.exe")).Length > 1024 * 1024,
                     "Publish a self-contained single-file launcher and probe first.");
-            foreach (string name in new[] { "build-inputs.zip", "XINPUT1_4.dll", "REQUIREMENTS.md" })
+            foreach (string name in new[] { "XINPUT1_4.dll", "REQUIREMENTS.md" })
                 File.WriteAllText(Path.Combine(root, name), "synthetic update fixture");
         } else Require(File.Exists(Path.Combine(root, "hostpolicy.dll")),
                        "Publish the launcher and cross-test probe as self-contained Windows packages first.");

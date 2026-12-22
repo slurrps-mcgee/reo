@@ -15,12 +15,16 @@ public static class PlatformPaths {
     }
     public static string FindRoot(string start) {
         for (var folder=new DirectoryInfo(start);folder!=null;folder=folder.Parent)
-            if (File.Exists(Path.Combine(folder.FullName,"native-build.json")) || File.Exists(Path.Combine(folder.FullName,"CMakeLists.txt")) || File.Exists(Path.Combine(folder.FullName,"distribution.json")))
+            if (File.Exists(Path.Combine(folder.FullName,"native-build.json")) || File.Exists(Path.Combine(folder.FullName,"CMakeLists.txt")) || File.Exists(Path.Combine(folder.FullName,"distribution.json")) || File.Exists(Path.Combine(folder.FullName,"release.json")))
                 return folder.FullName;
         return start;
     }
     public static Dictionary<string,string>? NativeRecord(string root) {
-        foreach (string path in new[]{Path.Combine(AppContext.BaseDirectory,"native-build.json"),Path.Combine(root,OperatingSystem.IsMacOS()?"build-macos":"build-"+Platform,OperatingSystem.IsMacOS()?"macos-build.json":"native-build.json")}) {
+        var candidates=new List<string>{Path.Combine(AppContext.BaseDirectory,"native-build.json"),Path.Combine(root,OperatingSystem.IsMacOS()?"build-macos":"build-"+Platform,OperatingSystem.IsMacOS()?"macos-build.json":"native-build.json")};
+        // A Linux or Windows release package builds in its unpacked game source (SourceGameBuild.SourceRoot).
+        if((OperatingSystem.IsLinux()||OperatingSystem.IsWindows())&&SourceGameBuild.SourceRoot(root) is var source&&source!=root)
+            candidates.Add(Path.Combine(source,SourceGameBuild.BuildFolder,"native-build.json"));
+        foreach (string path in candidates) {
             if (!File.Exists(path))continue;
             using var doc=JsonDocument.Parse(File.ReadAllText(path));
             var result=doc.RootElement.EnumerateObject().Where(p=>p.Value.ValueKind==JsonValueKind.String)
@@ -32,9 +36,6 @@ public static class PlatformPaths {
         return null;
     }
     public static string GameExecutable(string root,string game) {
-        // Windows packages compile into user storage; readiness must use the same path as setup and launch.
-        if (OperatingSystem.IsWindows() && AppLayout.Packaged(root))
-            return LocalGameBuild.TargetPath(root, game);
         if(game=="file1" && NativeRecord(root) is {} record)return record["executable"];
         if(game=="file2" && NativeRecord(root) is {} second && second.TryGetValue("file2Executable",out var file2))return file2;
         string name=game=="file2"?"reo_recomp_file2":"reo_recomp";

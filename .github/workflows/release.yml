@@ -1,9 +1,11 @@
 name: Prepare release
-# Builds RE-Outbreak-<tag>-Windows-x64.zip, -Linux-x64.zip and -macOS-arm64.zip and
-# publishes them, with checksums, to one GitHub release.
-# Windows: the player package with the sealed File #1/#2 game input kits.
-# Linux/macOS: this commit's source tree with the launcher published inside it; the
-# player compiles the game from their own disc (tools/linux|macos/build.py).
+# Builds RE-Outbreak-Enhanced-Windows-x64-<tag>.zip and RE-Outbreak-Enhanced-Linux-x64-<tag>.zip
+# (macOS-arm64 is off, see package-macos) and publishes them, with checksums, to one GitHub
+# release. Each holds the single-file launcher and this commit's game source as one archive;
+# the launcher compiles the game from the player's own disc (tools/windows|linux/build.py).
+# No package carries a game build. Windows build script and Linux build script run too
+# (everything a player's build compiles without a disc); nothing is assembled or published
+# unless both pass.
 # Releases are manual only: Actions > Prepare release > Run workflow, with "publish"
 # ticked (v2.0.0-rc1 = prerelease, v2.0.0 = stable, which must be on main). Pushing a
 # tag, merging or pushing a branch publishes nothing. A publish run creates its tag on
@@ -24,17 +26,8 @@ on:
         description: Testing prerelease (the tag needs a suffix such as -rc1)
         type: boolean
         default: true
-      inputs_release:
-        description: Existing release containing matching verified game input kits
-        type: string
-        required: true
-        default: v1.0.20
-      inputs_repository:
-        description: 'Repository holding that release, e.g. Ninjacornix/reo (empty = this repository)'
-        type: string
-        required: false
       notes:
-        description: Release notes; CI adds input provenance and validation limits
+        description: Release notes (default the PATCH_NOTES.md section); CI adds the build and validation limits
         type: string
         required: false
 
@@ -47,18 +40,14 @@ concurrency:
 jobs:
   package:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
     env:
-      GH_TOKEN: ${{ github.token }}
-      # Manual runs only; a tag push derives the tag and kind from github.ref.
       RELEASE_TAG: ${{ inputs.tag }}
       PRERELEASE: ${{ inputs.prerelease }}
       PUBLISH: ${{ inputs.publish }}
-      INPUTS_RELEASE: ${{ inputs.inputs_release || vars.RELEASE_INPUTS || 'v1.0.20' }}
-      INPUTS_REPOSITORY: ${{ inputs.inputs_repository || vars.RELEASE_INPUTS_REPOSITORY || github.repository }}
       RELEASE_NOTES: ${{ inputs.notes }}
       PYTHONUTF8: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -75,8 +64,10 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.400'
-      - name: Check release options and reuse matching verified kits
-        run: python -B tools/release/release.py prepare --work build-ninja/release
+      - name: Check release options
+        run: |
+          python -B tools/release/release.py prepare --work build-ninja/release
+          if ($LASTEXITCODE) { throw 'Release options check failed.' }
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: KhronosGroup/Vulkan-Headers
@@ -99,21 +90,26 @@ jobs:
           if ($LASTEXITCODE) { throw 'Publication source audit failed.' }
           python -B -m unittest discover -s tools/release -p 'test_*.py' -v
           if ($LASTEXITCODE) { throw 'Release regression checks failed.' }
+          python -B -m unittest discover -s tools/windows -p 'test_*.py' -v
+          if ($LASTEXITCODE) { throw 'Windows build script checks failed.' }
           dotnet run --project launcher/cross-tests -c Release
           if ($LASTEXITCODE) { throw 'Launcher regression checks failed.' }
-      - name: Assemble complete Windows player package
+      - name: Publish the single-file launcher
         run: |
-          $work = Join-Path $env:GITHUB_WORKSPACE 'build-ninja/release'
-          $o = Get-Content "$work/options.json" -Raw | ConvertFrom-Json
-          ./launcher/package-slim.ps1 -Inputs "$work/build-inputs.zip" -KitManifest "$work/file1-build-kit.json" -InputsFile2 "$work/build-inputs-file2.zip" -KitManifestFile2 "$work/file2-build-kit.json" -Server "$work/server" -Output "$work/staged/RE-Outbreak-$($o.tag)-Windows-x64" -Version $o.version -ReleaseTag $o.tag -Prerelease $o.prerelease -SelfContained
-      - name: Verify exact release files and test the extracted package
+          $o = Get-Content build-ninja/release/options.json -Raw | ConvertFrom-Json
+          ./launcher/publish-windows.ps1 -Output build-ninja/release/launcher-win-x64 -Version $o.version
+      - name: Package the launcher with the game source
         run: |
-          python -B tools/release/release.py finalize --work build-ninja/release
+          python -B tools/release/release.py package --platform win-x64 --launcher build-ninja/release/launcher-win-x64 --server build-ninja/release/server --work build-ninja/release/windows
+          if ($LASTEXITCODE) { throw 'Windows packaging failed.' }
+      - name: Verify the package and test it extracted
+        run: |
+          python -B tools/release/release.py finalize --work build-ninja/release --from build-ninja/release/windows
           if ($LASTEXITCODE) { throw 'Release package verification failed.' }
           $work = Join-Path $env:GITHUB_WORKSPACE 'build-ninja/release'
-          $o = Get-Content "$work/options.json" -Raw | ConvertFrom-Json
-          Expand-Archive -LiteralPath "$work/assets/RE-Outbreak-$($o.tag)-Windows-x64.zip" -DestinationPath "$work/smoke-package"
-          & "$work/smoke-package/Outbreak.Launcher.exe" --headless-check "$work/smoke-report" | Tee-Object "$work/smoke.log"
+          $zip = Get-ChildItem "$work/assets/RE-Outbreak-Enhanced-Windows-x64-*.zip"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$work/smoke-package"
+          & "$work/smoke-package/$($zip.BaseName)/Outbreak.Launcher.exe" --headless-check "$work/smoke-report" | Tee-Object "$work/smoke.log"
           if ($LASTEXITCODE) { throw 'Extracted release package failed its UI checks.' }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -162,17 +158,18 @@ jobs:
         run: |
           out="$RUNNER_TEMP/launcher-linux-x64"
           dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r linux-x64 --self-contained true \
-            -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+            -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true \
+            /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
           c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
             $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
-      - name: Package the source tree with the launcher
+      - name: Package the launcher with the game source
         run: python -B tools/release/release.py package --platform linux-x64 --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/release-linux
       - name: Test the extracted package
         run: |
           work=build-ninja/release-linux
-          unzip -q "$work"/RE-Outbreak-*-Linux-x64.zip -d "$work/smoke-package"
-          package=$(echo "$work"/smoke-package/RE-Outbreak-*-Linux-x64)
-          "$package/StartLauncher.sh" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+          unzip -q "$work"/RE-Outbreak-Enhanced-Linux-x64-*.zip -d "$work/smoke-package"
+          package=$(echo "$work"/smoke-package/RE-Outbreak-Enhanced-Linux-x64-*)
+          "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prepared-release-linux
@@ -191,66 +188,79 @@ jobs:
             build-ninja/release-linux/smoke.log
           if-no-files-found: warn
 
-  package-macos:
-    # macos-latest (macOS 26, Apple Silicon): on this repository the macos-15 and
-    # macos-26 labels stopped receiving runners on 2026-12-21 and macos-14 is retired.
-    runs-on: macos-latest
-    timeout-minutes: 30
-    env:
-      RELEASE_TAG: ${{ inputs.tag }}
-      PRERELEASE: ${{ inputs.prerelease }}
-      PUBLISH: ${{ inputs.publish }}
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      DOTNET_NOLOGO: '1'
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-        with:
-          dotnet-version: '10.0.400'
-      - name: Publish the launcher and its controller bridge
-        run: |
-          out="$RUNNER_TEMP/launcher-osx-arm64"
-          dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 --self-contained true \
-            -o "$out" --nologo /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
-          clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
-            -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
-          codesign --force --sign - "$out/libReo.Platform.dylib"
-      - name: Package the source tree with the launcher
-        run: python -B tools/release/release.py package --platform osx-arm64 --launcher "$RUNNER_TEMP/launcher-osx-arm64" --work build-ninja/release-macos
-      - name: Test the extracted package
-        run: |
-          work=build-ninja/release-macos
-          ditto -x -k "$work"/RE-Outbreak-*-macOS-arm64.zip "$work/smoke-package"
-          package=$(echo "$work"/smoke-package/RE-Outbreak-*-macOS-arm64)
-          "$package/build-launcher/osx-arm64/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: prepared-release-macos
-          path: |
-            build-ninja/release-macos/*.zip
-            build-ninja/release-macos/*.zip.sha256
-          retention-days: 14
-          compression-level: 0
-          if-no-files-found: error
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: release-check-reports-macos
-          path: |
-            build-ninja/release-macos/smoke-report/
-            build-ninja/release-macos/smoke.log
-          if-no-files-found: warn
+  # macOS is off for now: its jobs wait a long time for GitHub's macOS arm64 runners
+  # ("capacity constraints") and timed out. To turn it back on, uncomment this job, add
+  # package-macos to assemble's needs and --platform osx-arm64 to its attach step.
+# package-macos:
+#   # macos-latest (macOS 26, Apple Silicon): on this repository the macos-15 and
+#   # macos-26 labels stopped receiving runners on 2026-12-21 and macos-14 is retired.
+#   runs-on: macos-latest
+#   timeout-minutes: 30
+#   env:
+#     RELEASE_TAG: ${{ inputs.tag }}
+#     PRERELEASE: ${{ inputs.prerelease }}
+#     PUBLISH: ${{ inputs.publish }}
+#     DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+#     DOTNET_NOLOGO: '1'
+#   steps:
+#     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+#       with:
+#         ref: ${{ github.sha }}
+#         fetch-depth: 0
+#         persist-credentials: false
+#     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+#       with:
+#         python-version: '3.12'
+#     - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+#       with:
+#         dotnet-version: '10.0.400'
+#     - name: Publish the launcher and its controller bridge
+#       run: |
+#         out="$RUNNER_TEMP/launcher-osx-arm64"
+#         dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 --self-contained true \
+#           -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+#         clang++ -std=c++17 -O2 -dynamiclib -fobjc-arc -mmacosx-version-min=14.0 launcher/desktop/Platform/controllers_macos.mm \
+#           -framework AppKit -framework GameController -framework CoreHaptics -o "$out/libReo.Platform.dylib"
+#         codesign --force --sign - "$out/libReo.Platform.dylib"
+#     - name: Package the launcher with the game source
+#       run: python -B tools/release/release.py package --platform osx-arm64 --launcher "$RUNNER_TEMP/launcher-osx-arm64" --work build-ninja/release-macos
+#     - name: Test the extracted package
+#       run: |
+#         work=build-ninja/release-macos
+#         ditto -x -k "$work"/RE-Outbreak-Enhanced-macOS-arm64-*.zip "$work/smoke-package"
+#         package=$(echo "$work"/smoke-package/RE-Outbreak-Enhanced-macOS-arm64-*)
+#         "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+#     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+#       with:
+#         name: prepared-release-macos
+#         path: |
+#           build-ninja/release-macos/*.zip
+#           build-ninja/release-macos/*.zip.sha256
+#         retention-days: 14
+#         compression-level: 0
+#         if-no-files-found: error
+#     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+#       if: always()
+#       with:
+#         name: release-check-reports-macos
+#         path: |
+#           build-ninja/release-macos/smoke-report/
+#           build-ninja/release-macos/smoke.log
+#         if-no-files-found: warn
+
+  # The no-disc source builds a player's launcher runs (tools/<os>/build.py --check): the
+  # packages ship the game source, so a release waits until it compiles on both platforms.
+  build-check-windows:
+    name: Windows build script
+    uses: ./.github/workflows/windows-build-script.yml
+
+  build-check-linux:
+    name: Linux build script
+    uses: ./.github/workflows/linux-build-script.yml
 
   assemble:
     # Runs on dry runs too, so a validate-only run checks the complete asset set.
-    needs: [package, package-linux, package-macos]
+    needs: [package, package-linux, build-check-windows, build-check-linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -266,11 +276,11 @@ jobs:
           pattern: prepared-release-*
           path: build-ninja/platform-packages
           merge-multiple: true
-      - name: Verify and add the Linux and macOS packages
+      - name: Verify and add the Linux package
         # Each --platform is required; drop one here when its job is disabled above.
         run: >-
           python -B tools/release/release.py attach --work build-ninja/prepared-release
-          --from build-ninja/platform-packages --platform linux-x64 --platform osx-arm64
+          --from build-ninja/platform-packages --platform linux-x64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-assets

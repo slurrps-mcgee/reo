@@ -12,7 +12,8 @@ public partial class MainWindow {
     string backdropGame = "";
     bool backdropTransition;
     readonly Dictionary<string, IImage> backdropArtwork = new();
-    bool Playable(string id) => id is "file1" or "file2";
+    // Source packages build File #1 only so far; checkouts can have both games.
+    bool Playable(string id) => id == "file1" || (id == "file2" && !SourceGameBuild.IsPackage(root));
     string PlayButtonLabel => settings.Game.Id == "file2" ? "Play File #2" : "Play File #1";
     void KeepPlayViewport(object? sender, RequestBringIntoViewEventArgs e) {
         // Selecting a case must not automatically scroll the enclosing Play
@@ -133,8 +134,7 @@ public partial class MainWindow {
             string gameStatus =
                 !Playable(id) ? "Coming later"
                 : selected && game.Running ? "Running"
-                : !(LocalBuildKit ? LocalGameBuild.Available(root, id)
-                                  : File.Exists(settings.GetExe(id)) || LinuxGameBuild.Available(root, id))
+                : !(File.Exists(settings.GetExe(id)) || SourceGameBuild.Available(root, id))
                     ? (AppLayout.Packaged(root) ? "Game setup files missing" : "No developer build")
                 : !File.Exists(settings.GetGameSource(id)) ? "Choose your game source"
                 : DiscImport.Ready(settings, id) && File.Exists(settings.GetExe(id)) ? "Ready to play"
@@ -170,9 +170,6 @@ public partial class MainWindow {
         if (PageMods.Visibility == Visibility.Visible && modsGame != settings.Game.Id)
             RefreshMods();
     }
-    // Packaged Windows releases build the game locally from their kit. macOS and Linux packages
-    // ship the native game, exactly like a developer build.
-    bool LocalBuildKit => AppLayout.Packaged(root) && OperatingSystem.IsWindows();
     async void StopGame(object? sender, RoutedEventArgs e) {
         if (!game.Running)
             return;

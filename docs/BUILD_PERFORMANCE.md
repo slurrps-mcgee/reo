@@ -1,5 +1,9 @@
 # First-time build performance
 
+> **Historical.** Measured with the 1.x prebuilt-kit build, which 2.0 removed: releases now
+> compile the game from source ([local builds](LOCAL_BUILDS.md)). The tools named here may no
+> longer exist; see the git history.
+
 The [compilation measurements](COMPILATION_PERFORMANCE.md) include a complete
 cold build: scheduling alone reduced 79m31s to 69m45s (12.3% less time), with all
 2,382 objects byte-identical. This is the compilation improvement in v1.0.11.

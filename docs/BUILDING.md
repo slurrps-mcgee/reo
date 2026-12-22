@@ -24,18 +24,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
 
 Open `StartLauncher.cmd`. The source checkout needs an already-built native executable. In **Game files**, choose your ISO; the launcher extracts its ELF and assets automatically without mounting. The native executable override is under **Developer options**. File #2 is not validated.
 
-Public game executables are no longer packaged. The replacement build kit generates
-and compiles game code locally from each player's ISO, with a resumable cache.
-The exporter and compiler are under `tools/local_build/`; validation is still in
-progress. Do not publish a kit before a clean first-run build and room route pass.
-
-Development MSVC kits require existing Visual Studio C++ tools. The portable
-release path instead bundles a pinned LLVM/MinGW toolchain and independent
-headers/libraries; it does not install system tools. The first compilation takes
-substantially longer than later cached launches. Generated game objects are
-never distributed.
-
-See [local build kits](LOCAL_BUILDS.md) for the maintainer workflow.
+Game executables are never packaged. Every release compiles the game from source on
+the player's computer: the launcher runs `tools/windows/build.py` (below) or
+`tools/linux/build.py` against the player's own ISO. The Visual Studio build in this
+section is for developers. See [local builds](LOCAL_BUILDS.md) for how packages do it.
 
 ```powershell
 dotnet run --project launcher/cross-tests -c Release -- --windows-services-check
@@ -66,6 +58,28 @@ cmake --build build-ninja --target reo_recomp --parallel 6
 
 The setup script fetches pinned dependencies and applies the local runtime patch series. Inspect it before running in an existing modified dependency checkout. Recompilation configurations, function maps, and overlay-generation tools are under `recomp/config/` and `tools/`. Additional overlay generation may be needed for the selected build; generated outputs are intentionally excluded from Git.
 
+### Source build with the portable compiler (no Visual Studio)
+
+`tools/windows/build.py` builds File #1 from source with nothing installed but Python 3.11+.
+It is the Windows counterpart of `tools/linux/build.py` and uses the same pinned
+dependencies and patches. On first use it downloads, from their official releases and
+checked against pinned SHA-256 digests, the LLVM/MinGW UCRT compiler,
+CMake, Ninja, MinGit and glslang, and builds `spirv-val` from pinned SPIRV-Tools. Everything
+goes into `build-windows/` (git-ignored); `cmake/ReoWindowsMinGW.cmake` is the game's MinGW
+configuration beside the MSVC one.
+
+```powershell
+python tools/windows/build.py --iso '<your ISO>'
+```
+
+`--check` builds everything that needs no disc (the recompiler, graphics library and
+native libraries); the **Windows build script** workflow runs it. On Linux,
+`--cross <llvm-mingw Linux toolchain>` cross-compiles the same build with the system's
+cmake, ninja, git and Vulkan tools, and generates the game code with a Linux build of the
+recompiler. The launcher runs this script for Windows release packages that carry
+`game-source.zip` (see `launcher/SourceGameBuild.cs`). Gameplay on this build has not
+been validated yet.
+
 ### Approved VU programs in source builds
 
 An old locally generated VU factory may contain only an experimental table. In
@@ -87,8 +101,7 @@ in that edition's metadata; unknown images retain the interpreter. File #2 has a
 separate `REO_VU_WHOLE_FILE2_SOURCE` option and requires its own verified ELF and
 `recomp/config/file2/local_vu_images.json`. These options override the legacy
 shared `REO_VU_WHOLE_SOURCE` for one edition only. CMake warns when a supplied
-legacy factory cannot provide approved defaults. The local-build kit already
-performs this reconstruction as part of its VU generation stage.
+legacy factory cannot provide approved defaults.
 
 This restores existing approved CPU paths without changing the game clock,
 rendering quality, or experimental rendering/VU settings. Verify the default
@@ -101,7 +114,7 @@ Use the launcher for normal interactive play. Its settings are under `data/` bes
 
 The launcher can start the separately licensed portable openSNAP component using
 **Host server**. Source developers must first export that component; see
-[local builds](LOCAL_BUILDS.md) and [networking](NETWORKING.md). Account creation
+[networking](NETWORKING.md). Account creation
 and credential entry are handled by the launcher, while authentication and room
 management retain the original game protocol and menus.
 
@@ -118,10 +131,11 @@ include publisher artwork or game captures. Private screenshot paths stay ignore
 
 ### Updater-compatible Windows releases
 
-Updates use distribution format 2 (`installMode: local-build`) and carry the
-independent build kit rather than a game executable. Old format-1 packages are
-refused by the updater. Source archives are not installable updates. Publication
-remains disabled until a complete kit has passed first-run and gameplay validation.
+Updates use distribution format 2 (`installMode: local-build`) and carry the game
+source (`build-inputs.zip`, named by `gameSource` in distribution.json) rather than a
+game executable; the launcher compiles it with `tools/windows/build.py`. The archive
+keeps the name 1.x updaters require. Old format-1 packages are refused by the updater.
+GitHub's source archives are not installable updates.
 Prerelease installations also discover newer GitHub prereleases; stable
 installations remain on stable releases. Tags use numeric versions such as
 `v1.0.1`, with GitHub's prerelease flag indicating preview status.

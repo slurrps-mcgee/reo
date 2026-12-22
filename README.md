@@ -171,8 +171,8 @@ How each of these was built, PR by PR, is in
 > Releases are manual: maintainers publish one from **Actions > Prepare release > Run
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
 > Windows, a Linux and a macOS zip, and the launcher's **Patch notes** button shows what
-> changed ([PATCH_NOTES.md](PATCH_NOTES.md)). The sealed game build kits
-> can be reused from another repository's release through *inputs_repository*. See
+> changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
+> source on the player's computer; no game build is published. See
 > [docs/CI.md](docs/CI.md#releases).
 
 ## Online and quality-of-life improvements (from igorgum/reo)
