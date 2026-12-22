@@ -54,11 +54,14 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 >   right stick or mouse looks around freely. **R3** (X) puts it straight behind you.
 > - **Smooth**: aiming glides in and out over the shoulder, the camera glides back after a
 >   wall pushes it in, and first person no longer shakes with the walk.
-> - **Crosshair** always shown with the modern camera (can be turned off).
+> - **Crosshair** at the screen centre with the modern camera (can be turned off); the gun points
+>   at it between the game's aim poses (File #1), and the aim no longer stutters near walls.
+> - **Ceiling and floor**: the camera stops at 40° up and down while aiming, and before it looks
+>   into the body in first person.
 > - **Settings**: distance, height, shoulder side and offset, field of view and aiming field
 >   of view, camera follows, move while aiming, mouse and stick speed, invert.
-> - **First-person aiming** puts the hands and gun in the lower right and keeps the middle of
->   the screen clear.
+> - **First-person aiming** puts the hands and gun in the lower right, keeps the middle of the
+>   screen clear, and the hands raise and lower with the camera.
 > - **Switching**: **L3**, or holding **R3** with the Modern layout, switches third and first
 >   person. In File #1 the in-game settings (below) switch between all three during play.
 >

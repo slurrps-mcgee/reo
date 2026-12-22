@@ -1,9 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Developer documentation**: new [How To Bible](docs/HOW_TO_BIBLE.md) (how the build, launcher, feature hooks, releases and updates work, with examples) and a [docs index](docs/README.md); stale 1.x kit, RC1 and issue notes removed, the rest brought up to date.
+- **The gun points at the crosshair** (File #1, third and first person): while free aiming with a firearm, the drawn upper body turns about the chest each frame until the barrel points at the crosshair point (measured within 0.03° with Kevin's .45 and Mark's handgun), between and beyond the game's three arm poses. Game logic and the shot keep the game's own pose. In first person the view is held to the gun hand, so the **hands raise and lower with the camera** and stay in the lower right.
+- **Aim stutter fixed**: the crosshair point is at least 300 units out and its depth glides, so the gun no longer jumps when the crosshair crosses a near edge (third person: 9.8° in one frame before, 2.0° now) and a close wall no longer raises the arm into the view; the arm changes pose only 3° past a pose's limit, so it cannot flicker between two poses. Kevin with the .45 in first person: aim jumps over 1° went from 31 to 12 in the same pan.
+- **Pitch ceiling and floor**: the camera stops at 40° up and down while aiming and at 50° up / 45° down in first person, so it no longer looks into the character's body; it eases back when an aim or a view switch starts past a limit.
+- **Kevin's Pot-Shot is only on RB** (the forward stance), as the controls guide says: an LT aim that auto aim hands to the game no longer charges it, which made his hands hop.
+- The crosshair stays at the exact screen centre and never shows with the Fixed camera (checked).
+- Runtime checks: `REO_GPU_SHOT_BURST=T:N` captures N consecutive frames from T seconds, `REO_ACTOR_DUMP=FROM:TO` writes the player's whole character record each poll, and pad scripts can push the right stick half way (`RUP`, `RDOWN`, `RLEFT`, `RRIGHT`).
+
 ## v2.0.0-rc1 prerelease
 
 - **Version 2.0.0** (this prerelease is `v2.0.0-rc1`). Player-facing notes are in [PATCH_NOTES.md](PATCH_NOTES.md).
-- **Developer documentation**: new [How To Bible](docs/HOW_TO_BIBLE.md) (how the build, launcher, feature hooks, releases and updates work, with examples) and a [docs index](docs/README.md); stale 1.x kit, RC1 and issue notes removed, the rest brought up to date.
 - **Patch notes** button in the launcher sidebar, above Check for updates: opens the embedded `PATCH_NOTES.md` in a scrolling window. The release workflow publishes the matching section as the GitHub release notes when no notes are given.
 - **Windows and Linux release packages that build from source**: each release publishes `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip` and `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`, each with a `.sha256` file. Each holds the single-file launcher and the game source (`build-inputs.zip` on Windows, keeping the layout 1.x updaters need; `game-source.zip` on Linux); **Build game** compiles the game from the player's disc. No package contains a game build. macOS is not shipped for now (its release job is commented out).
 - **Higher-resolution case artwork**: `CaseRaster` draws the 3D cases at the window's physical lines (`RenderScaling`, capped at 1440) instead of a fixed 720 lines, and enlarges any remainder smoothly; `ArtworkLoader.Ps2Texture` keeps 1024 cover rows (was 512, still 15-bit with ordered dithering); the case and disc placeholders are drawn at twice the size.

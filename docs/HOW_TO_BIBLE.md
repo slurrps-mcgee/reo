@@ -241,7 +241,7 @@ The modern camera replaces the game’s room camera with native code. It lives i
 - It registers replacements for the room camera function (File #1 `o2` `0x5BED30`), the aim update (`0x586AA0`) and the renderer command that publishes the view.
 - The native camera first picks the room’s camera record as the original does, then the modern camera replaces the eye and aim point and publishes the view through the game’s own renderer command.
 - Walking stays the game’s own analog movement, which already moves relative to whatever camera is published.
-- While aiming, it writes the character’s yaw and gun elevation (actor fields `+0xBC8` and `+0xBE0`) so the gun points at the crosshair.
+- While aiming, it writes the character’s yaw and gun elevation (actor fields `+0xBC8` and `+0xBE0`). With a firearm it also turns the chest and the joints above it just before the scene is drawn, until the barrel points at the crosshair, and puts them back right after (`aim_bones`; details in [MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
 - Mouse look comes from a runtime patch, `third_party/patches/ps2recomp/0132-mouse-look-capture.patch`; the crosshair is drawn by the present shader over the finished picture.
 - Co-op works without extra code: the camera writes the same actor fields the game already sends to other players.
 - Switches: the build needs `REO_BUILD_NATIVE_ROOM_CAMERA`; the launcher (`launcher/ModernCamera.cs`) sets `REO_NATIVE_ROOM_CAMERA=1`, `REO_CAMERA_VIEW=third|first|fixed` and `REO_CAMERA_TPS` with the distance, shoulder and sensitivity settings.

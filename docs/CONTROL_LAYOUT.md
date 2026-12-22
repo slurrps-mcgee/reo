@@ -119,9 +119,10 @@ Alyssa's Picking Tool, Yoko's Knapsack, Cindy's Herb Case, Jim's coin) are used 
 screen (Y), as in the original. Pushing objects (Mark) and crawling through vents (Jim) use A.
 
 Kevin's Pot-Shot charges in the forward stance: hold **RB** with the .45 Auto without moving
-until his stance steadies (about two seconds), then press RT. Free aim with LT does not charge it
-(the game charges it only while the aim rests on one of its three poses; snapping the camera's
-aim onto the level pose made the hands hop in first person, so that was removed).
+until his stance steadies (about two seconds), then press RT. It is only on RB: free aim with LT
+never charges it, also when auto aim hands the aim to the game on a locked target (the camera
+holds the countdown there), because its stance change made the hands hop each time the aim went
+back to free aim ([MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
 
 ### Sprint
 
@@ -215,7 +216,7 @@ c++ -std=c++17 -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/mode
 Runtime checks can press controller buttons through the layout with
 `REO_CONTROL_LAYOUT=modern REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT=...`, where the script
 names the original buttons in their controller positions (for example `L2` is LT), and
-`LUP`/`LDOWN`/`LLEFT`/`LRIGHT` push the left stick. `REO_TEST_CHARACTER=0-7` picks the character
+`LUP`/`LDOWN`/`LLEFT`/`LRIGHT` push the left stick (`RUP`/`RDOWN`/`RLEFT`/`RRIGHT` the right stick half way, a steady camera pan). `REO_TEST_CHARACTER=0-7` picks the character
 (Right that many times on the character screen) and `REO_ACTOR_LOG=1` logs the player's
 character id and action bytes (record `+0x8..+0x17`; stance `+8`, substate `+9`) whenever they
 change, which shows a special action starting.
