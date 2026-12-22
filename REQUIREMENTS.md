@@ -50,7 +50,7 @@ roughly a sixth of normal speed even on a fast PC.
 4. Click **Build game**, wait for the build, then click **Play**.
 
 **Build game** unpacks `game-source.zip` once into
-`~/.local/share/OutbreakRecomp/game-source/` (or your selected storage folder) and runs
+`~/.local/share/OutbreakEnhanced/game-source/` (or your selected storage folder) and runs
 `tools/linux/build.py` with your system's compilers. The first build needs internet
 access for the pinned source libraries and takes roughly 15–25 minutes on a 16-core
 machine. Details and known limits: [docs/LINUX.md](docs/LINUX.md).

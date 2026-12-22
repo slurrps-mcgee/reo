@@ -71,7 +71,7 @@ compiler installer are not implemented. Server and protocol tests are not eviden
 completed multiplayer scenario. Online credentials stay out of settings and command lines;
 Keychain access and actual online login have not been exercised with a real user account.
 
-Settings live in `~/Library/Application Support/OutbreakRecomp/launcher/settings.json`.
+Settings live in `~/Library/Application Support/OutbreakEnhanced/launcher/settings.json`.
 Saves remain outside the replaceable application in `memory-cards/`; logs go in `sessions/`.
 Normal Play clears inherited developer/test switches. Audio/subtitles apply live; other
 settings are frozen at Play and apply to that session. The packaged app still needs your
@@ -129,7 +129,7 @@ ignored. Preserve the whole build directory; an executable alone is insufficient
 
 The direct development script looks for MoltenVK in `VULKAN_SDK/lib`, `/opt/homebrew/lib`, then
 `/usr/local/lib`. An explicit `GRANITE_VULKAN_LIBRARY` path takes precedence.
-Saves use `~/Library/Application Support/OutbreakRecomp/memory-cards/default/data`.
+Saves use `~/Library/Application Support/OutbreakEnhanced/memory-cards/default/data`.
 
 Keyboard defaults are WASD for the D-pad, Space for Cross, E for Circle, Q for
 Square, R for Triangle, Return for Start, Delete for Select, 1–4 for L1/R1/L2/R2,

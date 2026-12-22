@@ -470,7 +470,7 @@ class Window(QMainWindow):
 def main():
     app=QApplication(sys.argv)
     app.setApplicationName('RE Outbreak Enhanced')
-    app.setOrganizationName('OutbreakRecomp')
+    app.setOrganizationName('OutbreakEnhanced')
     app.setStyle('Fusion')
     app.setStyleSheet('QMainWindow { background: #17191d; } QWidget { color: #e6e7e9; font-size: 13px; } '
         'QScrollArea, QStackedWidget { border: 0; } QListWidget, QPlainTextEdit, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: #25282e; color: #e6e7e9; padding: 6px; border: 1px solid #41454e; border-radius: 4px; } '

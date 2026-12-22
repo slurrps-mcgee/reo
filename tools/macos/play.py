@@ -37,7 +37,7 @@ def main():
     for path in (executable, disc / "SLUS_207.65", iso):
         if not path.is_file():
             raise FileNotFoundError(path)
-    home = Path.home() / "Library/Application Support/OutbreakRecomp"
+    home = Path.home() / "Library/Application Support/OutbreakEnhanced"
     home.mkdir(parents=True, exist_ok=True)
     card = home / "memory-cards/default/data"
     card.mkdir(parents=True, exist_ok=True)

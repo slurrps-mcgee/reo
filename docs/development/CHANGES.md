@@ -787,8 +787,16 @@ and `docs/RECOMPLAUNCHER.md` say the same. Set it true once File #2 has the chan
   "RE Outbreak Recomp" rules still satisfy `FirewallRulesPresent`, and adding rules deletes them.
 - AppImage name `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage` (was `x86_64`), the word
   RecompLauncher's own examples use; `recomplauncher.json`, workflows, docs and tests follow.
-- Unchanged on purpose: `Outbreak.Launcher` file names, the `OutbreakRecomp` data folder, game
-  window titles and code comments that name the game.
+- Unchanged on purpose: `Outbreak.Launcher` file names, game window titles and code comments
+  that name the game.
+- Data folder: `PlatformPaths.DataFolderName` is `OutbreakEnhanced` (Linux, macOS);
+  `Storage.Resolve` first calls `MoveLegacyHome`, which renames `OutbreakRecomp` beside it once
+  (only when the new folder is missing and no launcher holds `.storage.lock`), then deletes the
+  moved `game-source`; `Initialize`'s `Rebase` rewrites the saved paths. `PlatformCredentials`
+  stores the keyring secret under `OutbreakEnhanced`, copying one saved under `OutbreakRecomp`.
+  `DataFolderMoveTests` (cross-tests) cover the move; checked by hand with the built launcher's
+  `--prepare` against a fixture folder (save kept, settings paths rewritten, build removed).
+  The unshipped macOS tools use the new folder too.
 - `LICENSES/`: Avalonia, MicroCom, Tmds.DBus, AppImage runtime (MIT), Inter (OFL-1.1),
   SkiaSharp/HarfBuzzSharp MIT and native third-party notices, ANGLE (BSD-3-Clause), LGPL-2.1 for
   the runtime's libfuse. `NOTICE.md` gains the edition's lineage and these rows;

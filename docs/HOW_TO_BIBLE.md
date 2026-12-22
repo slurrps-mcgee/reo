@@ -158,7 +158,7 @@ Keep logic in the core layer and keep `desktop/` thin: anything in the core laye
 
 ### Where the player’s data lives
 
-`launcher/shared/PlatformPaths.cs` picks the data folder: `data/` beside the launcher on Windows, `~/.local/share/OutbreakRecomp` on Linux (or `$XDG_DATA_HOME/OutbreakRecomp`). It holds the settings, memory cards, imported games, the unpacked game source and the compiled game. Updates never touch it, so replacing the launcher keeps everything.
+`launcher/shared/PlatformPaths.cs` picks the data folder: `data/` beside the launcher on Windows, `~/.local/share/OutbreakEnhanced` on Linux (or `$XDG_DATA_HOME/OutbreakEnhanced`), and RecompLauncher's own folder when RecompLauncher starts it. Earlier versions used `OutbreakRecomp`, the upstream port's folder; `Storage.MoveLegacyHome` moves it to `OutbreakEnhanced` once, on the first start with nothing there yet and no launcher holding it, then removes the moved `game-source` (CMake build folders cannot move) so the game is compiled again. It holds the settings, memory cards, imported games, the unpacked game source and the compiled game. Updates never touch it, so replacing the launcher keeps everything.
 
 ### How settings reach the game
 
@@ -633,7 +633,7 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Update source | `RepositoryPath` in `launcher/Updates.cs`, `UPDATE_SOURCE` in `tools/release/release.py` |
 | Release zip names | `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip`, `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` |
 | Supported disc | File #1, NTSC-U v2.00, SLUS-20765 |
-| Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakRecomp` |
+| Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (moved once from `OutbreakRecomp`) |
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |

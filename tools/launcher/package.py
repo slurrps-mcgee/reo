@@ -55,7 +55,7 @@ def main():
     (mac/'native-build.json').write_text(json.dumps(record,indent=2))
     (mac/'platform-services.json').write_text(json.dumps({'server':{'executable':'tools/Reo.Services/Reo.Services','source':'tools/Reo.Services/_internal/server'},'ffmpeg':'tools/Reo.Services/_internal/tools/ffmpeg'},indent=2))
     licences=resources/'licenses';licences.mkdir(exist_ok=True)
-    copy(ROOT/'LICENSE',licences/'OutbreakRecomp-COPYING');copy(source/'LICENSE',licences/'openSNAP-COPYING')
+    copy(ROOT/'LICENSE',licences/'RE-Outbreak-Enhanced-COPYING');copy(source/'LICENSE',licences/'openSNAP-COPYING')
     for directory in (build/'launcher-env/lib').glob('python*/site-packages/*.dist-info/licenses'):shutil.copytree(directory,licences/directory.parent.name,dirs_exist_ok=True)
     ffmpeg=Path('/opt/homebrew/opt/ffmpeg');
     for filename in ('COPYING.GPLv2','COPYING.GPLv3','LICENSE.md','LICENSE'):

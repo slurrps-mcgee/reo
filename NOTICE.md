@@ -2,6 +2,8 @@
 
 **RE: Outbreak Enhanced** is a modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), which was in turn built on [sp00nznet/reo](https://github.com/sp00nznet/reo). It also includes online changes from [igorgum/reo](https://github.com/igorgum/reo). Changes for RE: Outbreak Enhanced are by slurrps-mcgee and contributors, from December 2026; [CHANGELOG.md](CHANGELOG.md) and the Git history record what changed and when.
 
+RE: Outbreak Enhanced is a separate edition: it is released from this repository, listed on its own in RecompLauncher, and keeps its data in its own folder (`OutbreakEnhanced` on Linux and macOS, `data` beside the launcher on Windows), not the upstream port's `OutbreakRecomp`. The first start moves an existing `OutbreakRecomp` folder there once.
+
 The project as a whole is licensed under **GPL-3.0-only**; see [LICENSE](LICENSE). Ninjacornix/reo's contributions are GPL-3.0-only, so every later version, this one included, stays under GPL-3.0-only. sp00nznet/reo's code is MIT, and its notice is kept below. Existing third-party code retains its own license and notices. This document does not relicense game content.
 
 | Component | License / source |

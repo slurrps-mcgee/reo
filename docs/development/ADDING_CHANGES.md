@@ -185,7 +185,7 @@ logic start, DMA wait, flip) and `input.csv` (each controller change: when the w
 it and when the pad feeder passed it on) to the session folder when the game closes. Then:
 
 ```bash
-python3 tools/play_timing/report.py ~/.local/share/OutbreakRecomp/sessions/<session>
+python3 tools/play_timing/report.py ~/.local/share/OutbreakEnhanced/sessions/<session>
 ```
 
 It prints and saves (`play-timing.txt`, `play-timing.json`) frame rate, 1% and 0.1% lows, frame

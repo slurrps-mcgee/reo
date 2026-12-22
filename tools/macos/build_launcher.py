@@ -52,7 +52,7 @@ def main():
     licences=payload/'licenses';licences.mkdir(exist_ok=True)
     for directory in (build/'launcher-env/lib').glob('python*/site-packages/*.dist-info/licenses'):
         shutil.copytree(directory,licences/directory.parent.name,dirs_exist_ok=True)
-    shutil.copy2(ROOT/'LICENSE',licences/'OutbreakRecomp-COPYING')
+    shutil.copy2(ROOT/'LICENSE',licences/'RE-Outbreak-Enhanced-COPYING')
     shutil.copy2(source/'LICENSE',licences/'openSNAP-COPYING')
     for name,folder in [('MoltenVK',Path(molten_library()).resolve().parent.parent),('Granite',build/'parallel-gs-source/Granite'),('parallel-gs',build/'parallel-gs-source')]:
         for filename in ('LICENSE','LICENSE.md','LICENSE.txt'):
@@ -88,7 +88,7 @@ def main():
     plist=contents/'Info.plist'
     with plist.open('rb') as stream:metadata=plistlib.load(stream)
     metadata.update(CFBundleShortVersionString='1.0.20',CFBundleVersion='2',NSHighResolutionCapable=True,
-        NSHumanReadableCopyright='OutbreakRecomp contributors. Local build from your own disc.',
+        NSHumanReadableCopyright='RE: Outbreak Enhanced contributors. Local build from your own disc.',
         NSLocalNetworkUsageDescription='Discover and connect to Outbreak co-op servers on your local network.')
     with plist.open('wb') as stream:plistlib.dump(metadata,stream)
     run('codesign','--force','--sign','-',app)

@@ -53,7 +53,7 @@ def package_app(build, record, driver):
         "REO_POST_AA": "none", "REO_GPU_MOVIE": "0",
     }
     script = '#!/bin/zsh\nset -eu\nreo_app_contents="$(cd "$(dirname "$0")/.." && pwd)"\n'
-    script += 'reo_user_data="$HOME/Library/Application Support/OutbreakRecomp"\n'
+    script += 'reo_user_data="$HOME/Library/Application Support/OutbreakEnhanced"\n'
     script += 'mkdir -p "$reo_user_data/memory-cards/default/data"\ncd "$reo_user_data"\n'
     script += 'export GRANITE_VULKAN_LIBRARY="$reo_app_contents/Frameworks/libMoltenVK.dylib"\n'
     script += 'export REO_MC0_ROOT="${REO_MC0_ROOT:-$reo_user_data/memory-cards/default/data}"\n'

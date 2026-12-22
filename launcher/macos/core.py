@@ -21,7 +21,7 @@ import uuid
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_HOME = Path.home() / "Library/Application Support/OutbreakRecomp"
+DEFAULT_HOME = Path.home() / "Library/Application Support/OutbreakEnhanced"
 ELF_SHA256 = "06bd5fd7243144cd30cdd0c0023763a369738cb91b177b35e85f6a4782b4ca46"
 RESOLUTIONS = {"Native": (512, 448), "HD": (1280, 720), "FHD": (1920, 1080),
                "QHD": (2560, 1440), "4K": (3840, 2160)}

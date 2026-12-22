@@ -103,6 +103,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 
 ### Before you update
 
+- Linux: your data folder is now ~/.local/share/OutbreakEnhanced, apart from the upstream port's. The first start moves ~/.local/share/OutbreakRecomp there with your settings, saves and imported discs, and the game is compiled once more. A 1.x installation on the same computer then starts with an empty folder.
 - Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
 - Linux needs these packages to compile the game, and a working Vulkan driver (Mesa or NVIDIA). Fedora: sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel. Debian/Ubuntu: sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev. The launcher itself needs nothing else.
 - Linux builds File #1 only so far. Full scenario runs still need testing.

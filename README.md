@@ -265,7 +265,34 @@ Install the build packages listed in [REQUIREMENTS.md](REQUIREMENTS.md), extract
 run `./Outbreak.Launcher`. The full guide, including building from a checkout, is
 [docs/LINUX.md](docs/LINUX.md).
 
+## Where your data lives
+
+Settings, memory cards, imported discs and the compiled game are kept in one data folder,
+separate from the upstream port's:
+
+| System | Data folder |
+| --- | --- |
+| Windows | `data` beside `Outbreak.Launcher.exe` |
+| Linux | `~/.local/share/OutbreakEnhanced` (or `$XDG_DATA_HOME/OutbreakEnhanced`) |
+| RecompLauncher | the game's own data folder, which RecompLauncher manages |
+
+Earlier versions used `~/.local/share/OutbreakRecomp` on Linux, the folder the upstream port
+also uses. The first start of this version moves it to `OutbreakEnhanced`, once, with your
+settings, saves, imported discs and downloaded tools. The game is then compiled again, because
+a compiled build cannot move. A 1.x or upstream installation on the same computer starts with
+an empty `OutbreakRecomp` folder after that.
+
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
+
+## License and legal
+
+RE: Outbreak Enhanced is free software under the GNU GPL version 3 ([LICENSE](LICENSE)); the
+third-party code and libraries it includes keep their own licenses, listed in
+[NOTICE.md](NOTICE.md). It is an unofficial fan project, not affiliated with or endorsed by
+Capcom or Sony. Resident Evil, Outbreak and the game's content belong to Capcom. You need your
+own copy of the game: no game files are included. On first start the launcher downloads the
+retail cover and disc-label scans from third-party sites
+([sources](launcher/Assets/Covers/ARTWORK-NOTICE.md)); they are not part of this project.
 
 ---
 
