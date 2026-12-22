@@ -402,6 +402,10 @@ It neither shows nor focuses a window and does not initialize audio. With the
 option unset, these readbacks are not requested. Capturing a frame has overhead;
 do not interpret a capture-time stall as steady-state game performance.
 
+`REO_GPU_SHOT_BURST=T:N` instead captures N consecutive presented frames (1 to
+120, default 60) starting T seconds after launch, as `gpu-burst-NNN.bmp`, for
+studying motion from one frame to the next (aim stutter).
+
 ### Silent production audio transition follow-up
 
 The 200-second `bfp-audio-silent-11` run uses ordinary controller input, real

@@ -566,3 +566,49 @@ player west of UTC; and artifacts downloaded as a zip inside a zip.
 **Checked:** release tests 27, cross-tests 2098, a Linux package built and checked locally,
 a Prepare release dry run and Windows validation on GitHub, the downloaded artifact. Not
 done: a real publish run (only from `main`).
+
+## PR #23: stage B: aim stutter, the gun on the crosshair, pitch limits (File #1)
+
+**Why:** playtests: the hands and gun stuttered and hopped while aiming in both views (Kevin
+also when his Pot-Shot charged), the gun pointed past the crosshair between the game's three
+arm poses, the hands did not follow the camera up and down, the camera could look into the
+body, and LT with auto aim could charge Kevin's Pot-Shot, which belongs to RB.
+
+**How** (`recomp/overrides/native_camera/room_camera_adapter.cpp`, details in
+[MODERN_CAMERA.md](../MODERN_CAMERA.md#first-person-aiming)):
+- Free aim's crosshair point is at least `aim_min_reach` (300) out and its depth glides as an
+  inverse (`aim_reach_time`); the arm changes pose only `pose_margin` (3°) past a limit.
+- `aim_bones`: just before the scene draw, the chest and every joint above it turn about the
+  chest (at most 35°, eased in once the gun is up) until the gun hand's barrel axis points at the
+  crosshair; the joints are put back right after the draw. Firearms only.
+- First person holds the aiming eye to that turned gun hand in the view's frame
+  (`fp_gun_back/up/side`), so the hands follow the camera.
+- Pitch ceiling and floor: ±40° aiming, 50° up / 45° down in first person, eased back when
+  starting past one (`limit_time`).
+- When auto aim hands an LT aim to the game's own aim, Kevin's Pot-Shot countdown is held.
+- Check tools: `REO_GPU_SHOT_BURST`, `REO_ACTOR_DUMP`, right-stick pad script names
+  (`reo_bootstrap.cpp`, `reo_hw_bridge.cpp`; forwarded by `GameSession.cs`).
+
+**Checked** (runtime checks, Modern layout, 60 FPS, LT held through a pan up, down and back;
+"left" is what remains between the barrel and the crosshair after the turn, once the gun is up):
+
+| Character | Third person | First person |
+| --- | --- | --- |
+| Kevin (.45 Auto) | left 0.00–0.02°, pitch exactly ±40°, largest unexplained aim step 3.75° (crosshair leaving a ceiling edge, spread over 5 frames) | left 0.00–0.03°, largest step 1.42°, hands and gun lower right at every pitch |
+| Mark (handgun) | left 0.00–0.03°, pitch ±40°, largest step 1.31° | left 0.00–0.03°, largest step 2.09° |
+| Jim, George, David, Alyssa, Cindy (no firearm at the start) | game's own pose (no turn), runs passed | game's own pose, empty hand lower right, pitch ±40° |
+| Yoko (no firearm) | LT with nothing equipped does not enter the aim stance; run passed | same |
+
+- Before and after with Kevin in first person, same pan: aim steps over 1° 31 → 12, pose flips
+  3 → 1. Third person, crosshair leaving a near edge: 9.8° in one frame → 2.0°.
+- Kevin's Pot-Shot still arms on RB (countdown 30 → 0, `+0xBA5` = 9); an LT free aim never
+  starts the countdown. Not seen: an auto-aim lock on a zombie, so the held countdown in the
+  game's aim was not exercised.
+- Crosshair at 512, 384 of a 1024×768 frame in both views; none with the Fixed camera.
+- Layout check 95, keyboard input check 67, cross-tests 2109, `check_reference.py`,
+  `publication_audit.py`, `check_repository.py`, local build unit tests. The local headless build
+  check stopped at its PS2Recomp revision check (the local checkout is not at the pinned revision);
+  CI's build checks cover it.
+- Seen, not changed: an AI partner standing right in front of the player in first person clips
+  through the near plane (with `hide_body` the player disappears but the partner stays).
+- Not done: File #2 (skeleton and item tables not mapped), Windows runtime checks.

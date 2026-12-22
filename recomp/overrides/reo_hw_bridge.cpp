@@ -910,7 +910,7 @@ struct Pad2Feeder {
     struct Press {
         double t, hold;
         uint16_t mask;
-        uint8_t stick = 0;  // left stick (checks): bit 0 up, 1 down, 2 left, 3 right
+        uint8_t stick = 0;  // sticks (checks): bits 0-3 left up/down/left/right, 4-7 right (half way)
     };
     std::vector<Press> script;
     std::atomic<uint16_t> lastPressed{0}; // for the debug panel
@@ -957,6 +957,10 @@ void pad2ParseScript() {
             else if (name == "LDOWN") pr.stick |= 2;
             else if (name == "LLEFT") pr.stick |= 4;
             else if (name == "LRIGHT") pr.stick |= 8;
+            else if (name == "RUP") pr.stick |= 16;  // right stick half way: a steady camera pan
+            else if (name == "RDOWN") pr.stick |= 32;
+            else if (name == "RLEFT") pr.stick |= 64;
+            else if (name == "RRIGHT") pr.stick |= 128;
             else pr.mask |= pad2ButtonBit(name);
             b = (pl == std::string::npos) ? btns.size() + 1 : pl + 1;
         }
@@ -1597,6 +1601,26 @@ void pad2ActorLog(uint8_t* rd, double now) {
     if (player < 0) return;
     const uint32_t actor = 0x4a5c30u + uint32_t(player) * 0x10e0u;
     const auto byte = [rd](uint32_t a) { return reo_source_instrumentation::bankRead(rd, rd + a); };
+    // REO_ACTOR_DUMP=FROM:TO (seconds): the whole character record on every poll in that window,
+    // to actor-dump.bin (double time + 0x10E0 bytes per entry), for finding fields by their motion.
+    static const auto dump_window = [] {
+        std::pair<double, double> w{-1, -1};
+        if (const char* v = std::getenv("REO_ACTOR_DUMP")) {
+            w.first = std::atof(v);
+            if (const char* c = std::strchr(v, ':')) w.second = std::atof(c + 1);
+        }
+        return w;
+    }();
+    if (now >= dump_window.first && now <= dump_window.second) {
+        static std::FILE* dump = std::fopen("actor-dump.bin", "wb");
+        if (dump) {
+            uint8_t record[0x10e0];
+            for (uint32_t i = 0; i < sizeof record; ++i) record[i] = byte(actor + i);
+            std::fwrite(&now, sizeof now, 1, dump);
+            std::fwrite(record, 1, sizeof record, dump);
+            std::fflush(dump);
+        }
+    }
     static uint8_t last[17]{};
     static bool have = false;
     uint8_t now_bytes[17];
@@ -2815,11 +2839,17 @@ void pad2FeederLoop() {
                 if (scriptAsController) {
                     controller.buttons = uint16_t(controller.buttons & ~scripted);
                     merged.buttons = uint16_t(merged.buttons & ~scripted);
-                    if (scriptedStick) {
+                    if (scriptedStick & 0x0f) {
                         const uint8_t y = (scriptedStick & 1) ? 0x00 : (scriptedStick & 2) ? 0xff : 0x80;
                         const uint8_t x = (scriptedStick & 4) ? 0x00 : (scriptedStick & 8) ? 0xff : 0x80;
                         controller.left_x = merged.left_x = x;
                         controller.left_y = merged.left_y = y;
+                    }
+                    if (scriptedStick & 0xf0) {
+                        const uint8_t y = (scriptedStick & 16) ? 0x40 : (scriptedStick & 32) ? 0xc0 : 0x80;
+                        const uint8_t x = (scriptedStick & 64) ? 0x40 : (scriptedStick & 128) ? 0xc0 : 0x80;
+                        controller.right_x = merged.right_x = x;
+                        controller.right_y = merged.right_y = y;
                     }
                 }
                 hostPad = merged;

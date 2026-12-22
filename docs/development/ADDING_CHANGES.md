@@ -149,8 +149,11 @@ gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Var
 | `REO_CHECK_PLAY_SECONDS=10..120` | How long to keep playing (also with the fixed camera) |
 | `REO_CHECK_FPS=60` | Frame rate |
 | `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
+| `REO_GPU_SHOT_BURST=39.0:120` | Instead: 120 consecutive frames (at most 120) from 39 s after the game starts, to `gpu-burst-NNN.bmp`, for frame-to-frame motion |
+| `REO_TEST_CHARACTER=0-7`, `REO_ACTOR_LOG=1` | Play that character; log the player's action bytes when they change |
+| `REO_ACTOR_DUMP=39.5:46` | Write the player's whole character record (0x10E0 bytes, after a double time) each poll in that window to `data/play/file1/actor-dump.bin` |
 | `REO_CONTROL_LAYOUT=modern` | Modern control layout |
-| `REO_PAD_SCRIPT="31.0:START:0.3,32.2:DOWN:0.2"` | Press buttons: `seconds:BUTTON:hold seconds`, comma separated |
+| `REO_PAD_SCRIPT="31.0:START:0.3,32.2:DOWN:0.2"` | Press buttons: `seconds:BUTTON:hold seconds`, comma separated; `LUP`/`LDOWN`/`LLEFT`/`LRIGHT` push the left stick fully, `RUP`/`RDOWN`/`RLEFT`/`RRIGHT` the right stick half way |
 | `REO_PAD_SCRIPT_AS_CONTROLLER=1` | Send the script through the control layout as a controller |
 | `REO_CHECK_HUD=1`, `REO_CHECK_CHATTER=normal\|less\|off` | Turn on the HUD or set partner chatter |
 | `REO_CHECK_OVERLAY=scanlines\|crt\|curved-crt\|lcd`, `REO_CHECK_OVERLAY_STRENGTH=10..100` | Screen overlay (Graphics > Picture) |
