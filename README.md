@@ -21,7 +21,7 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Modern control layout](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
 | [Button guide](#modern-controls-file-1): every button and each character's special action, for Original or Modern | Controls > Button map | File #1, File #2 |
 | [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-controls-file-1) | Game options > Aiming | File #1 |
-| [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE, then RB | File #1 |
+| [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) | File #1 |
 | [HUD](#hud-file-1-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
@@ -92,8 +92,8 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 
 ## In-game settings (File #1)
 
-> Press **Back** (Select) for the game's PAUSE screen, then **RB**: a panel over the pause
-> menu changes the camera (Fixed, Third or First person, and its settings), Auto aim, the
+> Press **Back** (Select) for the game's PAUSE screen and choose **MODERN SETTINGS** (or press
+> **RB**): a page in the game's own window and font changes the camera (Fixed, Third or First person, and its settings), Auto aim, the
 > control layout, sprint, the HUD and partner chatter while you play. Changes apply at once,
 > and the launcher keeps them when the game exits.
 

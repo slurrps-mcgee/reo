@@ -150,9 +150,13 @@ again. With no enemy in range the aim starts where the camera looks.
 
 ### In-game Modern settings
 
-On the game's PAUSE screen (Back, or Select on a PS2-style pad) a hint at the bottom right says
-**RB Modern settings**. It is always there, with either control layout and any camera. RB opens a
-panel over the pause menu:
+The game's PAUSE screen (Back, or Select on a PS2-style pad) has a **MODERN SETTINGS** row
+between SCREEN ADJUST and DEFAULT SETTING (File #1). It is always there, with either control
+layout and any camera. Choosing it with A, or pressing RB anywhere on PAUSE, opens a page in the
+PAUSE window, in the game's own font and colours: up and down choose a row (MORE shows when the
+list goes on), left and right change it, and B returns to the PAUSE list. File #2 has no row
+yet: there a hint at the bottom right says **RB Modern settings**, and RB opens the same settings
+as a panel over the pause menu. The settings:
 
 - **Camera**: Fixed, Third person or First person, switched at once (File #1). With Third or
   First person the camera settings follow (distance, shoulder, height, fields of view, follow,
