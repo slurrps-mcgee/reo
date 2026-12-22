@@ -20,10 +20,13 @@ $project = Join-Path $PSScriptRoot 'desktop/Reo.Launcher.Desktop.csproj'
     /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true /p:EnableCompressionInSingleFile=true `
     /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false ("/p:Version=" + $Version)
 if ($LASTEXITCODE) { throw 'Single-file launcher publish failed.' }
-$loose = @(Get-ChildItem -LiteralPath $Output -File | Where-Object { $_.Extension -eq '.dll' -or $_.Name -like 'Outbreak.Launcher.*.json' })
+# The project ships XINPUT1_4.dll beside the launcher on purpose (ExcludeFromSingleFile); any
+# other DLL or runtime JSON there means the bundle is incomplete.
+$loose = @(Get-ChildItem -LiteralPath $Output -File | Where-Object {
+    ($_.Extension -eq '.dll' -and $_.Name -ne 'XINPUT1_4.dll') -or $_.Name -like 'Outbreak.Launcher.*.json' })
 if ($loose.Count) { throw ('Single-file publish left runtime files beside the launcher: ' + ($loose.Name -join ', ')) }
 foreach ($native in @('XINPUT1_4.dll', 'reo-movie-check.exe')) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "artifacts/native/$native") -Destination $Output
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "artifacts/native/$native") -Destination $Output -Force
 }
 # The bundle embeds runtimeconfig.json; read the copy the publish build wrote for the runtime's licences.
 $runtimeConfigPath = (& $dotnet msbuild $project -nologo -getProperty:ProjectRuntimeConfigFilePath `
