@@ -567,7 +567,7 @@ player west of UTC; and artifacts downloaded as a zip inside a zip.
 a Prepare release dry run and Windows validation on GitHub, the downloaded artifact. Not
 done: a real publish run (only from `main`).
 
-## PR #22: stage B: aim stutter, the gun on the crosshair, pitch limits (File #1)
+## PR #23: stage B: aim stutter, the gun on the crosshair, pitch limits (File #1)
 
 **Why:** playtests: the hands and gun stuttered and hopped while aiming in both views (Kevin
 also when his Pot-Shot charged), the gun pointed past the crosshair between the game's three
