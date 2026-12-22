@@ -53,6 +53,10 @@ public static partial class Updates {
     public static List<PackageFile> Validate(string root, Version expected,
                                              CancellationToken cancel = default,
                                              string? expectedTag = null) {
+        // A Linux package carries release.json; a Windows package distribution.json.
+        if (!File.Exists(Path.Combine(root, "distribution.json")) &&
+            File.Exists(Path.Combine(root, "release.json")))
+            return ValidateLinux(root, expected, cancel, expectedTag);
         bool compact = false, bundledServer = false, serverSource = false;
         using (var doc =
                    JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "distribution.json")))) {
@@ -108,12 +112,19 @@ public static partial class Updates {
                                                 "network-server/source/run.py" })
                 if (!names.Contains(required))
                     throw new IOException("Update server source is incomplete: " + required);
+        RefuseGameExecutables(names);
+        VerifyFiles(root, files, cancel);
+        return files;
+    }
+    static void RefuseGameExecutables(HashSet<string> names) {
         if (names.Any(name => name.StartsWith("games/", StringComparison.OrdinalIgnoreCase) ||
-                              Path.GetFileName(name).Equals("reo_recomp.exe",
-                                                            StringComparison.OrdinalIgnoreCase) ||
-                              Path.GetFileName(name).Equals("reo_launcher_game.exe",
-                                                            StringComparison.OrdinalIgnoreCase)))
+                              Path.GetFileName(name) is var file &&
+                              (file.Equals("reo_recomp.exe", StringComparison.OrdinalIgnoreCase) ||
+                               file.Equals("reo_recomp", StringComparison.Ordinal) ||
+                               file.Equals("reo_launcher_game.exe", StringComparison.OrdinalIgnoreCase))))
             throw new IOException("Updates must not contain a precompiled game executable.");
+    }
+    static void VerifyFiles(string root, List<PackageFile> files, CancellationToken cancel) {
         foreach (var file in files) {
             cancel.ThrowIfCancellationRequested();
             string path = SafePath(root, file.Path);
@@ -121,6 +132,32 @@ public static partial class Updates {
                 !Sha(path).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Update file verification failed: " + file.Path);
         }
+    }
+    // A Linux release package: the single-file launcher, its SDL controller bridge and the game
+    // source, identified by release.json (tools/release/release.py package --platform linux-x64).
+    static List<PackageFile> ValidateLinux(string root, Version expected, CancellationToken cancel,
+                                           string? expectedTag) {
+        using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "release.json")))) {
+            var d = doc.RootElement;
+            string Text(string name) => d.TryGetProperty(name, out var value) &&
+                                        value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+            if (d.ValueKind != JsonValueKind.Object || !d.TryGetProperty("updateFormat", out var format) ||
+                format.ValueKind != JsonValueKind.Number || format.GetInt32() != 2 ||
+                Text("platform") != Linux.Id || Text("source") != Repository ||
+                Text("gameSource") != "game-source.zip" ||
+                ParseVersion(Text("version")) != expected)
+                throw new IOException("The release package is not a matching RE: Outbreak Linux update.");
+            if (expectedTag != null && CompareReleaseTags(Text("releaseTag"), expectedTag) != 0)
+                throw new IOException("The update package release tag does not match the selected release.");
+        }
+        var files = Inventory(root);
+        var names = files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+        foreach (string required in new[] { "release.json", "Outbreak.Launcher", "libReo.Platform.so",
+                                            "game-source.zip" })
+            if (!names.Contains(required))
+                throw new IOException("Update package is incomplete: " + required);
+        RefuseGameExecutables(names);
+        VerifyFiles(root, files, cancel);
         return files;
     }
     public static string Extract(string zip, string destination,
@@ -129,14 +166,17 @@ public static partial class Updates {
         using var archive = ZipFile.OpenRead(zip);
         if (archive.Entries.Count > MaxPackageEntries)
             throw new IOException("Update archive has too many entries.");
+        // The package folder holds its identity: distribution.json (Windows) or release.json (Linux).
+        string identity = archive.Entries.Any(e => e.Name == "distribution.json") ? "distribution.json"
+                                                                                 : "release.json";
         var roots =
             archive.Entries
-                .Where(e => e.FullName == "distribution.json" ||
-                            e.FullName.EndsWith("/distribution.json", StringComparison.Ordinal))
+                .Where(e => e.FullName == identity ||
+                            e.FullName.EndsWith("/" + identity, StringComparison.Ordinal))
                 .ToList();
         if (roots.Count != 1)
             throw new IOException("Update archive must contain one application package.");
-        string prefix = roots[0].FullName[..^ "distribution.json".Length];
+        string prefix = roots[0].FullName[..^identity.Length];
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long total = 0;
         foreach (var entry in archive.Entries) {
@@ -167,6 +207,12 @@ public static partial class Updates {
             }
             if (copied != entry.Length)
                 throw new IOException("Truncated update archive entry.");
+            // Keep the package's Unix modes, so the Linux launcher stays executable.
+            int mode = (entry.ExternalAttributes >> 16) & 0x1FF;
+            if (!OperatingSystem.IsWindows() && mode != 0) {
+                output.Dispose();
+                File.SetUnixFileMode(target, (UnixFileMode)mode);
+            }
         }
         var inventory = Inventory(destination);
         if (names.Count != inventory.Count + 1 ||

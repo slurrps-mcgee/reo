@@ -5,7 +5,7 @@ namespace Outbreak.Launcher.Desktop;
 
 // Port of RC1 MainWindow.Readiness.cs.
 public partial class MainWindow {
-    const string ReleasesUrl = "https://github.com/Ninjacornix/reo/releases";
+    const string ReleasesUrl = Updates.ReleasesPage;
     const long SetupSpace = 10L * 1024 * 1024 * 1024;
     // The game's Vulkan loader: Windows' system driver, MoltenVK on macOS, the Vulkan loader on Linux.
     bool VulkanInstalled() {

@@ -70,6 +70,7 @@ report problems on the issue tracker.
 ### Launcher
 
 - Patch notes: this window.
+- Check for updates looks at this project's GitHub releases and installs the new version from the launcher, on Windows and Linux. The launcher restarts on the new version; your settings, saves and games are kept, and the game is compiled again when a release needs it.
 - Removing a texture pack or a mod no longer closes the launcher on Linux and macOS; items go to the system Trash.
 - Stopping the game waits until it has exited.
 - Clearer error details for OpenGL, GPU movie decoding and graphics backend failures.

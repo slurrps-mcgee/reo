@@ -39,6 +39,7 @@ try{PatchNotesTests.Run(Check);}catch(Exception e){failures.Add("PatchNotes: "+e
 if(args.Contains("--windows-services-check"))try{await WindowsServiceChecks.Run(Check);}catch(Exception e){failures.Add("WindowsServices: "+e);}
 try{await PlatformServicesTests.Run(Check);}catch(Exception e){failures.Add("PlatformServices: "+e);}
 if(OperatingSystem.IsWindows())try{UpdateTests.Run(Check);}catch(Exception e){failures.Add("Updates: "+e);}
+try{LinuxUpdateTests.Run(Check);}catch(Exception e){failures.Add("LinuxUpdates: "+e);}
 try{KeyboardInputTests.Run(Check);}catch(Exception e){failures.Add("KeyboardInput: "+e);}
 try{ControlLayoutTests.Run(Check);}catch(Exception e){failures.Add("ControlLayout: "+e);}
 try{await OnlineUnlockTests.Run(Check);}catch(Exception e){failures.Add("OnlineUnlocks: "+e);}

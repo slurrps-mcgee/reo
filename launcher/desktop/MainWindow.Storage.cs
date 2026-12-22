@@ -85,7 +85,7 @@ public partial class MainWindow {
             RefreshArtworkActivity();
             using var client = new HttpClient();
             client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "OutbreakLauncher/1.0 (https://github.com/Ninjacornix/reo)");
+                "OutbreakLauncher/1.0 (" + Updates.Repository + ")");
             await GameArtwork.DownloadMissing(client, progress, artworkCancellation.Token);
         } catch (Exception error) when (error is IOException or HttpRequestException or
                                               UnauthorizedAccessException or OperationCanceledException) {

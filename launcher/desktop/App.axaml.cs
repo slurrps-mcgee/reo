@@ -50,7 +50,7 @@ public sealed partial class App : Application {
                 }
             }
             string installation = storageRoot;
-            if (AppLayout.Packaged(installation) && Updates.InstallationBusy(installation)) {
+            if (Updates.Updatable(installation) && Updates.InstallationBusy(installation)) {
                 await MessageBox.Show(null,
                     "An update is being installed. The launcher will restart when it is ready.",
                     "RE: Outbreak");

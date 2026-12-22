@@ -23,8 +23,51 @@ public record PackageFile(string Path, long Bytes, string Sha256);
 public record UpdatePlan(string Work, string Source, string Target, string Version, int ParentPid,
                          long ParentStarted);
 public static partial class Updates {
-    public const string Repository = "https://github.com/Ninjacornix/reo";
-    public const string LatestApi = "https://api.github.com/repos/Ninjacornix/reo/releases/latest";
+    // Updates come from this project's GitHub releases (tools/release/release.py UPDATE_SOURCE
+    // writes the same address into each package).
+    public const string RepositoryPath = "slurrps-mcgee/reo";
+    public const string Repository = "https://github.com/" + RepositoryPath;
+    public const string ReleasesPage = Repository + "/releases";
+    public const string LatestApi = "https://api.github.com/repos/" + RepositoryPath + "/releases/latest";
+    const string ReleaseListApi = "https://api.github.com/repos/" + RepositoryPath + "/releases?per_page=100";
+
+    // The package this launcher installs updates from: a release asset named
+    // RE-Outbreak-Enhanced-<Label>-<tag>.zip. Windows and Linux packages install
+    // automatically; macOS has none for now.
+    public record UpdatePlatform(string Id, string Label, string IdentityFile);
+    public static readonly UpdatePlatform Windows = new("win-x64", "Windows-x64", "distribution.json");
+    public static readonly UpdatePlatform Linux = new("linux-x64", "Linux-x64", "release.json");
+    public static UpdatePlatform CurrentPlatform =>
+        OperatingSystem.IsWindows() ? Windows : OperatingSystem.IsLinux() ? Linux
+                                    : new("osx-arm64", "macOS-arm64", "release.json");
+    static bool PackageAsset(string name, UpdatePlatform platform) =>
+        name.StartsWith("RE-Outbreak-", StringComparison.OrdinalIgnoreCase) &&
+        name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+        (name.Contains(platform.Label, StringComparison.OrdinalIgnoreCase) ||
+         name.Contains(platform.Id, StringComparison.OrdinalIgnoreCase));
+
+    // An installed player package that can update itself: a Windows package (distribution.json),
+    // or a Linux package whose release.json declares updateFormat 2 beside its inventory.
+    public static bool Updatable(string root) {
+        if (AppLayout.Packaged(root))
+            return true;
+        if (!File.Exists(Path.Combine(root, "package-manifest.json")))
+            return false;
+        try {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "release.json")));
+            return doc.RootElement.ValueKind == JsonValueKind.Object &&
+                   doc.RootElement.TryGetProperty("updateFormat", out var format) &&
+                   format.ValueKind == JsonValueKind.Number && format.GetInt32() == 2;
+        } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) {
+            return false;
+        }
+    }
+    // The installed package's identity: distribution.json (Windows) or release.json (Linux).
+    static string? IdentityPath(string root) {
+        if (AppLayout.Packaged(root))
+            return Path.Combine(root, "distribution.json");
+        return Updatable(root) ? Path.Combine(root, "release.json") : null;
+    }
     public const string DefaultVersion = "2.0.0";
     public const string DisplayName = "2.0.0 RC1";
     // The exact build: a release's tag (v1.0.20-rc0 shows as 1.0.20-rc0), or a developer build.
@@ -71,9 +114,8 @@ public static partial class Updates {
                    Math.Max(0, version.Revision));
     }
     public static Version InstalledVersion(string root) {
-        if (AppLayout.Packaged(root)) {
-            using var doc =
-                JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "distribution.json")));
+        if (IdentityPath(root) is { } identity) {
+            using var doc = JsonDocument.Parse(File.ReadAllText(identity));
             if (doc.RootElement.TryGetProperty("version", out var value))
                 return ParseVersion(value.GetString() ?? "");
         }
@@ -90,12 +132,14 @@ public static partial class Updates {
     DownloadUrl(Uri uri) => uri.Scheme == "https" && uri.IsDefaultPort
                             && uri.UserInfo.Length == 0 &&
                             uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) &&
-                            uri.AbsolutePath.StartsWith("/Ninjacornix/reo/releases/download/",
+                            uri.AbsolutePath.StartsWith("/" + RepositoryPath + "/releases/download/",
                                                         StringComparison.OrdinalIgnoreCase);
     static bool Hash(string? hash) => hash != null && Regex.IsMatch(hash, @"\A[0-9a-fA-F]{64}\z");
     public static LauncherRelease? ParseRelease(string json, Version installed,
                                                 bool includePrereleases = false,
-                                                string? installedTag = null) {
+                                                string? installedTag = null,
+                                                UpdatePlatform? platform = null) {
+        platform ??= CurrentPlatform;
         using var doc = JsonDocument.Parse(json);
         var r = doc.RootElement;
         if (r.GetProperty("draft").GetBoolean() ||
@@ -119,26 +163,21 @@ public static partial class Updates {
             assets.Add(new(name, url, a.GetProperty("size").GetInt64(),
                            a.TryGetProperty("digest", out var digest) ? digest.GetString() : null));
         }
-        var packages =
-            assets
-                .Where(a => a.Name.StartsWith("RE-Outbreak-", StringComparison.OrdinalIgnoreCase) &&
-                            a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                            (a.Name.Contains("Windows-x64", StringComparison.OrdinalIgnoreCase) ||
-                             a.Name.Contains("win-x64", StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-        // RE-Outbreak-Enhanced-Windows-x64-<tag>.zip since 2.0; RE-Outbreak-<tag>-Windows-x64.zip before.
+        var packages = assets.Where(a => PackageAsset(a.Name, platform)).ToList();
+        // RE-Outbreak-Enhanced-<Label>-<tag>.zip since 2.0; RE-Outbreak-<tag>-<Label>.zip before.
         var package =
-            packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-Enhanced-Windows-x64-{tag}.zip",
+            packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-Enhanced-{platform.Label}-{tag}.zip",
                                                        StringComparison.OrdinalIgnoreCase)) ??
-            packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-{tag}-Windows-x64.zip",
+            packages.FirstOrDefault(a => a.Name.Equals($"RE-Outbreak-{tag}-{platform.Label}.zip",
                                                        StringComparison.OrdinalIgnoreCase));
         if (package == null && packages.Count == 1)
             package = packages[0];
+        string system = platform.Label.Replace('-', ' ');
         if (package == null)
             throw new IOException(packages.Count == 0
-                                      ? "The latest release has no Windows x64 package yet."
-                                      : "The latest release has multiple Windows packages; name " +
-                                            "its updater asset RE-Outbreak-Enhanced-Windows-x64-<tag>.zip.");
+                                      ? $"The latest release has no {system} package yet."
+                                      : $"The latest release has multiple {system} packages; name " +
+                                            $"its updater asset RE-Outbreak-Enhanced-{platform.Label}-<tag>.zip.");
         if (package.Size <= 0 || package.Size > MaxZip)
             throw new IOException("Release package size is invalid.");
         var checksum = assets.FirstOrDefault(
@@ -156,10 +195,9 @@ public static partial class Updates {
         };
     }
     public static bool PrereleaseChannel(string root) {
-        if (!AppLayout.Packaged(root))
+        if (IdentityPath(root) is not { } identity)
             return true;
-        using var document =
-            JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "distribution.json")));
+        using var document = JsonDocument.Parse(File.ReadAllText(identity));
         return document.RootElement.TryGetProperty("prerelease", out var value) &&
                value.ValueKind == JsonValueKind.True;
     }
@@ -169,9 +207,7 @@ public static partial class Updates {
                                                      string? installedTag = null) {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        string endpoint = includePrereleases
-                              ? "https://api.github.com/repos/Ninjacornix/reo/releases?per_page=100"
-                              : LatestApi;
+        string endpoint = includePrereleases ? ReleaseListApi : LatestApi;
         using var response = await client.GetAsync(endpoint, timeout.Token).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
@@ -185,13 +221,8 @@ public static partial class Updates {
         LauncherRelease? newest = null;
         foreach (var release in releases.RootElement.EnumerateArray()) {
             // Source-only releases are not installable launcher updates.
-            if (!release.GetProperty("assets").EnumerateArray().Any(a => {
-                    string name = a.GetProperty("name").GetString() ?? "";
-                    return name.StartsWith("RE-Outbreak-", StringComparison.OrdinalIgnoreCase) &&
-                           name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                           (name.Contains("Windows-x64", StringComparison.OrdinalIgnoreCase) ||
-                            name.Contains("win-x64", StringComparison.OrdinalIgnoreCase));
-                }))
+            if (!release.GetProperty("assets").EnumerateArray().Any(
+                    a => PackageAsset(a.GetProperty("name").GetString() ?? "", CurrentPlatform)))
                 continue;
             var candidate = ParseRelease(release.GetRawText(), installed, true, installedTag);
             if (candidate != null && (newest == null || CompareReleaseTags(candidate.Tag, newest.Tag) > 0))

@@ -77,7 +77,7 @@ public static partial class Updates {
         return zip;
     }
     public static void CheckWritable(string target) {
-        if (!AppLayout.Packaged(target))
+        if (!Updatable(target))
             throw new IOException(
                 "Automatic installation is available in packaged releases, not source checkouts.");
         string probe = SafePath(target, ".reo-write-" + Guid.NewGuid().ToString("N"));
@@ -104,6 +104,41 @@ public static partial class Updates {
         using var parent = Process.GetCurrentProcess();
         return new(work, stage, Path.GetFullPath(target), release.Tag, parent.Id,
                    parent.StartTime.ToUniversalTime().Ticks);
+    }
+    // Linux replaces the files of a running program safely (the old ones stay open until the
+    // process exits), so the launcher installs the update itself, then restarts. Each file is
+    // replaced atomically; on failure the backup is restored and the launcher keeps running.
+    public static string InstallInPlace(UpdatePlan plan, CancellationToken cancel = default) {
+        if (OperatingSystem.IsWindows())
+            throw new IOException("Windows installs updates through the update helper.");
+        cancel.ThrowIfCancellationRequested();
+        if (File.Exists(Path.Combine(plan.Target, "CMakeLists.txt")) || !Updatable(plan.Target) ||
+            plan.Target.StartsWith(Path.GetFullPath(plan.Work), StringComparison.Ordinal))
+            throw new IOException("The updater cannot replace a source checkout or staging directory.");
+        if (CompareReleaseTags(plan.Version, InstalledReleaseTag(plan.Target)) <= 0)
+            throw new IOException("Update would not install a newer version.");
+        using (new FileStream(SafePath(plan.Target, ".reo-update.lock"), FileMode.OpenOrCreate,
+                              FileAccess.ReadWrite, FileShare.None))
+            UpdateWorker.InstallFiles(plan.Source, plan.Target, Path.Combine(plan.Work, "backup"),
+                                      ReleaseVersion(plan.Version));
+        File.Delete(Path.Combine(plan.Target, ".reo-update.lock"));
+        string receipt = Path.Combine(plan.Work, "result.json");
+        File.WriteAllText(receipt, JsonSerializer.Serialize(
+            new { success = true, version = plan.Version, backup = Path.Combine(plan.Work, "backup"),
+                  target = plan.Target, utc = DateTime.UtcNow }, Json));
+        return receipt;
+    }
+    // The updated launcher, started to wait until this one has exited.
+    public static void Restart(UpdatePlan plan, string receipt) {
+        var start = new ProcessStartInfo(Path.Combine(plan.Target, "Outbreak.Launcher")) {
+            UseShellExecute = false, WorkingDirectory = plan.Target
+        };
+        foreach (string arg in new[] { "--wait-for-launcher-exit", plan.ParentPid.ToString(),
+                                       plan.ParentStarted.ToString(), "--update-complete", receipt,
+                                       "--data-home", Settings.Home })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start) ??
+                            throw new IOException("The updated launcher could not start. Open it again.");
     }
     public static bool InstallationBusy(string target) {
         string path = Path.Combine(target, ".reo-update.lock");
