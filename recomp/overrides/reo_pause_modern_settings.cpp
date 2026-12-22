@@ -51,6 +51,7 @@ constexpr uint32_t OverlayBase = 0x570000, OverlayMagic = 0x336F574Du, InRoomOve
 constexpr uint32_t DrawEntry = 0x6EBA50, TickEntry = 0x6ECDE0, DrawText = 0x1B56A0, CursorSound = 0x1B8820;
 constexpr uint32_t Screen = 0x755EC0;  // +0 phase, +1 cursor, +2 sub-dialog, +4 gameplay UI type
 constexpr uint32_t PadA = 0x324210, PadB = 0x324228, Actions = 0x4BAE90, FontState = 0x234768;
+constexpr uint16_t CloseButton = 0x4000;  // in PadA: Select closes PAUSE
 constexpr uint32_t RowPositions = 0x733A90, RowLabels = 0x733AB0, FirstLabel = 0x7426F0;
 constexpr uint8_t ScreenAdjustY = 7, DefaultSetting = 8, NoRow = 0xC, PauseScreen = 4;
 constexpr uint32_t ValuePositions = 0x733AD0;  // 16 (x, y): 0-5 controller, 8-15 sound to screen
@@ -242,10 +243,12 @@ void draw(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
     text(rdram, ctx, runtime, DrawEntry, RowX, RowY, selected.load() ? Green : Grey, "MODERN SETTINGS");
 }
 
-// The game's tick with no buttons this frame (the new row is selected or was just left).
+// The game's tick with no buttons this frame (the new row is selected or was just left), except
+// the close button (324210 bit 4000, Select), which the game checks before the cursor and which
+// closes PAUSE from any row.
 void tickWithoutInput(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
     const uint16_t a = half(rdram, PadA), b = half(rdram, PadB), act = half(rdram, Actions);
-    putHalf(rdram, PadA, 0); putHalf(rdram, PadB, 0); putHalf(rdram, Actions, 0);
+    putHalf(rdram, PadA, a & CloseButton); putHalf(rdram, PadB, 0); putHalf(rdram, Actions, 0);
     try {
         o2_006ECDE0_0x6ecde0(rdram, ctx, runtime);
     } catch (...) {
@@ -266,6 +269,11 @@ void tick(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
     }
     const uint16_t pad = uint16_t(half(rdram, PadA) | half(rdram, PadB));
     const bool up = pad & 1, down = pad & 2, confirm = half(rdram, Actions) & 0x20;
+    if (half(rdram, PadA) & CloseButton) {  // Select closes PAUSE, whatever row is selected
+        if (selected.load()) tickWithoutInput(rdram, ctx, runtime);
+        else o2_006ECDE0_0x6ecde0(rdram, ctx, runtime);
+        return;
+    }
     const auto sound = [&] {
         if (ctx->pc == back) call(rdram, ctx, runtime, sub_001B8820_0x1b8820, CursorSound, TickEntry);
     };

@@ -670,7 +670,8 @@ the panel was drawn by the presenter in a monospace font that did not look like 
   green selected, grey otherwise). The tick hook on `6ECDE0` makes the row one more cursor stop
   between SCREEN ADJUST (cursor 7) and DEFAULT SETTING (8): while it is selected the game's tick
   runs without input, up and down leave it with the game's cursor sound (`1B8820`), and A calls
-  `modern_settings::request_open()`. The quit question passes through untouched.
+  `modern_settings::request_open()`. Select (`324210` bit `4000`, which the game checks before
+  the cursor) still closes PAUSE from the new row. The quit question passes through untouched.
 - While the panel is open (A on the row, or RB) the draw hook draws a page instead of the PAUSE
   list: the PAUSE window without its button icons (as the quit question draws it), the title,
   13 lines of sections and rows 24 apart that scroll with MORE marks, and the hint, all with
@@ -689,7 +690,8 @@ the panel was drawn by the presenter in a monospace font that did not look like 
   SCREEN ADJUST's Y reaches it, and up and down leave it to SCREEN ADJUST and DEFAULT SETTING.
 - A opens the page with the PAUSE plate; down scrolls (MORE at the top and bottom), right
   changes Distance (170 → 180), B returns to the PAUSE list with MODERN SETTINGS still
-  selected, and Select resumes play. RB opens the same page.
+  selected, and Select resumes play, also with MODERN SETTINGS selected (a first build opened the
+  page there instead). RB opens the same page.
 - Third and Fixed camera: Fixed shows only the rows that apply, with "Fixed camera uses
   Original" at the end.
 - QUIT GAME still asks its question, without the new row.
