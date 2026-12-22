@@ -166,6 +166,13 @@ internal static class HeadlessChecks {
             Check(window.settings.ControlLayout==name,"The Control layout is not saved: "+name);
             Check(Control<StackPanel>("ControlGuideButtons").Children.Count==ControlLayout.Buttons(name).Count&&
                   Control<StackPanel>("ControlGuideSpecials").Children.Count==8,"The Button map guide is incomplete: "+name);
+            Check((Control<TextBlock>("ControlLayoutHint").Text??"").StartsWith(title+":"),"The Control layout hint does not follow the layout: "+name);
+            Check((Control<TextBlock>("KeyboardMovementNote").Text??"").Contains(name=="hybrid"?"on screen":"tank"),"The keyboard movement note does not follow the layout: "+name);
+            var upBinding=window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b=>b.Tag as string=="Up");
+            var upTip=upBinding==null?"":ToolTip.GetTip(upBinding) as string??"";
+            Check(upTip.Contains(name=="hybrid"?"on screen":"tank"),"The D-pad binding does not say what it does: "+name+" ("+upTip+")");
+            if(name=="hybrid"){Control<Control>("ControlLayoutPicker").BringIntoView();Dispatcher.UIThread.RunJobs();
+                using var top=window.CaptureRenderedFrame();top!.Save(Path.Combine(output,"Controller-hybrid.png"));}
             Control<Control>("ControlGuidePanel").BringIntoView();Dispatcher.UIThread.RunJobs();
             using var guide=window.CaptureRenderedFrame();guide!.Save(Path.Combine(output,"Controller-guide-"+name+".png"));
         }

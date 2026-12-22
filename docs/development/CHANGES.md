@@ -797,12 +797,15 @@ and the character goes that way on screen.
   passes the remembered angle in +0xF9A, calls the original and restores the stick angle; past
   35° it clears the hold. Off when `REO_NATIVE_ANALOG` takes the function.
 - Launcher: `ControlLayout.Hybrid`, `HybridSummary`, the Hybrid Button map guide, the third picker
-  item, the Fixed camera hint; `REO_CONTROL_LAYOUT=hybrid`.
+  item, the Fixed camera hint; `REO_CONTROL_LAYOUT=hybrid`. On the Button map, each binding's
+  tooltip says what that PS2 button does in the chosen layout (`ControlLayout.ButtonAction`; for
+  the keyboard only Hybrid's movement keys differ), the keyboard note follows the layout, and the
+  hints point to How to play below the bindings.
 
 **Checked:**
 - layout check 119 (14 new: D-pad push, stick priority, calls, aim, R3, LB, sprint, settings
-  text, panel cycle); cross-tests 2139; headless check 365 (the picker lists three layouts, each
-  saves and shows its guide); `check_reference.py`.
+  text, panel cycle); cross-tests 2143; headless check 374 (the picker lists three layouts; each
+  saves and shows its hint, guide, keyboard note and D-pad tooltip); `check_reference.py`.
 - Runtime, Fixed camera, Kevin: the D-pad in Original turned in place (yaw −113 → 131 → 71 with
   no movement) then walked forward; in Hybrid each D-pad direction walked toward that screen
   direction at once (right, up, left, down: 47 units per half second each, no turning in place).

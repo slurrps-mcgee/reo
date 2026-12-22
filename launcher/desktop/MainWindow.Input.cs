@@ -166,6 +166,7 @@ public partial class MainWindow {
                                        Tag = action.Id, Padding = new Thickness(12, 7, 12, 7) };
             AutomationProperties.SetName(binding, action.Label + " binding");
             AutomationProperties.SetHelpText(binding, "Activate to remap this PS2 control.");
+            ToolTip.SetTip(binding, BindingTip(action.Id, action.Label, binding.Content as string ?? ""));
             binding.Click += StartBinding;
             bindingButtons[action.Id] = binding;
             Grid.SetColumn(binding, 1);
@@ -317,7 +318,7 @@ public partial class MainWindow {
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         content.Children.Add(value); bindingValues[id] = value;
         var button = new Button { Tag = id, Content = content, Style = (Style)FindResource("ControllerBindingButton"),
-            ToolTip = label + ": " + value.Text, Padding = new Thickness(8, 4, 8, 4),
+            ToolTip = BindingTip(id, label, value.Text), Padding = new Thickness(8, 4, 8, 4),
             HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 48 };
         AutomationProperties.SetName(button, label + " binding");
         AutomationProperties.SetHelpText(button, "Current input: " + value.Text + ". Activate to remap, or open the context menu to clear this binding.");

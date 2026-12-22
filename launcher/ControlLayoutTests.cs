@@ -26,6 +26,19 @@ internal static class ControlLayoutTests {
         check(ControlLayout.Buttons("hybrid").Any(r => r.Button.Contains("D-pad") && r.Action.Contains("screen")) &&
               ControlLayout.Buttons("hybrid").Any(r => r.Button == "Right stick" && r.Action.Contains("Calls")),
               "Hybrid guide: the D-pad moves by screen direction, the right stick calls");
+        // The Button map's bindings show what each PS2 button does in the chosen layout.
+        check(InputMapping.Actions.All(a => ControlLayout.ButtonAction("hybrid", a.Id) != null) &&
+              InputMapping.Actions.All(a => ControlLayout.ButtonAction("modern", a.Id) != null),
+              "every Button map binding has a Modern and a Hybrid action");
+        check(ControlLayout.ButtonAction("hybrid", "Up")!.Contains("on screen") &&
+              ControlLayout.ButtonAction("modern", "Up")!.Contains("Calls") &&
+              ControlLayout.ButtonAction("original", "Up")!.Contains("tank"), "the D-pad's action follows the layout");
+        check(ControlLayout.ButtonAction("hybrid", "R3")!.Contains("Wait") && ControlLayout.ButtonAction("hybrid", "L2")!.Contains("aim") &&
+              ControlLayout.ButtonAction("hybrid", "Cross")!.Contains("Interact"), "Hybrid: R3 Wait, LT aim, A interact");
+        check(ControlLayout.ButtonAction("hybrid", "Up", keyboard: true)!.Contains("on screen") &&
+              ControlLayout.ButtonAction("hybrid", "Cross", keyboard: true)!.StartsWith("Action") &&
+              ControlLayout.ButtonAction("modern", "Up", keyboard: true)!.Contains("tank"),
+              "keyboard: only Hybrid's movement keys change");
         var saved = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
         check(saved.ControlLayout == ControlLayout.Modern && !saved.SprintToggle, "layout and sprint survive saving");
         // The Button map guide (ControlLayout.Buttons / Moves / Specials).

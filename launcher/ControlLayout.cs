@@ -32,14 +32,14 @@ public static class ControlLayout {
         "A interact · B cancel · X reload · Y items · Start map · Back options (hold: ad-lib) · L3 sprint · R3 camera · D-pad calls. " +
         "Applies with the third and first person camera; the fixed camera plays with the Original controls (Hybrid brings " +
         "these buttons to it). Keyboard keys keep " +
-        "their own bindings. Every button is explained on the Button map tab.";
+        "their own bindings. Every button is explained under How to play on the Button map tab, below the bindings.";
     public const string HybridSummary =
         "Hybrid: Modern's buttons with the fixed camera too · the left stick and D-pad move toward the direction you push " +
         "on screen, no tank turns, and you keep walking the same way through a camera cut until you let go or push another " +
         "way · right stick calls · R3 Wait. With the third and first person camera it is the same as Modern. Keyboard keys " +
-        "keep their own bindings (the movement keys also move by screen direction). Every button is explained on the Button map tab.";
+        "keep their own bindings (the movement keys also move by screen direction). Every button is explained under How to play on the Button map tab, below the bindings.";
     public const string OriginalSummary =
-        "Original: the PS2 buttons as mapped on the Button map tab, where every button is explained.";
+        "Original: the PS2 buttons as mapped on the Button map tab; every button is explained under How to play, below the bindings.";
 
     // The guide on the Button map tab: what each button does, how to do every move, and each
     // character's special action, for the chosen layout. Original names the PS2 button and, in
@@ -54,6 +54,25 @@ public static class ControlLayout {
     public static IReadOnlyList<GuideRow> Moves(string layout) =>
         Resolved(layout) == Hybrid ? HybridMoves : Moves(Resolved(layout) == Modern);
     public static IReadOnlyList<GuideRow> Specials(string layout) => Specials(UsesModernButtons(layout));
+
+    // What a PS2 button on the Button map (InputMapping.Actions id) does in a layout, from its guide
+    // row; null when the layout gives it no row of its own. The Modern and Hybrid guides name the
+    // controller button in that position (Cross is A, L1 LB...). Keyboard keys are not translated
+    // by Modern, so for the keyboard only Hybrid's movement keys differ from Original.
+    public static string? ButtonAction(string layout, string id, bool keyboard = false) {
+        layout = Resolved(layout);
+        bool dpad = id is "Up" or "Down" or "Left" or "Right";
+        if (keyboard && layout == Hybrid && dpad)
+            return "Move toward the direction you press on screen, with the Fixed camera (no tank turns)";
+        if (keyboard) layout = Original;
+        string name = dpad ? "D-pad" : layout == Original ? id : id switch {
+            "Cross" => "A", "Circle" => "B", "Square" => "X", "Triangle" => "Y", "L1" => "LB", "R1" => "RB",
+            "L2" => "LT", "R2" => "RT", "Select" => "Back", _ => id };
+        static string Bare(string part) { int at = part.IndexOf(" ("); return (at < 0 ? part : part[..at]).Trim(); }
+        return Buttons(layout).FirstOrDefault(r => r.Button.Split(" / ").Any(part => Bare(part) == name))?.Action;
+    }
+    public static string Name(string layout) =>
+        Resolved(layout) == Hybrid ? "Hybrid" : Resolved(layout) == Modern ? "Modern" : "Original";
 
     static readonly GuideRow[] OriginalButtons = {
         new("Left stick / D-pad", "Move (tank controls: up walks forward, left and right turn); moves the cursor in menus"),

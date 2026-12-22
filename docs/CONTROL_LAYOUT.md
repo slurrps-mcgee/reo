@@ -31,7 +31,9 @@ L2/R2.
 
 **Controls > Button map** explains, under the bindings, what each button does, how to do every
 move and each character's special action. It shows the layout chosen in **Control layout** and
-switches as soon as you change it. The in-game **MODERN SETTINGS** page (PAUSE) cycles Control
+switches as soon as you change it. Hovering a binding on the controller picture shows what that
+button does in the chosen layout, and with Hybrid the keyboard note says the movement keys move by
+screen direction. The in-game **MODERN SETTINGS** page (PAUSE) cycles Control
 layout through Original, Modern and Hybrid.
 
 ## Original layout

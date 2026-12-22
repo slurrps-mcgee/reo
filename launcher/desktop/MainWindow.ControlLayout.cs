@@ -21,7 +21,27 @@ public partial class MainWindow {
         SprintPicker.IsEnabled = ControlLayout.UsesModernButtons(layout);
         ControlLayoutHint.Text = layout == ControlLayout.Hybrid ? ControlLayout.HybridSummary
                                : layout == ControlLayout.Modern ? ControlLayout.ModernSummary : ControlLayout.OriginalSummary;
+        KeyboardMovementNote.Text = (layout == ControlLayout.Hybrid
+            ? "With Hybrid and the Fixed camera, the D-pad keys move toward the direction you press on screen (no tank turns). "
+            : "D-pad keys use tank controls. ") + "Assigning a key clears its previous keyboard binding.";
         BuildControlGuide(layout);
+        RefreshBindingTips();
+    }
+
+    // Button map: hovering a binding shows what that button does in the chosen layout.
+    string BindingTip(string id, string label, string source) {
+        string layout = SelectedControlLayout();
+        string? action = ControlLayout.ButtonAction(layout, id, controller.SelectedDevice.Kind == "keyboard");
+        return label + ": " + source + (action == null ? "" : "\n" + ControlLayout.Name(layout) + ": " + action);
+    }
+
+    void RefreshBindingTips() {
+        foreach (var (id, button) in bindingButtons) {
+            var label = InputMapping.Actions.FirstOrDefault(a => a.Id == id).Label ??
+                        InputMapping.Camera.FirstOrDefault(a => a.Id == id).Label ?? id;
+            string source = bindingValues.TryGetValue(id, out var value) ? value.Text ?? "" : button.Content as string ?? "";
+            ToolTip.SetTip(button, BindingTip(id, label, source));
+        }
     }
 
     // Button map tab: what each button does in the chosen layout, how to do every move, and each
