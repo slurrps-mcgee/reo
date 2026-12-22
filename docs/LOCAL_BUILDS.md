@@ -20,8 +20,9 @@ workflow.
 ## What happens on Build game
 
 1. The launcher checks the chosen ISO and imports its game data.
-2. It unpacks the game source once into `data/src/<first 16 hex digits of its SHA-256>`;
-   a partial unpack is never used, and a new release unpacks beside the old one.
+2. It unpacks the game source once into the data folder, named by the archive's SHA-256
+   (`data/src/<8 hex digits>` on Windows, kept short; `data/game-source/<16>` on Linux).
+   A partial unpack is never used, and a new release unpacks beside the old one.
 3. It runs the platform's build script with `--iso`. On Windows the launcher first
    provides the official embeddable Python 3.12 (players have no Python); the script then
    downloads the pinned LLVM/MinGW UCRT compiler, CMake, Ninja, MinGit and glslang from

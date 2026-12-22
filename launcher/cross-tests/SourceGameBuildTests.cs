@@ -10,7 +10,7 @@ internal static class SourceGameBuildTests {
         string root = Path.Combine(Path.GetTempPath(), "reo-linux-build-" + Guid.NewGuid().ToString("N"));
         try {
             check(!SourceGameBuild.Available(root, "file1"), "Linux build: unavailable without tools/linux/build.py");
-            Directory.CreateDirectory(Path.Combine(root, "tools", "linux"));
+            Directory.CreateDirectory(Path.GetDirectoryName(SourceGameBuild.Script(root))!);
             File.WriteAllText(SourceGameBuild.Script(root), "");
             check(SourceGameBuild.Available(root, "file1") == OperatingSystem.IsLinux(), "Linux build: File #1 builds from a Linux checkout");
             check(!SourceGameBuild.Available(root, "file2"), "Linux build: File #2 has no Linux build script yet");
