@@ -60,7 +60,10 @@ jobs:
       - name: Test local build tools
         run: python -m unittest discover -s tools/local_build -p 'test_*.py' -v 2>&1 | tee build-ninja/ci/source-reports/local-build.log
       - name: Test release options and publication guards
-        run: python -B -m unittest discover -s tools/release -p 'test_*.py' -v
+        # squashfs-tools: the AppImage tests build and check a real image.
+        run: |
+          sudo apt-get update && sudo apt-get install -y squashfs-tools
+          python -B -m unittest discover -s tools/release -p 'test_*.py' -v
       - name: Test asset tools with synthetic inputs
         run: python -m unittest discover -s tools/assets -p 'test_*.py' -v 2>&1 | tee build-ninja/ci/source-reports/assets.log
       - name: Test unlock-only progression during gameplay
@@ -156,7 +159,7 @@ jobs:
       - name: Controller bridge and headless UI dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libfontconfig1 libegl1 libxkbcommon0
+          sudo apt-get install -y libsdl2-dev libfontconfig1 libegl1 libxkbcommon0 squashfs-tools
       - name: Verify the launcher reference contract
         run: python tools/launcher/check_reference.py
       - name: Launcher shared tests
@@ -167,13 +170,24 @@ jobs:
           dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r linux-x64 --self-contained true \
             -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true \
             /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
-          c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
-            $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
+          # The bridge is built on Ubuntu 22.04 (glibc 2.35), so the package and the AppImage run
+          # on that and every newer Linux (RecompLauncher's portable-build rule).
+          docker run --rm -v "$PWD:/src:ro" -v "$out:/out" -w /src ubuntu:22.04 bash -euc '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends g++ libsdl2-dev >/dev/null
+            c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
+              $(sdl2-config --cflags --libs) -o /out/libReo.Platform.so
+            chown '"$(id -u):$(id -g)"' /out/libReo.Platform.so'
+          newest=$(objdump -T "$out/libReo.Platform.so" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "libReo.Platform.so needs $newest"
+          [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ] ||
+            { echo "::error::libReo.Platform.so needs a glibc newer than 2.35 ($newest)"; exit 1; }
       - name: Package the launcher with the game source
         # The release packager, as a validate-only prerelease named after this commit's version.
         run: |
           version=$(sed -n 's/.*DefaultVersion = "\([0-9.]*\)".*/\1/p' launcher/Updates.cs)
           echo "PACKAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x64-v$version-ci.zip" >> "$GITHUB_ENV"
+          echo "APPIMAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x86_64-v$version-ci.AppImage" >> "$GITHUB_ENV"
           env GITHUB_EVENT_NAME=workflow_dispatch RELEASE_TAG="v$version-ci" PRERELEASE=true PUBLISH=false \
             python -B tools/release/release.py package --platform linux-x64 \
               --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/ci/linux
@@ -183,6 +197,29 @@ jobs:
           unzip -q "$work"/RE-Outbreak-Enhanced-Linux-x64-*.zip -d "$work/package"
           package=$(echo "$work"/package/RE-Outbreak-Enhanced-Linux-x64-*)
           "$package/Outbreak.Launcher" --headless-check "$PWD/$work/report" | tee "$work/ui.log"
+      - name: Build the AppImage for RecompLauncher
+        # The runtime is AppImage's pinned type-2 release; release.py checks its SHA-256.
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          version=$(sed -n 's/.*DefaultVersion = "\([0-9.]*\)".*/\1/p' launcher/Updates.cs)
+          env GITHUB_EVENT_NAME=workflow_dispatch RELEASE_TAG="v$version-ci" PRERELEASE=true PUBLISH=false \
+            python -B tools/release/release.py appimage --work build-ninja/ci/linux --runtime "$RUNNER_TEMP/runtime-x86_64"
+      - name: Test the AppImage the way RecompLauncher runs it
+        # RecompLauncher unpacks the AppImage and starts AppRun with APPDIR set, APPIMAGE unset.
+        run: |
+          work=build-ninja/ci/linux
+          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x86_64-*.AppImage)
+          (cd "$work" && "$image" --appimage-extract >/dev/null)
+          app="$PWD/$work/squashfs-root"
+          env -u APPIMAGE APPDIR="$app" "$app/AppRun" --headless-check "$PWD/$work/appimage-report" | tee "$work/appimage.log"
+          set +e
+          env -u APPIMAGE APPDIR="$app" RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$RUNNER_TEMP/recompdata" \
+            "$app/AppRun" --prepare > "$work/prepare.log" 2>&1
+          code=$?
+          set -e
+          cat "$work/prepare.log"
+          [ "$code" = 2 ] && grep -q '^wrong-input game ' "$work/prepare.log" ||
+            { echo "::error::--prepare without a disc did not ask for it (exit $code)"; exit 1; }
       - name: Upload Linux reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -191,12 +228,22 @@ jobs:
           path: |
             build-ninja/ci/linux/report/
             build-ninja/ci/linux/ui.log
+            build-ninja/ci/linux/appimage-report/
+            build-ninja/ci/linux/appimage.log
+            build-ninja/ci/linux/prepare.log
           retention-days: 7
           if-no-files-found: warn
       - name: Upload the Linux package (one zip, not zipped again)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ env.PACKAGE }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload the AppImage (to try in RecompLauncher)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.APPIMAGE }}
           archive: false
           retention-days: 7
           if-no-files-found: error

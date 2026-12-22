@@ -36,6 +36,8 @@ public static class Storage {
             return path;
         }
         if (!string.IsNullOrWhiteSpace(requested)) return Validate(requested);
+        // Under RecompLauncher its {data} folder wins over a storage folder chosen earlier.
+        if (PlatformPaths.RecompLauncherData is { } managed) return Validate(managed);
         string file = LocatorPath(root);
         if (!File.Exists(file)) return DefaultHome(root);
         var value = JsonSerializer.Deserialize<Locator>(File.ReadAllText(file), Json) ??

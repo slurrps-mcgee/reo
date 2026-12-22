@@ -97,15 +97,19 @@ a dry run that packages and checks but creates nothing.
 
 | Input | Meaning |
 | --- | --- |
-| `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
+| `tag` | Version, such as `v2.0.0-alpha.1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
-| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit and validation limits. |
+
+The release notes are always the `PATCH_NOTES.md` section whose heading starts with the tag
+(`## v2.0.0-alpha.1 (testing prerelease)`), the same text the launcher's Patch notes window
+shows. CI appends the source commit and validation limits. There is no notes box: a tag with no
+section stops the run at its first step, before anything is built.
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from
 the default branch; run from the default branch, or create the tag yourself first
-(`git tag v2.0.0-rc1 <commit>` and push it). A pushed tag starts nothing; the publish run
+(`git tag v2.0.0-alpha.1 <commit>` and push it). A pushed tag starts nothing; the publish run
 accepts an existing tag that names the selected commit.
 
 ### Common rules
@@ -150,6 +154,16 @@ examples and release tooling. `release.json` names the tag, commit and the archi
 SHA-256, and marks the launcher root; the launcher unpacks the archive into its data folder
 when the player builds. No `distribution.json` is included. Each job
 unzips its package and runs the launcher's headless UI check from it.
+
+The controller bridge `libReo.Platform.so` is compiled in an `ubuntu:22.04` container (glibc
+2.35), and the job fails if it needs a newer glibc. `package-linux` then builds
+`RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage` for [RecompLauncher](RECOMPLAUNCHER.md)
+(`release.py appimage`: the zip's files in `usr/bin`, on AppImage's type-2 runtime pinned by
+SHA-256). It unpacks the AppImage, runs its `AppRun` with the headless UI check, and runs
+`--prepare` without a disc, which must answer `wrong-input` with exit code 2. `assemble`
+installs `squashfs-tools` and `attach` checks the AppImage again (runtime, files, manifest)
+before it joins the release. **Linux validation** builds and tests the AppImage the same way
+and uploads it, so a pull request's AppImage can be tried in RecompLauncher.
 
 **The macOS release job is commented out for now**: it waited a long time for GitHub's
 macOS arm64 runners (GitHub reports capacity constraints) and timed out. To turn it on,

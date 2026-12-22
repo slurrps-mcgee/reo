@@ -35,7 +35,14 @@ repository checkout:
 - `libReo.Platform.so`, its controller bridge
 - `game-source.zip`, the game source for that release, which the launcher compiles
 - `release.json`, the release identity (and the checksum of `game-source.zip`)
+- `recomplauncher.json`, for [RecompLauncher](RECOMPLAUNCHER.md)
 - the licence notices and `PATCH_NOTES.md`
+
+Each release also has `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage`, with the same files.
+It is the file [RecompLauncher](RECOMPLAUNCHER.md) installs. Started directly it works too
+(`chmod +x`, then run it), but Check for updates then opens the Releases page, because an
+AppImage cannot replace its own files. The launcher and its controller bridge need glibc 2.35 or
+newer (Ubuntu 22.04, Debian 12 and later).
 
 **Check for updates** installs newer releases from the launcher: it downloads
 `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`, verifies it against its SHA-256 and

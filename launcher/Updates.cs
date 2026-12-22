@@ -49,6 +49,10 @@ public static partial class Updates {
     // An installed player package that can update itself: a Windows package (distribution.json),
     // or a Linux package whose release.json declares updateFormat 2 beside its inventory.
     public static bool Updatable(string root) {
+        // An AppImage run directly is a read-only mount (the runtime sets APPIMAGE): a new
+        // version is a new AppImage download. RecompLauncher unpacks it and never sets APPIMAGE.
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))
+            return false;
         if (AppLayout.Packaged(root))
             return true;
         if (!File.Exists(Path.Combine(root, "package-manifest.json")))

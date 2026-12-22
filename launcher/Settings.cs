@@ -32,6 +32,9 @@ public sealed partial class Settings {
     // Game options > Start at the main menu. Off by default: the startup logos, intro movie and
     // title screen play unless the player opts out. Saved settings keep their own value.
     public bool SkipIntro { get; set; }
+    // The "?" setup guide has opened by itself once (MainWindow.SetupGuide.cs). It opens on a
+    // first start only: not for players who already chose a disc with an older launcher.
+    public bool SetupGuideSeen { get; set; }
     public string AspectRatio { get; set; } = "4:3";
     // Widen the game camera to the selected ratio instead of stretching the 4:3 view.
     public bool WidescreenCamera { get; set; }

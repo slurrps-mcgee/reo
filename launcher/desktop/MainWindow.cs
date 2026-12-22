@@ -553,6 +553,7 @@ public partial class MainWindow : Window {
         }
         if (args.Contains("--preview-artwork-download"))
             _ = DownloadArtworkAsync();
+        OpenSetupGuideOnFirstStart();
         if (settings.ResolvedCoopMode == "host" && args.Length == 0)
             await StartHosting();
         int play = Array.IndexOf(args, "--play");
@@ -594,6 +595,15 @@ public partial class MainWindow : Window {
                 return;
             }
             settings.SelectedGame = gameId;
+            RefreshGameUi();
+        }
+        // RecompLauncher passes the player's disc on every Play (--game=<iso>), so a disc that was
+        // moved and picked again is used from its new place: Launch imports it again if needed.
+        if (RecompLauncherSetup.GameArgument(args) is { } disc && File.Exists(disc) && !settings.UsesGamePak() &&
+            !string.Equals(Path.GetFullPath(disc), settings.GetIso(), OperatingSystem.IsWindows()
+                               ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) {
+            settings.SetFile("iso", Path.GetFullPath(disc));
+            settings.Save();
             RefreshGameUi();
         }
         if (!settings.FilesPresent(root)) {

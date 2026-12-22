@@ -1,21 +1,43 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "RE: Outbreak",
-  "repo": "Ninjacornix/reo",
+  "name": "RE: Outbreak Enhanced",
+  "repo": "slurrps-mcgee/reo",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Resident Evil Outbreak (File #1) disc image (.iso) of the USA release, v2.00, serial SLUS-20765.",
+      "help": "The game is built once from your disc and keeps reading it while you play, so leave the file where it is.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLUS_207.65", "ids": ["SLUS-20765"] }
+    }
+  ],
   "start": {
-    "program": ["Outbreak.Launcher.exe"]
+    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x86_64.AppImage", "Outbreak.Launcher"],
+    "args": ["--play", "file1", "--game={input:game}"]
   },
-  "saves": ["{install}/data/memory-cards"],
+  "prepare": {
+    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x86_64.AppImage", "Outbreak.Launcher"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Building the game from your disc",
+    "done": ["{data}/recomplauncher-ready.json"]
+  },
+  "saves": ["{data}/memory-cards"],
   "folders": {
-    "logs": [{ "path": "{install}/data/sessions" }],
-    "cards": [{ "path": "{install}/data/memory-cards" }]
+    "logs": [{ "path": "{data}/sessions" }],
+    "cards": [{ "path": "{data}/memory-cards" }],
+    "mods": [{ "path": "{data}/mods" }],
+    "texture-packs": [{ "path": "{data}/texture-packs" }]
   },
   "actions": [
     { "id": "logs", "label": "Open Session Logs", "open": "logs" },
-    { "id": "cards", "label": "Open Memory Cards Folder", "open": "cards" }
+    { "id": "cards", "label": "Open Memory Cards Folder", "open": "cards" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" },
+    { "id": "texture-packs", "label": "Open Texture Packs Folder", "open": "texture-packs" }
   ],
   "system": {
-    "windows": { "version": "10" }
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" },
+    "notes": "Needs a Vulkan graphics driver and about 10 GB of free disk space for the one-time build. The game keeps reading your ISO while you play, so leave it where it is.\nWindows: the build downloads its own tools the first time; nothing needs installing.\nLinux: install the build packages first (git, cmake, ninja, python3, clang, glslang, spirv-tools and the Vulkan, X11, GL and SDL2 development packages); REQUIREMENTS.md has the commands. File #2 is not available here yet."
   }
 }

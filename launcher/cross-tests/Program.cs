@@ -40,6 +40,7 @@ if(args.Contains("--windows-services-check"))try{await WindowsServiceChecks.Run(
 try{await PlatformServicesTests.Run(Check);}catch(Exception e){failures.Add("PlatformServices: "+e);}
 if(OperatingSystem.IsWindows())try{UpdateTests.Run(Check);}catch(Exception e){failures.Add("Updates: "+e);}
 try{LinuxUpdateTests.Run(Check);}catch(Exception e){failures.Add("LinuxUpdates: "+e);}
+try{RecompLauncherTests.Run(Check,root);}catch(Exception e){failures.Add("RecompLauncher: "+e);}
 try{KeyboardInputTests.Run(Check);}catch(Exception e){failures.Add("KeyboardInput: "+e);}
 try{ControlLayoutTests.Run(Check);}catch(Exception e){failures.Add("ControlLayout: "+e);}
 try{await OnlineUnlockTests.Run(Check);}catch(Exception e){failures.Add("OnlineUnlocks: "+e);}

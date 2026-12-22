@@ -1,14 +1,14 @@
 # RE: Outbreak patch notes
 
 What is new in each version. The complete technical history is in CHANGELOG.md on the
-project's GitHub page.
+project's GitHub page. Each release's notes on GitHub are its section here.
 
-## v2.0.0-rc1 (testing prerelease)
+## v2.0.0-alpha.1 (testing prerelease)
 
 Version 2.0 brings a native Linux version, a new Modern control layout, third-person and
 first-person cameras, an optional HUD, HD texture packs and 4K output. Every download now
-compiles the game from your own disc on your computer. This is a testing prerelease:
-report problems on the issue tracker.
+compiles the game from your own disc on your computer, and RecompLauncher can install it for
+you. This is a testing prerelease: report problems on the issue tracker.
 
 ### New platforms
 
@@ -17,6 +17,9 @@ report problems on the issue tracker.
 - Windows now builds the game from source too: Build game downloads the pinned build tools once and compiles File #1 on your computer. The Windows download no longer carries a prebuilt game kit.
 - No package contains game files: each holds the launcher and the game source, and compiles the game from your own disc.
 - Rebuild game (Play) compiles the game again from your disc, for example after an update or a build that went wrong.
+- Install with RecompLauncher (Windows and Linux): pick your File #1 ISO in its Easy Setup and press Set Up. It builds the game the same way, then Play opens the launcher and starts File #1. RecompLauncher handles updates and keeps your saves, settings and the built game in its own data folder.
+- Linux releases also include an AppImage (RE-Outbreak-Enhanced-Linux-x86_64-<version>.AppImage), the file RecompLauncher installs on Linux. It works when started directly too; Check for updates then opens the release page.
+- The Linux launcher runs on Ubuntu 22.04, Debian 12 and newer.
 - macOS is not part of this prerelease: GitHub's Mac build machines were not available. It returns in a later version.
 
 ### Controls
@@ -24,6 +27,7 @@ report problems on the issue tracker.
 - New Control layout choice (Controls): Original or Modern. Modern: LT aims, RT fires (alone, a quick attack), A interacts, B cancels, X reloads, Y opens the status screen, Start the map, Back the PAUSE options menu (hold it for an ad-lib line), LB switches target or changes the call set, L3 sprints and the D-pad makes calls.
 - Modern: RB is the forward stance (the original R2), LT + B (or RB + B) is each character's special action, an LB tap is the Wait call, and left stick back + B is the quick turn.
 - Modern: sprint no longer sets off special actions such as Mark's guard or Jim's play dead, and aiming ends a toggled sprint.
+- Modern: Kevin's Pot-Shot is only on RB (the forward stance), as the controls guide says; an LT aim no longer charges it.
 - Quick shot: RT alone fires as soon as the weapon is raised.
 - Controls guide: Controls > Button map explains what each button does, how to do every move and each character's special action, for the layout you chose.
 - The Modern layout also works with the keyboard; keys keep their bindings. Title screens and menus keep the original buttons.
@@ -36,6 +40,10 @@ report problems on the issue tracker.
 - Third person: an over-the-shoulder view with mouse and right-stick look, camera-relative movement, a crosshair, shoulder, height, distance and field-of-view settings, and a camera that follows the character. R3 puts the camera behind you; hold R3 to switch between third and first person.
 - First person: the camera sits at the head and the hands and gun stay in the lower right. First person is experimental.
 - Aiming glides in and out instead of cutting, and the camera stays inside rooms.
+- The gun points at the crosshair while you aim (third and first person), between and beyond the game's three arm poses; in first person the hands raise and lower with the camera and stay in the lower right.
+- Aiming no longer stutters: the gun no longer jumps when the crosshair crosses a near edge, a close wall no longer raises the arm into view, and the arm no longer flickers between two poses.
+- The camera stops at 40° up and down while aiming (50° up and 45° down in first person), so it no longer looks into your character; it eases back when an aim starts past the limit.
+- The crosshair stays at the exact centre of the screen and never shows with the Fixed camera.
 - Auto aim (Game options, on by default): LT aims at the targeted enemy and the camera turns onto it; LB switches to the next enemy.
 - The Fixed camera always plays with the Original controls.
 
@@ -70,6 +78,7 @@ report problems on the issue tracker.
 ### Launcher
 
 - Patch notes: this window.
+- Setup guide: the ? button beside Patch notes shows how to set up File #1 or File #2 (pick the case, Choose ISO, Build game, Play). It opens by itself the first time you start the launcher.
 - Sharper game cases and covers above 1080p: the cases are drawn at your screen's resolution (up to 1440 lines) and covers keep twice the detail, instead of a 720-line picture enlarged into blocks.
 - Check for updates looks at this project's GitHub releases and installs the new version from the launcher, on Windows and Linux. The launcher restarts on the new version; your settings, saves and games are kept, and the game is compiled again when a release needs it.
 - Removing a texture pack or a mod no longer closes the launcher on Linux and macOS; items go to the system Trash.

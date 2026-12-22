@@ -25,6 +25,7 @@ Players need only [REQUIREMENTS.md](../REQUIREMENTS.md) and the feature pages be
 | [BUILDING.md](BUILDING.md) | Building on Windows, with or without Visual Studio |
 | [LOCAL_BUILDS.md](LOCAL_BUILDS.md) | What a release package holds and how the launcher compiles the game from it |
 | [CI.md](CI.md) | The four check workflows and **Prepare release** |
+| [RECOMPLAUNCHER.md](RECOMPLAUNCHER.md) | Installing through RecompLauncher: the AppImage, `recomplauncher.json` and the `--prepare` build step |
 | [MACOS.md](MACOS.md) | The macOS port (not shipped for now) |
 | [IMPORT_PROFILE.md](IMPORT_PROFILE.md) | Disc import and build-time measurements (historical, 1.x) |
 

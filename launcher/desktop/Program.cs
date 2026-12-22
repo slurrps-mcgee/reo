@@ -20,6 +20,13 @@ internal static class Program {
             try { SlowdownTrace.Analyze(args[1]); return 0; }
             catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
         }
+        // RecompLauncher's windowless setup step: import the disc and build the game, printing
+        // progress lines in UTF-8 (RecompLauncherSetup, docs/RECOMPLAUNCHER.md).
+        if (args.Length >= 1 && args[0] == RecompLauncherSetup.Switch) {
+            using var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            try { return RecompLauncherSetup.Run(args, output).GetAwaiter().GetResult(); }
+            catch (Exception error) { output.WriteLine(error); output.WriteLine("Setup stopped: " + error.Message); return 1; }
+        }
         int update = Array.IndexOf(args, "--apply-update");
         if (update >= 0) {
             if (!OperatingSystem.IsWindows()) {
