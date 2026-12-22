@@ -31,11 +31,9 @@ internal static class BuildPathLinksTests {
         File.WriteAllText(Path.Combine(outside, "keep.txt"), "untouched");
         uint installedTag = 0x42;
         try {
-            check(LocalGameBuild.Inside(root, "ordinary/new/file.bin") ==
+            check(BuildPathLinks.Inside(root, "ordinary/new/file.bin") ==
                   Path.Combine(root, "ordinary", "new", "file.bin"),
                   "Ordinary missing paths remain valid");
-            check(PortableCompilerSetup.CacheRoot(root) == junction,
-                  "A regular compiler setup uses the original cache location");
             // Real non-Microsoft data reparse point; no cloud service or filter driver
             // is required to inspect its metadata. It must not be opened as file data.
             Directory.CreateDirectory(data);
@@ -46,7 +44,7 @@ internal static class BuildPathLinksTests {
             try { OldInside(root, "data-point/new.bin"); }
             catch (IOException error) { oldRejected = error.Message.Contains("symbolic links"); }
             check(oldRejected, "RC0 guard reproduces the false symbolic-link rejection on a data point");
-            check(LocalGameBuild.Inside(root, "data-point/new.bin") == Path.Combine(data, "new.bin"),
+            check(BuildPathLinks.Inside(root, "data-point/new.bin") == Path.Combine(data, "new.bin"),
                   "RC1 accepts a non-redirecting reparse point");
             SetDataPoint(data, false);
             string deep = Path.Combine(root, string.Join(Path.DirectorySeparatorChar,
@@ -63,7 +61,7 @@ internal static class BuildPathLinksTests {
             installedTag = 0x20000042;
             SetDataPoint(data, true, installedTag);
             bool unknownRedirectRejected = false;
-            try { LocalGameBuild.Inside(root, "data-point/new.bin"); }
+            try { BuildPathLinks.Inside(root, "data-point/new.bin"); }
             catch (IOException error) { unknownRedirectRejected = error.Message.Contains(data); }
             check(unknownRedirectRejected, "Unknown real namespace-redirecting reparse tags remain blocked");
             SetDataPoint(data, false, installedTag);
@@ -80,14 +78,11 @@ internal static class BuildPathLinksTests {
             command.WaitForExit();
             check(command.ExitCode == 0, "Real junction fixture created");
             bool rejected = false;
-            try { LocalGameBuild.Inside(root, "toolchains/keep.txt"); }
+            try { BuildPathLinks.Inside(root, "toolchains/keep.txt"); }
             catch (IOException error) {
                 rejected = error.Message.Contains(junction) && error.Message.Contains("Game files");
             }
             check(rejected, "RC1 still rejects real junction traversal and identifies the path and recovery");
-            check(PortableCompilerSetup.CacheRoot(root) == Path.Combine(root, "compiler"),
-                  "A linked compiler cache uses a separate path inside launcher storage");
-            check(!File.Exists(Path.Combine(outside, "setup.lock")), "Compiler selection leaves the link target alone");
             Directory.Delete(junction);
             check(File.ReadAllText(Path.Combine(outside, "keep.txt")) == "untouched",
                   "Rejected traversal leaves target data unchanged");
@@ -116,7 +111,7 @@ internal static class BuildPathLinksTests {
         for (FileSystemInfo? path = new FileInfo(Path.Combine(root, relative)); path != null;
              path = path is FileInfo f ? f.Directory : ((DirectoryInfo)path).Parent) {
             if (path.Exists && (path.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Build-kit paths must not traverse symbolic links.");
+                throw new IOException("Paths must not traverse symbolic links.");
             if (path.FullName.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
         }
     }

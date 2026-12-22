@@ -18,6 +18,6 @@ for page,copy in reference['pageCopy'].items():
 # A retirement must also update the entry points: do not retain a second WPF app.
 assert not list((root/'launcher').glob('*.xaml')),'Retired WPF views are present'
 assert not (root/'launcher/Reo.Launcher.csproj').exists(),'Retired WPF project is present'
-for name in ['launcher/build.ps1','launcher/package-local.ps1','launcher/package-slim.ps1','tools/ci/windows.ps1']:
+for name in ['launcher/build.ps1','launcher/publish-windows.ps1','tools/ci/windows.ps1']:
     assert 'desktop/Reo.Launcher.Desktop.csproj' in (root/name).read_text(encoding='utf-8'),f'Wrong launcher build entry point: {name}'
 print(json.dumps(dict(passed=True,reference=reference['reference'],namedControls=len(controls),pages=14,actionSources=len(reference['actions']),singleFrontend=True)))

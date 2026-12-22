@@ -1,5 +1,9 @@
 # Compilation optimization — v1.0.11
 
+> **Historical.** Measured with the 1.x prebuilt-kit build, which 2.0 removed: releases now
+> compile the game from source ([local builds](LOCAL_BUILDS.md)). The tools named here may no
+> longer exist; see the git history.
+
 The scheduling candidate uses a bounded queue that prioritizes expensive work and can use
 up to 32 workers when CPU and memory permit. The generated sources, compiler
 optimization/FP flags, source grouping, archive member order and link input order

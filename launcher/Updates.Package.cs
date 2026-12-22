@@ -91,7 +91,7 @@ public static partial class Updates {
                               "Outbreak.Launcher.runtimeconfig.json",
                               "coreclr.dll",
                               "hostfxr.dll",
-                              "build-kit/build-kit.json" };
+                              "build-inputs.zip" };
         foreach (string required in requiredFiles)
             if (!names.Contains(required))
                 throw new IOException("Update package is incomplete: " + required);

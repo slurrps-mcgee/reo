@@ -42,45 +42,16 @@ static class PlatformPathsTests {
                       AppLayout.Native(root, "file2") == Path.Combine(nativeFolder, "native-file2"),
                   "Native build records retain their executable paths");
 
-            File.WriteAllText(
-                Path.Combine(root, "distribution.json"),
-                JsonSerializer.Serialize(
-                    new { kitSha256 = new string('a', 64), file2KitSha256 = new string('b', 64) }));
+            // An installed package (distribution.json) runs the build its native-build.json records.
+            File.WriteAllText(Path.Combine(root, "distribution.json"), "{}");
             var packaged = Settings.Load(root);
-            foreach (string game in new[] { "file1", "file2" }) {
-                if (!OperatingSystem.IsWindows()) {
-                    check(packaged.GetExe(game) == Path.Combine(nativeFolder, "native-" + game),
-                          game + " native package retains its shipped executable");
-                    continue;
-                }
-                string expected = LocalGameBuild.TargetPath(root, game);
-                check(
-                    packaged.GetExe(game) == expected &&
-                        expected.StartsWith(Path.Combine(home, "local-games", game)),
-                    game +
-                        " Windows package resolves the current kit in custom storage, overriding stale saved/native paths");
-                check(!File.Exists(packaged.GetExe(game)),
-                      game + " unbuilt package stays unavailable");
-                Directory.CreateDirectory(Path.GetDirectoryName(expected)!);
-                File.WriteAllText(expected, "Synthetic game fixture; never executed.");
-                check(File.Exists(packaged.GetExe(game)),
-                      game + " completed build is detected without restarting");
-            }
+            foreach (string game in new[] { "file1", "file2" })
+                check(packaged.GetExe(game) == Path.Combine(nativeFolder, "native-" + game),
+                      game + " package resolves its recorded build, overriding saved paths");
             packaged.Save();
             var reopened = Settings.Load(root);
-            check(reopened.Exe == packaged.Exe && reopened.SecondExe == packaged.SecondExe &&
-                      File.Exists(reopened.Exe) && File.Exists(reopened.SecondExe),
-                  "Reopening a package retains both completed games");
-            if (OperatingSystem.IsWindows()) {
-                File.WriteAllText(
-                    Path.Combine(root, "distribution.json"),
-                    JsonSerializer.Serialize(new { kitSha256 = new string('c', 64),
-                                                   file2KitSha256 = new string('d', 64) }));
-                var updated = Settings.Load(root);
-                check(updated.Exe != reopened.Exe && updated.SecondExe != reopened.SecondExe &&
-                          !File.Exists(updated.Exe) && !File.Exists(updated.SecondExe),
-                      "A new build kit does not reuse a previous release's readiness");
-            }
+            check(reopened.Exe == packaged.Exe && reopened.SecondExe == packaged.SecondExe,
+                  "Reopening a package retains both builds");
         } finally {
             Storage.Configure(previousRoot, previousHome);
         }

@@ -28,9 +28,9 @@ permissions and do not receive repository secrets.
 
 Passing runs upload `launcher-preview-win-x64`, a ZIP containing the launcher,
 its .NET runtime, native helpers and notices. It is explicitly a launcher preview:
-it omits game build kits and cannot install/play games as a complete release
-would. Reports and previews expire after seven days. Release publishing remains
-manual through the existing sealed-kit package process.
+it omits the game source and cannot build or play games as a complete release
+would. Reports and previews expire after seven days. Releases are published by
+**Prepare release** (below).
 
 Both `Source checks` and `Windows launcher` are required before merging PRs into
 `develop` and `main`, including administrator merges. Branches must be up to date;
@@ -47,16 +47,15 @@ To run Windows checks locally, use a fresh output directory:
 
 Full native game builds, owned-disc PCM/resource tests, interactive GPU/gameplay
 checks, scenario routes and final RC1 package validation remain separate. A green
-CI run establishes only the coverage above. The existing Linux portable
-foundations workflow remains available for its focused Linux checks.
+CI run establishes only the coverage above.
 
 **Linux build script** (`linux-build-script.yml`) runs on pull requests and pushes to
 `develop` and `main` that touch `third_party/patches/`, `tools/linux/`,
-`tools/macos/build.py` or `tools/local_build/`. It runs
-`tools/linux/build.py --deps-only`, which clones the pinned PS2Recomp, paraLLEl-GS,
-Granite, ELFIO and toml11 sources and applies the patch series, so a patch that no
-longer applies or a bad pin fails the pull request. It does not compile the game,
-which needs the player's disc.
+`tools/macos/build.py` or `tools/local_build/`. It runs the `tools/local_build` tests
+(the game generation the build scripts share) and `tools/linux/build.py --deps-only`,
+which clones the pinned PS2Recomp, paraLLEl-GS, Granite, ELFIO and toml11 sources and
+applies the patch series, so a patch that no longer applies or a bad pin fails the pull
+request. It does not compile the game, which needs the player's disc.
 
 **Windows build script** (`windows-build-script.yml`) runs `tools/windows/build.py --check`
 on `windows-2025` for pushes to any branch and pull requests that touch the patches, the
@@ -84,9 +83,7 @@ a dry run that packages and checks but creates nothing.
 | `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
-| `inputs_release` | Existing published release supplying both verified game kits and the matching dependency source archive. Defaults to `v1.0.21-rc2`. |
-| `inputs_repository` | Repository holding `inputs_release`. Defaults to `Ninjacornix/reo`, which publishes the game kits; a fork without releases of its own reuses them this way. |
-| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit, reused input release and validation limits. |
+| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit and validation limits. |
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from
@@ -99,17 +96,19 @@ accepts an existing tag that names the selected commit.
 A suffix (`v1.0.20-rc3`) makes a testing prerelease that is never marked Latest; no
 suffix (`v1.0.20`) makes a stable release, which is refused unless the commit is on
 `main`. The numeric version must match the committed launcher `DefaultVersion`
-(`launcher/Updates.cs`). The game kits are reused from the release named by the
-input above, or the repository variable `RELEASE_INPUTS`, or `v1.0.20` when unset.
+(`launcher/Updates.cs`).
 
-The workflow verifies GitHub's SHA-256 asset digests, the player package inventory,
-both sealed kit inventories and edition identities. Reuse is limited to unchanged
-game build inputs: changes to native/runtime code, SDK patches, build recipes or
-generation metadata stop the workflow and require freshly prepared, validated kits.
-It rebuilds the launcher, exports the current source-only server, produces the
-complete Windows player ZIP and dependency-source ZIP with checksums, and tests
-the extracted player package. It does not compile owned games or rerun gameplay;
-missing game validation receipts remain pending rather than inheriting old passes.
+No package carries a game build: every platform compiles the game from source on the
+player's computer. The Windows job (`windows-2025`) runs the publication audit and the
+release, build-script and launcher tests, publishes the single-file launcher with its
+native helpers (`launcher/publish-windows.ps1`), exports the current source-only server
+and runs `release.py package --platform win-x64`. That writes
+`RE-Outbreak-Enhanced-Windows-x64-<tag>.zip`: the launcher, `tools/windows/build.py`'s
+input as `build-inputs.zip` (the commit's source, `git archive`, named by `gameSource` in
+`distribution.json`, the name 1.x updaters require), the server source, documents and a
+`package-manifest.json` inventory, with a `.sha256` file. The job unzips it and runs the
+launcher's headless UI check from it. It does not compile owned games or rerun gameplay;
+the release notes say so. **Windows build script** compiles everything that needs no disc.
 
 The publication job runs only for a run with **publish** ticked, after
 successful packaging and UI checks. It verifies that the tag still names the
@@ -121,15 +120,15 @@ used instead.
 
 ### Linux and macOS packages
 
-Two more jobs build `RE-Outbreak-<tag>-Linux-x64.zip` (Ubuntu 24.04) and
-`RE-Outbreak-<tag>-macOS-arm64.zip` (`macos-latest`, Apple Silicon) from the same commit,
+Two more jobs build `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` (Ubuntu 24.04) and
+`RE-Outbreak-Enhanced-macOS-arm64-<tag>.zip` (`macos-latest`, Apple Silicon) from the same commit,
 with the same tag, version and `main` checks (`release.py package`). These players
 compile the game from their own disc, so each zip holds only the launcher (published as
 one self-contained file, like Windows) with its controller bridge, and
 `game-source.zip`: the commit's source (`git archive`) without docs, launcher source,
 examples and release tooling. `release.json` names the tag, commit and the archive's
 SHA-256, and marks the launcher root; the launcher unpacks the archive into its data folder
-when the player builds. No game kit and no `distribution.json` are included. Each job
+when the player builds. No `distribution.json` is included. Each job
 unzips its package and runs the launcher's headless UI check from it.
 
 **The macOS release job is commented out for now**: it waited a long time for GitHub's

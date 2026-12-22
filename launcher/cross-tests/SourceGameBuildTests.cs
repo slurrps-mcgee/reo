@@ -49,10 +49,10 @@ internal static class SourceGameBuildTests {
             File.WriteAllText(Path.Combine(package, "release.json"), $"{{\"format\":1,\"gameSourceSha256\":\"{new string('0', 64)}\"}}");
             try { SourceGameBuild.PrepareSource(package, home); check(false, "Linux package: a changed game-source.zip is refused"); }
             catch (IOException e) { check(e.Message.Contains("does not match"), "Linux package: a changed game-source.zip is refused"); }
-            // A Windows kit package (distribution.json) keeps its kit build even beside a stray archive.
+            // A distribution.json that names no gameSource is not a source package.
             File.WriteAllText(Path.Combine(package, "distribution.json"), "{}");
-            check(!SourceGameBuild.Available(package, "file1"), "Source package: a Windows kit package is not a source build");
-            check(AppLayout.KitPackage(package) && !SourceGameBuild.IsPackage(package), "Source package: distribution.json without gameSource is a kit package");
+            check(!SourceGameBuild.Available(package, "file1") && !SourceGameBuild.IsPackage(package),
+                  "Source package: a distribution.json without gameSource is not a source build");
         } finally { if (Directory.Exists(scratch)) Directory.Delete(scratch, true); }
         WindowsSourcePackage(check);
     }
@@ -72,7 +72,7 @@ internal static class SourceGameBuildTests {
             string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
             File.WriteAllText(Path.Combine(package, "distribution.json"),
                 $"{{\"format\":2,\"installMode\":\"local-build\",\"gameSource\":\"build-inputs.zip\",\"gameSourceSha256\":\"{sha}\"}}");
-            check(AppLayout.Packaged(package) && !AppLayout.KitPackage(package), "Windows source package: packaged, not a kit package");
+            check(AppLayout.Packaged(package), "Windows source package: an installed, updatable package");
             check(AppLayout.GameSourceArchive(package) == "build-inputs.zip", "Windows source package: gameSource names the archive");
             bool sourceBuilds = OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
             check(SourceGameBuild.Available(package, "file1") == sourceBuilds && SourceGameBuild.IsPackage(package),

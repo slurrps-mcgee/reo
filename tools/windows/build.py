@@ -3,7 +3,7 @@
 
 The Windows counterpart of tools/linux/build.py: the same pinned dependencies,
 patches and local game generation, built with the pinned LLVM/MinGW UCRT
-compiler that Windows release kits use. Players need nothing installed: the
+compiler. Players need nothing installed: the
 compiler, CMake, Ninja, Git and the shader compiler are downloaded once from
 their official releases, checked against pinned SHA-256 digests, and kept in
 <build>/tools. Disc-derived code stays in build-windows/ (git-ignored).
@@ -60,7 +60,7 @@ SPIRV_TOOLS = ("https://github.com/KhronosGroup/SPIRV-Tools.git",
                "340b4c41f92610d914abbf3754ba2354856a580f")  # v2026.5
 SPIRV_HEADERS = ("https://github.com/KhronosGroup/SPIRV-Headers.git",
                  "fb1379425b16e58dcbdda7be0f8604a7f5cdce78")  # SPIRV-Tools v2026.5 DEPS
-# The release kits' portable compile flags (tools/local_build/compile_game.py), plus the
+# Portable compile flags (exact floating point, wrapping overflow, no strict aliasing), plus the
 # Windows 10 API level the runtime's DPI-aware window code needs.
 FLAGS = ("-msse4.1 -fms-extensions -fno-fast-math -ffp-contract=off -fno-strict-aliasing "
          "-fwrapv -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00")
@@ -292,7 +292,7 @@ def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
     tools.build(build / "game", args.jobs, "reo_recomp")
     executable = build / "game/recomp/reo_recomp.exe"
     # The game links the compiler's C++ runtime as DLLs; the launcher copies them from beside the
-    # game into its run folder (launcher/GameSession.cs), as it did with the release kits.
+    # game into its run folder (launcher/GameSession.cs).
     for name in RUNTIME_DLLS:
         shutil.copyfile(tools.runtime / name, executable.parent / name)
     record = {

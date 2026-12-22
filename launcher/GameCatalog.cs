@@ -48,7 +48,6 @@ public sealed partial class Settings {
         }
     }
     public bool FilesPresent(string root, string? gameId = null) =>
-        (AppLayout.KitPackage(root) ? LocalGameBuild.Available(root, gameId ?? Game.Id)
-         : File.Exists(GetExe(gameId)) || SourceGameBuild.Available(root, gameId ?? Game.Id)) &&
+        (File.Exists(GetExe(gameId)) || SourceGameBuild.Available(root, gameId ?? Game.Id)) &&
         File.Exists(GetGameSource(gameId));
 }

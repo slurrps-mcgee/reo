@@ -202,7 +202,7 @@ public static class Storage {
 
     static async Task RewritePaths(string folder, string oldHome, string newHome, string oldRoot, string newRoot,
                                    CancellationToken cancel) {
-        // Rewrite mutable launcher metadata, never signed build-kit manifests or game assets.
+        // Rewrite mutable launcher metadata, never signed manifests or game assets.
         var files = new List<string>();
         string settings = Path.Combine(folder, "settings.json");
         if (File.Exists(settings)) files.Add(settings);

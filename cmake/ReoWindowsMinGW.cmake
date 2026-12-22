@@ -1,5 +1,5 @@
 # Windows x64 built from source with the pinned LLVM/MinGW UCRT toolchain
-# (tools/windows/build.py), the same compiler Windows release kits use. The
+# (tools/windows/build.py). The
 # Visual Studio developer build keeps its MSVC .lib layout in recomp/CMakeLists.txt.
 if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
     message(FATAL_ERROR "The Windows source build targets x86-64")
@@ -18,6 +18,6 @@ list(APPEND PS2RECOMP_LIBS dbghelp psapi bcrypt)
 # Modern camera: a Release build of game/native (room camera, analog control and input
 # owners and their dependencies). Empty builds the game without the camera.
 set(REO_WINDOWS_NATIVE_DIR "" CACHE PATH "game/native build linked for the modern camera")
-# Generated guest code and the runtime use SSE4.1 and match the release kits' flags.
+# Generated guest code and the runtime use SSE4.1; floating point and overflow stay exact.
 set(REO_MINGW_GAME_OPTIONS -O2 -msse4.1 -fms-extensions -fno-fast-math -ffp-contract=off
     -fno-strict-aliasing -fwrapv -Wno-everything "-Wa,-mbig-obj")

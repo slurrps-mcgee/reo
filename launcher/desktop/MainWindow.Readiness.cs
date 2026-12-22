@@ -32,13 +32,12 @@ public partial class MainWindow {
     string[] graphicsCards = Array.Empty<string>();
     void RefreshReadyCheck() {
         bool packaged = AppLayout.Packaged(root);
-        bool kit = LocalBuildKit ? LocalGameBuild.Available(root, settings.Game.Id)
-                   : File.Exists(settings.GetExe()) || SourceGameBuild.Available(root, settings.Game.Id);
+        bool buildable = File.Exists(settings.GetExe()) || SourceGameBuild.Available(root, settings.Game.Id);
         bool built = File.Exists(settings.GetExe());
         bool vulkan = VulkanInstalled();
         long free = FreeSpace();
         bool roomy = built || free < 0 || free >= SetupSpace;
-        RefreshNextStep(packaged, kit, built, vulkan, roomy);
+        RefreshNextStep(packaged, buildable, built, vulkan, roomy);
     }
     static string DriverPage(IEnumerable<string> cards) {
         string all = string.Join(" ", cards);
@@ -64,7 +63,7 @@ public partial class MainWindow {
     NextAction nextAction;
     string readinessStatus = "";
     readonly Dictionary<string, DiscCheck> readinessDiscChecks = new();
-    (string title, string detail, NextAction action) NextStepFor(string edition, bool packaged, bool kit, bool built, bool vulkan, bool roomy) {
+    (string title, string detail, NextAction action) NextStepFor(string edition, bool packaged, bool buildable, bool built, bool vulkan, bool roomy) {
         string iso = settings.GetGameSource(edition);
         var known = discCheck?.Matches(iso, edition) == true ? discCheck : readinessDiscChecks.GetValueOrDefault(edition);
         if (known?.Matches(iso, edition) != true) known = null;
@@ -84,14 +83,15 @@ public partial class MainWindow {
             !Playable(edition) ? ("", "", NextAction.None)
             : importCancellation != null
                 ? ("Setting up the game", "Progress is shown below. This happens only once.", NextAction.None)
-            : !kit && packaged
+            : !buildable && packaged
                 ? ("This download is incomplete",
                    "Extract the complete release ZIP into a new folder, then open the launcher from there.",
                    NextAction.Releases)
-            : !kit ? ("No game build found",
+            : !buildable ? ("No game build found",
                       "Build reo_recomp in this checkout, or choose Use existing build in Game files.",
                       NextAction.Setup)
-            : !built && LocalBuildKit && LocalGameBuild.DataFolderProblem(Settings.Home) is { } tooDeep
+            : !built && OperatingSystem.IsWindows() && SourceGameBuild.IsPackage(root) &&
+              SourceGameBuild.DataFolderProblem(Settings.Home) is { } tooDeep
                 ? ("Choose a shorter folder", tooDeep, NextAction.Setup)
             : !vulkan && !OperatingSystem.IsWindows() ? ("Update your graphics driver",
                          "The game needs a Vulkan graphics driver. Install the latest driver from your graphics card maker.",
@@ -109,11 +109,8 @@ public partial class MainWindow {
                    (SourceGameBuild.Available(root, edition) && OperatingSystem.IsWindows()
                        ? "One-time setup: imports your disc, downloads the build tools (about 400 MB) and " +
                          "compiles the game. It can take a while."
-                       : SourceGameBuild.Available(root, edition)
-                       ? "One-time setup: imports your disc and compiles the game with the Linux build tools " +
-                         "(clang, cmake, ninja, glslang). It can take a while."
-                       : "One-time setup: imports your disc and compiles the game. It downloads build tools " +
-                         "(about 173 MB) and can take a while.") +
+                       : "One-time setup: imports your disc and compiles the game with the Linux build tools " +
+                         "(clang, cmake, ninja, glslang). It can take a while.") +
                        (roomy ? "" : " Free up disk space first: about 10 GB is needed."),
                    NextAction.Build)
                 : ready;
@@ -123,9 +120,9 @@ public partial class MainWindow {
         NextAction.ChooseIso => gamePak ? (invalidDisc ? "Choose another PAK" : "Choose PAK") : (invalidDisc ? "Choose another ISO" : "Choose ISO"),
         NextAction.Build => "Build game", NextAction.TrySoftware => "Try anyway (very slow)", _ => "Get driver"
     };
-    void RefreshNextStep(bool packaged, bool kit, bool built, bool vulkan, bool roomy) {
+    void RefreshNextStep(bool packaged, bool buildable, bool built, bool vulkan, bool roomy) {
         if (discCheck != null) readinessDiscChecks[discCheck.Game] = discCheck;
-        var (title, detail, action) = NextStepFor(settings.Game.Id, packaged, kit, built, vulkan, roomy);
+        var (title, detail, action) = NextStepFor(settings.Game.Id, packaged, buildable, built, vulkan, roomy);
         nextAction = action;
         NextStep.Visibility = title.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         NextStepTitle.Text = title;
@@ -137,8 +134,7 @@ public partial class MainWindow {
         // Ready/setup switches therefore never insert/remove space above cases.
         string other = settings.Game.Id == "file1" ? "file2" : "file1";
         bool otherBuilt = File.Exists(settings.GetExe(other));
-        bool otherKit = LocalBuildKit ? LocalGameBuild.Available(root, other)
-                        : otherBuilt || SourceGameBuild.Available(root, other);
+        bool otherKit = otherBuilt || SourceGameBuild.Available(root, other);
         long otherFree = FreeSpace();
         var otherState = NextStepFor(other, packaged, otherKit, otherBuilt, vulkan,
             otherBuilt || otherFree < 0 || otherFree >= SetupSpace);

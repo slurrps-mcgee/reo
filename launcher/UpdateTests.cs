@@ -27,7 +27,7 @@ static class UpdateTests {
                      : new[] { "Outbreak.Launcher.exe", "Outbreak.Launcher.dll",
                                             "Outbreak.Launcher.deps.json",
                                             "Outbreak.Launcher.runtimeconfig.json", "coreclr.dll",
-                                            "hostfxr.dll", "build-kit/build-kit.json",
+                                            "hostfxr.dll", "build-inputs.zip", "Assets/font.ttf",
                                             "new-file.txt" }) {
             string path = Updates.SafePath(root, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

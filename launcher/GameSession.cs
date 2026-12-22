@@ -79,9 +79,7 @@ public sealed class GameSession {
         graphicsReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         string sourceExe = settings.GetExe(), iso = settings.GetGameSource();
         var selectedGame = settings.Game;
-        bool localBuildKit=AppLayout.KitPackage(root);
-        localBuildKit &= OperatingSystem.IsWindows();
-        if (!localBuildKit && !File.Exists(sourceExe))
+        if (!File.Exists(sourceExe))
             throw new FileNotFoundException(
                 "This game build is missing. Extract the complete release archive.");
         if (!File.Exists(iso))
@@ -89,8 +87,6 @@ public sealed class GameSession {
         Imported = await settings.PrepareGame(importProgress, cancel);
         cancel.ThrowIfCancellationRequested();
         settings.SetImport(Imported.Root);
-        if (localBuildKit)
-            sourceExe = await LocalGameBuild.Ensure(root, Imported, importProgress, cancel, game: selectedGame.Id);
         if (!settings.UsesGamePak() && settings.WantsOriginalAssetPaks(selectedGame.Id))
             OriginalAssets = await AssetExports.Ensure(Imported, selectedGame.Id, importProgress, cancel);
         string discRoot = Path.Combine(Imported.Root, "data"), discElf = Imported.Elf;

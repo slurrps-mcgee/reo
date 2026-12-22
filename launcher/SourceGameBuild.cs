@@ -9,10 +9,9 @@ namespace Outbreak.Launcher;
 
 // Linux and Windows compile the native game from the player's ISO with
 // tools/<linux|windows>/build.py. A Linux source checkout builds in place. A release package
-// carries the game source as game-source.zip beside the launcher; it is unpacked into the
-// data folder and built there. Windows builds this way only from such a package: Windows
-// kit packages (distribution.json) use LocalGameBuild, and Windows checkouts keep their
-// Visual Studio build. The script writes build-<os>/native-build.json, which
+// carries the game source beside the launcher (game-source.zip, or build-inputs.zip on
+// Windows); it is unpacked into the data folder and built there. Windows builds this way
+// only from such a package: Windows checkouts keep their Visual Studio build. The script writes build-<os>/native-build.json, which
 // PlatformPaths.NativeRecord reads.
 public static partial class SourceGameBuild {
     public const string SourceArchive = "game-source.zip";
@@ -20,10 +19,21 @@ public static partial class SourceGameBuild {
     public static string BuildFolder => "build-" + Os;
     public static string Script(string root) => Path.Combine(root, "tools", Os, "build.py");
     public static string LogPath(string root) => Path.Combine(SourceRoot(root), BuildFolder, "launcher-build.log");
+    // Windows will not start a program, or run one in a folder, whose path passes 259
+    // characters, even where the build reaches deeper files through extended paths. The
+    // Windows build runs below data/src/<hash>/build-windows, so the data folder stays short.
+    public const int MaxDataFolderLength = 150;
+    public static string? DataFolderProblem(string dataFolder) {
+        int length = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataFolder)).Length;
+        return length <= MaxDataFolderLength ? null :
+            $"This folder is too deep for Windows to build the game (the data folder path is {length} characters; " +
+            $"at most {MaxDataFolderLength}). Move the launcher folder somewhere shorter, such as D:\\Outbreak, " +
+            "or choose a shorter storage folder in Game files.";
+    }
     static bool Checkout(string root) => OperatingSystem.IsLinux() && File.Exists(Script(root));
     static string Archive(string root) => Path.Combine(root, AppLayout.GameSourceArchive(root) ?? SourceArchive);
     static bool Package(string root) => AppLayout.GameSourceArchive(root) != null && File.Exists(Archive(root));
-    // A release package that compiles its games from source (not a checkout or a kit package).
+    // A release package that compiles its games from source (not a checkout).
     public static bool IsPackage(string root) => Package(root);
 
     // Only File #1 has a source build script so far.
@@ -182,7 +192,7 @@ public static partial class SourceGameBuild {
     }
 }
 
-// Windows players have no Python: the official embeddable Python (the build kits' pinned
+// Windows players have no Python: the official embeddable Python (the pinned
 // copy) is downloaded once, hash-checked, and unpacked into the data folder.
 internal static class PortablePython {
     const string Name = "python-3.12.10-embed-amd64";

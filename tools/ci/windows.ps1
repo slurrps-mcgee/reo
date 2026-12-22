@@ -108,7 +108,7 @@ try {
 CI LAUNCHER PREVIEW - not a playable release package.
 
 Extract the complete ZIP and open Outbreak.Launcher.exe. The .NET runtime and
-native launcher helpers are included. Game build kits, game executables, ISOs,
+native launcher helpers are included. Game executables, ISOs,
 extracted models, fonts, textures, videos and personal data are not included.
 Use a complete official release for game installation. This preview checks
 launcher compilation and asset-free behavior; it does not certify gameplay.

@@ -27,7 +27,7 @@ PRIVATE_NAMES = ('reo_recomp', 'reo_recomp.exe', 'reo_recomp_file2', 'reo_recomp
 # archive. Linux/macOS packages are marked by release.json. Windows packages are marked by
 # distribution.json and keep the v1.x updater's contract (launcher/Updates.Package.cs): install
 # mode "local-build", a package-manifest.json, and the game's build input as build-inputs.zip,
-# which here is the game source (gameSource in distribution.json), not a precompiled kit.
+# which here is the game source (gameSource in distribution.json).
 PLATFORMS = {
     'win-x64': {'label': 'Windows-x64', 'launcher': 'Outbreak.Launcher.exe', 'bridge': 'XINPUT1_4.dll',
                 'helpers': ('reo-movie-check.exe',), 'build': 'tools/windows/build.py',
@@ -157,7 +157,7 @@ def zip_member(archive, name, data, executable, date_time):
 # The game source is one archive; the launcher unpacks it into its data folder.
 GAME_SOURCE_EXCLUDE = ('docs', 'launcher', 'examples', '.github', 'tools/release', 'tools/ci',
                        'tools/launcher')
-# The Windows game embeds the icon and UTF-8 manifest the kits embedded (recomp/CMakeLists.txt).
+# The Windows game embeds the launcher icon and its UTF-8 manifest (recomp/CMakeLists.txt).
 GAME_SOURCE_LAUNCHER_FILES = ('launcher/native.manifest', 'launcher/Assets/game-icon.rc',
                               'launcher/Assets/app-icon.ico')
 PACKAGE_NOTICES = ('LICENSE', 'NOTICE.md', 'PATCH_NOTES.md')

@@ -123,8 +123,8 @@ sends SIGTERM, and the game shuts down cleanly.
   game in gameplay for ten more seconds. Both views passed: over 300 native camera frames
   each, an Xbox One Elite 2 controller connected through SDL, and a clean exit.
 - The game build compiles the GPU helper shaders (movies, IMAGE uploads, context clears
-  and GS readbacks) into `reo-gpu-present` beside the game, as the Windows release kits
-  ship them. Before, a Linux build had none, and the first GS readback stopped the game
+  and GS readbacks) into `reo-gpu-present` beside the game, as the Windows build does.
+  Before, a Linux build had none, and the first GS readback stopped the game
   (`[GS-BACKEND-FAIL] Pinned GPU readback shader missing`), which showed most often when
   many buttons were pressed with the fixed camera. With the fixed camera,
   `REO_CHECK_PLAY_SECONDS` (10-120) keeps the runtime check playing; 50 seconds of random

@@ -17,11 +17,7 @@ internal static class WindowsServiceChecks {
         ControllerRumbleTests.Run(check);
         CoopAutomationTests.Run(check);
         CoopSmokeOptionsTests.Run(check);
-        await ExistingGameBuildTests.Run(check);
-        await File2LauncherTests.Run(check);
         GameImageCacheTests.Run(check);
-        LocalBuildPayloadTests.Run(check);
-        await LocalGameBuildTests.Run(check);
         ProgressionUnlockTests.Run(check);
         ReferencePakModTests.Run(check);
         StaleImportTests.Run(check);

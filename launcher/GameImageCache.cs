@@ -28,11 +28,11 @@ internal static class GameImageCache {
                 .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
                     "\n", inputs.Select(file => file.File.Destination + ":" + file.Hash)))))
                 .ToLowerInvariant();
-        string directory = LocalGameBuild.Inside(home, identity);
+        string directory = BuildPathLinks.Inside(home, identity);
         Directory.CreateDirectory(directory);
         foreach (var input in inputs) {
             cancel.ThrowIfCancellationRequested();
-            string target = LocalGameBuild.Inside(directory, input.File.Destination);
+            string target = BuildPathLinks.Inside(directory, input.File.Destination);
             if (File.Exists(target)) {
                 if (Hash(target) != input.Hash)
                     throw new IOException("A cached game runtime file failed verification.");

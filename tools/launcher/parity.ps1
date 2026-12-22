@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\launcher\parity.ps1 -Rc1 "C:\Games\RE Outbreak RC1\Outbreak.Launcher.exe"
 #
 # The common launcher is published next to the RC1 executable so both resolve the same
-# installation (distribution.json, build kit). Each app gets a fresh, separate data folder; your
+# installation (distribution.json). Each app gets a fresh, separate data folder; your
 # own launcher data is never used unless -Seed copies settings and artwork from it (read-only).
 # Results: build-launcher\parity\{rc1,common}\<Page>.png. Compare with
 #   python tools/launcher/compare_parity.py build-launcher/parity

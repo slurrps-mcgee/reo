@@ -214,7 +214,7 @@ if(REO_BUILD_GPU_GS)
     # One handwritten TU. Header dependencies automatically rebuild the private
     # adapter when Config/Frame/presenter/route changes; no generated TU defines
     # or include paths are introduced by this target.
-    # MinGW links these objects directly, as the Windows release kits do: from an archive, ld.lld
+    # MinGW links these objects directly: from an archive, ld.lld
     # leaves the inline thread_local actualPreEntryIntegerSource's TLS init routine unresolved.
     if(MINGW)
         set(_reo_backend_library_kind OBJECT)
@@ -950,9 +950,9 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS2RECOMP_DIR}/ps2xRuntime/src/lib")
     elseif(MINGW)
         target_compile_options(${TARGET_NAME} PRIVATE ${REO_MINGW_GAME_OPTIONS})
-        # A windowed program, as the release kits link it: no console window opens with the game.
+        # A windowed program: no console window opens with the game.
         target_link_options(${TARGET_NAME} PRIVATE -mwindows)
-        # The icon and manifest (UTF-8 code page) the release kits embedded. Game source
+        # The game icon and manifest (UTF-8 code page). Game source
         # packages carry these three launcher files; windres reads them from one folder.
         set(_reo_resource_files "${CMAKE_SOURCE_DIR}/launcher/Assets/game-icon.rc"
             "${CMAKE_SOURCE_DIR}/launcher/Assets/app-icon.ico" "${CMAKE_SOURCE_DIR}/launcher/native.manifest")
@@ -974,8 +974,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
     endif()
 
     # Modern camera for Linux and the Windows source build: the room camera, analog control
-    # and input owners with the game/native archives they call (Windows release kits add
-    # the same units).
+    # and input owners with the game/native archives they call.
     set(_reo_native_dir "${REO_LINUX_NATIVE_DIR}")
     if(NOT _reo_native_dir)
         set(_reo_native_dir "${REO_WINDOWS_NATIVE_DIR}")
@@ -1064,8 +1063,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         set(_present_modules "${_present_output}/present_opaque.vert.spv" "${_present_output}/present_native.frag.spv" "${_present_output}/present_smaa_edge.frag.spv" "${_present_output}/present_smaa_weights.frag.spv" "${_present_output}/present_smaa_blend.frag.spv")
 
         # GPU helper shaders the game loads from reo-gpu-present (shader_location.hpp): movies,
-        # IMAGE uploads, context clears and GS readbacks. Release kits carry prebuilt copies;
-        # without them the first readback (LOCAL_TO_HOST transfer) stops the game.
+        # IMAGE uploads, context clears and GS readbacks. Without them the first readback (LOCAL_TO_HOST transfer) stops the game.
         set(_helper_source "${_present_source}/resident_gs/shaders")
         foreach(_helper IN ITEMS "movie_ipu_csc_nv12|${_present_source}/movie_runtime/assets/movie_ipu_csc_nv12.comp|-DREO_HELPER"
                                  "resident_image_upload|${_helper_source}/resident_image_upload.comp|-DREO_HELPER"

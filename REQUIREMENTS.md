@@ -28,22 +28,21 @@ channels. Cinematic soundtracks are already mixed and follow Master volume.
 
 ## First-time setup
 
-Internet access is needed to download the verified compiler (about 173 MiB),
-unless the exact supported compiler is already installed (see below).
-The launcher keeps only the Windows x64 tools needed for the game, about 446 MiB,
-in the portable data folder beside the launcher, or your selected storage folder.
-Nothing is installed system-wide or added to PATH.
-Allow about 1 GB of temporary compiler setup space plus several GB for game data
-and compilation. The download, preparation and build show progress and stage
-ETAs; setup can be cancelled and retried.
+**Build game** compiles the game on your computer from the source in the download
+(build-inputs.zip, unpacked automatically). Internet access is needed the first time:
+the launcher downloads Python and the pinned build tools (the LLVM/MinGW compiler,
+CMake, Ninja, Git and the shader compiler) from their official releases, checks each
+against a pinned SHA-256 digest, and fetches the pinned source libraries. Everything
+is kept in the data folder beside the launcher, or your selected storage folder.
+Nothing is installed system-wide or added to PATH. Allow about 10 GB for the tools,
+the build and game data. Windows limits program paths, so keep the launcher folder
+short (for example D:\Outbreak); the Play page says when a folder is too deep.
 
-**First compilation still takes substantial time.** Automatic setup removes the
-manual steps; it does not eliminate compilation. Completed builds and tools are
-cached, so ordinary later launches do not download or compile them again.
+**First compilation takes a while.** Completed builds and tools are cached, so later
+launches do not download or compile them again. **Rebuild game** in Game files
+compiles again from the same source, for example after an interrupted build.
 
-Keep build-inputs.zip and build-inputs-file2.zip beside the launcher. They contain
-required independent setup inputs and are unpacked automatically; users do not
-need to open them.
+The Windows download builds File #1. File #2 is not available in it yet.
 
 ## Co-op
 
@@ -55,26 +54,10 @@ needs a VPN or forwarded ports; see the README's co-op section.
 
 ## Advanced and developer information
 
-The exact supported LLVM/MinGW compiler is detected on PATH and in common Tools
-folders. An existing compatible installation may also be selected with
-REO_LLVM_MINGW; ordinary users should leave it unset. Automatic setup pins the
-20251216 UCRT x86-64 official archive and verifies its SHA-256. The details are in
-[local builds](docs/LOCAL_BUILDS.md).
+The game build is tools/windows/build.py, the Windows counterpart of
+tools/linux/build.py; [building](docs/BUILDING.md) describes it. When a build
+fails, the launcher names its log (launcher-build.log in the build folder).
 
 Required third-party notices are in THIRD-PARTY-NOTICES.txt. GitHub's source ZIP/TAR
-and the separate dependency-source asset are for developers/redistributors;
-ordinary players only need the Windows-x64.zip download.
-
-Compilation adapts parallel work to your CPU and available memory (up to 32 workers
-on machines with enough resources). Large source files reserve more memory.
-Shared precompiled headers and completed object files are reused, including after
-an interrupted build. Progress remains visible on every launcher page; compiler
-downloads show transferred MiB, percentage and stage ETA. Python/package setup
-shows activity and live status when the installer does not provide a total.
-
-If you already have a compatible completed launcher build, use **Game files > Use
-existing build** and choose its reo_recomp.exe. Keep the entire build folder, including local-build.json, DLLs and
-the reo-gpu-present shader folder. This skips compiler download and game compilation.
-The ISO is still required for game data. A bare EXE, a different game or a build
-from an incompatible kit is rejected. Existing local game caches are reused
-automatically without needing this button.
+is for developers and redistributors; ordinary players only need the
+RE-Outbreak-Enhanced-Windows-x64 download.

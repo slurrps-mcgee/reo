@@ -42,6 +42,27 @@ internal static class BuildPathLinks {
     }
 
     static IOException Failure(string path) => new(
-        "Could not inspect build-kit path: " + path,
+        "Could not inspect path: " + path,
         new Win32Exception(Marshal.GetLastWin32Error()));
+
+    // A path below root that passes no symbolic link or junction (game cache files).
+    internal static string Inside(string root, string relative) {
+        if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative) ||
+            relative.Contains(':') || relative.Split('/', '\\').Any(p => p is "" or "." or ".."))
+            throw new IOException("Invalid relative path: " + relative);
+        string parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string result = Path.GetFullPath(Path.Combine(parent, relative));
+        if (!result.StartsWith(parent + Path.DirectorySeparatorChar,
+                               StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The path escapes its folder: " + relative);
+        for (var path = new FileInfo(result) as FileSystemInfo; path != null;
+             path = path is FileInfo f ? f.Directory : ((DirectoryInfo)path).Parent) {
+            if (path.Exists && BuildPathLinks.Redirects(path.FullName, path.Attributes))
+                throw new IOException("Game files must not pass through symbolic links or junctions: " +
+                                      path.FullName + ". Choose a storage folder without linked files or folders in Game files.");
+            if (path.FullName.Equals(parent, StringComparison.OrdinalIgnoreCase))
+                break;
+        }
+        return result;
+    }
 }

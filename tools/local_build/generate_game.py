@@ -3,7 +3,7 @@
 
 No generated game code is read from a template or downloaded. Output stays in
 the explicitly supplied private work directory. Requires the independent
-ps2_recomp tool and address metadata shipped with the build kit.
+ps2_recomp tool and the address metadata in recomp/config.
 """
 
 import argparse

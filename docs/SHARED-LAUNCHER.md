@@ -106,8 +106,8 @@ python3 tools/launcher/package.py --runtime linux-x64 --publish-only
 ```
 
 These outputs are frontend builds, not complete game distributions. Windows still
-needs the original controller proxy, native game/shaders and build/server kit;
-Linux needs its native game, SDL bridge and server payload. The new CI matrix
+needs the controller proxy, the game source and the server source;
+Linux needs its game source, SDL bridge and server payload. The new CI matrix
 runs each OS's common-core and UI checks and publishes review artifacts. This
 workflow also runs on `develop` and `main`.
 

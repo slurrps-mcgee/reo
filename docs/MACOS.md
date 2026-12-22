@@ -107,7 +107,7 @@ python3 tools/macos/build.py --game file2 --iso "iso/Resident Evil - Outbreak - 
 python3 tools/launcher/package.py --reuse-services
 ```
 
-Like the Windows File #2 build kit, File #2 builds in a private workspace,
+File #2 builds in a private workspace,
 `build-macos/file2/`: a copy of this checkout and the patched PS2Recomp tree where its
 runtime catalogues, source recipes and queue-control body are generated, a runtime and
 game build with every unit compiled for `REO_GAME_FILE2`, and the `reo_recomp_file2`

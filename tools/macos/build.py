@@ -85,7 +85,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--build", type=Path, default=ROOT / "build-macos")
     parser.add_argument("--game", choices=("file1", "file2"), default="file1",
-                        help="file2 builds in its own workspace, like the Windows File #2 build kit")
+                        help="file2 builds in its own workspace")
     args = parser.parse_args()
     if sys.platform != "darwin" or platform.machine() != "arm64":
         parser.error("Run natively on an Apple Silicon Mac")
@@ -190,7 +190,7 @@ def sync_project(project, ps2):
     """Copy this checkout's sources and the patched PS2Recomp tree into a private File #2 project.
 
     File #1's generated files (runtime catalogues, IRQ originals, queue-control body) live in
-    the shared trees; File #2 regenerates its own here, as the Windows build kit worker does.
+    the shared trees; File #2 regenerates its own here.
     """
     project.mkdir(parents=True, exist_ok=True)
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).split(b"\0")

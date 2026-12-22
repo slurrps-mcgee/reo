@@ -1,8 +1,8 @@
 """Windows long-path handling for the local build.
 
 Without the system-wide long-path setting, Python opens files through the classic
-259-character Win32 limit. The build nests up to ~180 characters below the launcher's
-data folder, and kit sources nest ~250, so a data folder over ~80 characters failed.
+259-character Win32 limit. The build nests up to ~250 characters below the launcher's
+data folder, so a data folder over ~80 characters failed.
 Python therefore works on extended (\\\\?\\) paths, while native tools (LLVM and the
 patched recompiler, which handle long ordinary paths themselves) receive ordinary ones.
 Extended paths do not treat "/" as a separator: build them only through pathlib.

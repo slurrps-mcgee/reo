@@ -254,7 +254,9 @@ internal static class HeadlessChecks {
               window.WindowState!=WindowState.Minimized&&!window.game.Running,"--play accepted an unknown game.");
         play=window.PlayFromCommandLine("file2");
         while(!play.IsCompleted){Dispatcher.UIThread.RunJobs();Thread.Sleep(1);}
-        Check(play.IsCompletedSuccessfully&&window.Status.Text!.StartsWith("Set up Outbreak: File #2")&&
+        // Source packages build File #1 only so far (MainWindow.Playable).
+        Check(play.IsCompletedSuccessfully&&window.Status.Text!.StartsWith(SourceGameBuild.IsPackage(window.root)
+                  ? "Outbreak: File #2 is not available" : "Set up Outbreak: File #2")&&
               window.WindowState!=WindowState.Minimized&&!window.game.Running,"--play without game files did not explain the missing setup: "+window.Status.Text);
         // Linux checkouts compile File #1 from the player's ISO (tools/linux/build.py), so a missing
         // game build means "choose your ISO, then Build game", never "No game build found".
