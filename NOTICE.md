@@ -1,4 +1,4 @@
-# Licensing and attribution
+# RE: Outbreak Enhanced: licensing and attribution
 
 **RE: Outbreak Enhanced** is a modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), which was in turn built on [sp00nznet/reo](https://github.com/sp00nznet/reo). It also includes online changes from [igorgum/reo](https://github.com/igorgum/reo). Changes for RE: Outbreak Enhanced are by slurrps-mcgee and contributors, from December 2026; [CHANGELOG.md](CHANGELOG.md) and the Git history record what changed and when.
 

@@ -1,4 +1,4 @@
-# Documentation
+# RE: Outbreak Enhanced documentation
 
 Start with the **[How To Bible](HOW_TO_BIBLE.md)**. It explains, start to finish, how the game is
 built from source, how the launcher works, how new features get into the game, how releases

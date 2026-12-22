@@ -1,4 +1,4 @@
-# Contributing
+# Contributing to RE: Outbreak Enhanced
 
 Start with a small change and a reproducible problem. File #1 gameplay and
 native co-op are active work. Four-client local movement is verified; item/door

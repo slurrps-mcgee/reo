@@ -2,11 +2,12 @@
 
 # RE: Outbreak Enhanced
 
-**Camera modes, modern controls, a HUD, HD texture packs, a native Linux build and smoother online co-op, for File #1 and File #2**
+**Camera modes, Modern and Hybrid controls, a HUD, HD texture packs, a native Linux build and smoother online co-op for Resident Evil Outbreak, File #1 first and File #2 to follow**
 
-A modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), the PC port
-of Resident Evil Outbreak (PS2). It includes the online improvements from
-[igorgum/reo](https://github.com/igorgum/reo).
+RE: Outbreak Enhanced is its own edition of the Resident Evil Outbreak (PS2) PC port: a
+modified version of [Ninjacornix/reo](https://github.com/Ninjacornix/reo) that includes the
+online improvements from [igorgum/reo](https://github.com/igorgum/reo). It has its own
+releases, RecompLauncher listing and data folder.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -26,9 +27,9 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | --- | --- | --- |
 | [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera | File #1, File #2 |
 | [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera | File #1, File #2 |
-| [Modern and Hybrid control layouts](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
-| [Button guide](#modern-controls-file-1): every button and each character's special action, for Original or Modern | Controls > Button map | File #1, File #2 |
-| [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-controls-file-1) | Game options > Aiming | File #1 |
+| [Modern and Hybrid control layouts](#modern-and-hybrid-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
+| [Button guide](#modern-and-hybrid-controls-file-1): every button and each character's special action, for Original, Modern or Hybrid | Controls > Button map | File #1, File #2 |
+| [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-and-hybrid-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) | File #1 |
 | [HUD](#hud-file-1-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
@@ -38,6 +39,8 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | [QUIT GAME](#quit-game-file-1) on the main menu | Main menu | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page | File #1 |
+| [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher | File #1 |
+| Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar | File #1, File #2 |
 | Patch notes window: what changed in each version | Launcher sidebar | |
 | [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates | |
 | Sharper game case artwork on screens above 1080p | Play | File #1, File #2 |
@@ -75,7 +78,7 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 >
 > Details: [docs/MODERN_CAMERA.md](docs/MODERN_CAMERA.md).
 
-## Modern controls (File #1)
+## Modern and Hybrid controls (File #1)
 
 > **Controls > Control layout > Modern** gives controllers a modern shooter layout, in the
 > style of the Resident Evil 2 remake. Every original action has its own Modern input:
@@ -193,7 +196,8 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 
 > Releases are manual: maintainers publish one from **Actions > Prepare release > Run
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
-> Windows and a Linux zip (macOS will follow later), and the launcher's **Patch notes** button shows what
+> Windows and a Linux zip, plus a Linux AppImage for RecompLauncher (macOS will follow
+> later), and the launcher's **Patch notes** button shows what
 > changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
 > source on the player's computer; no game build is published. **Check for updates** in the
 > launcher reads this repository's releases, and **Install** updates the launcher in place on
@@ -256,8 +260,10 @@ Download `RE-Outbreak-Enhanced-Windows-x64-<version>.zip` or
 [Releases page](https://github.com/slurrps-mcgee/reo/releases). Each zip holds the launcher
 and the game source: choose your own File #1 ISO (NTSC-U v2.00) and press **Build game**,
 and the launcher compiles the game on your computer. No game files are included. The
-downloads build File #1 only so far; keep a 1.x installation for File #2. macOS is not
-available for now.
+launcher's **?** setup guide walks you through it and opens by itself on first start. Or
+install it with [RecompLauncher](docs/RECOMPLAUNCHER.md), which does the same from its Easy
+Setup. The downloads build File #1 only so far; keep a 1.x installation for File #2. macOS is
+not available for now.
 
 ## Windows
 
@@ -315,6 +321,6 @@ retail cover and disc-label scans from third-party sites
 
 <sub>All credit for the port goes to the [original project](https://github.com/Ninjacornix/reo)
 and its contributors, and for the online improvements to [igorgum/reo](https://github.com/igorgum/reo).
-This version adds the camera modes and their settings, the Modern control layout, the in-game
-settings panel, the HUD, partner chatter, the Game options page, the Linux build and manual
-releases.</sub>
+RE: Outbreak Enhanced adds the camera modes and their settings, the Modern and Hybrid control
+layouts, the in-game settings panel, the HUD, partner chatter, the Game options page, HD texture
+packs, the Linux build, RecompLauncher installs and in-launcher updates.</sub>

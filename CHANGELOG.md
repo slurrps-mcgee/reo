@@ -1,7 +1,8 @@
-# Changelog
+# RE: Outbreak Enhanced changelog
 
 ## Unreleased
 
+- **Patch notes and README brought up to date**: the patch notes open with RE: Outbreak Enhanced as its own edition and describe the Original, Modern and Hybrid layouts (the Fixed camera plays with Original or Hybrid); the README's title text, What's new table (Hybrid, RecompLauncher, the setup guide), Getting started and credits follow, and the top-level documents carry the RE: Outbreak Enhanced name in their titles.
 - **Own data folder**: Linux (and macOS) data lives in `OutbreakEnhanced` instead of the upstream port's `OutbreakRecomp`. The first start moves an existing `OutbreakRecomp` folder there once, with settings, saves, imported discs and tools, and the game is compiled again. The Linux keyring entry for the online account is renamed too; a password saved by an earlier version is carried over. Windows (`data` beside the launcher) and RecompLauncher installs are unchanged.
 - **RE: Outbreak Enhanced is its own edition**: the launcher window, sidebar, dialogs, update messages, Windows file details, release titles and documentation use the name RE: Outbreak Enhanced. The Linux AppImage is now `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage`, matching the zips. Windows firewall rules for hosting are renamed; rules from earlier versions still count, so hosting does not ask for administrator approval again.
 - **License notices for everything the launcher bundles**: Avalonia, the Inter typeface, SkiaSharp/HarfBuzzSharp with their native libraries, ANGLE, Tmds.DBus, MicroCom and the AppImage runtime now have their licenses in `LICENSES/` (and in the Windows `THIRD-PARTY-NOTICES.txt`). NOTICE.md states this edition's history as a modified version of Ninjacornix/reo, and a release test fails if a launcher package has no notice.
