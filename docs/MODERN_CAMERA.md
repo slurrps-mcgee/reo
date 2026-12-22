@@ -204,7 +204,7 @@ enemy records are not mapped yet, so it has no auto aim.
 
 ## In-game settings
 
-The PAUSE screen's **RB Modern settings** panel (see
+The PAUSE screen's **MODERN SETTINGS** page (see
 [CONTROL_LAYOUT.md](CONTROL_LAYOUT.md#in-game-modern-settings)) changes the camera while
 playing: `runtime/input/modern_settings.h` bumps a generation number, and the camera maps the
 values onto its parameters at the next update (distance, shoulder side and offset, height,

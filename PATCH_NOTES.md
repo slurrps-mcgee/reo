@@ -52,7 +52,7 @@ report problems on the issue tracker.
 - New Game options page. Start at the main menu moved there and is now off by default, so the startup logos, intro movie and title screen play.
 - HUD (experimental): the virus gauge, health as a ring coloured by condition, and the equipped weapon with its rounds, each a separate toggle.
 - Partner chatter: Normal, Less or Off in single play.
-- In-game settings on the PAUSE screen (RB): camera, controls, HUD and partner chatter, applied at once and kept when the game exits.
+- In-game settings on the PAUSE screen (MODERN SETTINGS, or RB), in the game's own menu style: camera, controls, HUD and partner chatter, applied at once and kept when the game exits.
 - QUIT GAME on the File #1 main menu, in place of the PS2's HDD INSTALL row.
 
 ### Online
