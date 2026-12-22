@@ -1,3 +1,4 @@
+import calendar
 import hashlib
 import io
 import stat
@@ -98,30 +99,76 @@ class ReleaseTests(unittest.TestCase):
         api.assert_not_called()
         run.assert_not_called()
 
-    def publish_spies(self, plan, existing=None, corrupt_upload=False):
+    def publish_spies(self, plan, existing=None, corrupt_upload=False, releases=None):
+        """Fake GitHub API. `releases` lists the releases already there; the draft that
+        `gh release create` makes appears in the list once it has been called."""
         calls = []
+        state = {'releases': list(releases or [])}
         def api(path, method='GET', data=None):
             calls.append((path, method, data))
             if '/git/ref/tags/' in path:
                 return {'object': existing or {'type': 'commit', 'sha': plan['source']}}
             if '/releases/tags/' in path:
-                return {'id': 1, 'html_url': 'https://example/release', 'assets':
+                raise RuntimeError('gh failed (1): gh: Not Found (HTTP 404)')  # drafts are not served here
+            if '/releases?' in path:
+                return state['releases'] if 'page=1' in path else []
+            if re.search(r'/releases/\d+$', path) and method == 'GET':
+                return {'id': int(path.rsplit('/', 1)[1]), 'html_url': 'https://example/release', 'assets':
                         [{'name': a['name'], 'digest': 'sha256:' + ('0' * 64 if corrupt_upload else a['sha256'])}
                          for a in plan['assets']]}
             return {}
+        def run(*args, **kwargs):
+            calls.append((args, 'RUN', None))
+            if args[:3] == ('gh', 'release', 'create'):
+                state['releases'].append({'id': 7, 'tag_name': args[3], 'draft': True})
+            return ''
+        api.run = run
         return api, calls
 
     def test_pushed_tag_verified_never_created_then_assets_before_publication(self):
         plan = self.make_plan()
         api, calls = self.publish_spies(plan)
         with patch.dict(os.environ, {'GITHUB_SHA': plan['source'], 'GITHUB_REPOSITORY': plan['repository']}), \
-                patch.object(release, 'api', side_effect=api), patch.object(release, 'run') as run:
+                patch.object(release, 'api', side_effect=api), patch.object(release, 'run', side_effect=api.run):
             release.publish(self.root)
         self.assertEqual(calls[0][:2], ('repos/owner/repo/git/ref/tags/v1.0.20-rc3', 'GET'))
         self.assertFalse(any(method == 'POST' for _, method, _ in calls))
-        self.assertIn('--verify-tag', run.call_args.args)
-        self.assertIn('--draft', run.call_args.args)
-        self.assertEqual(calls[-1][2], {'prerelease': True, 'draft': False, 'make_latest': 'false'})
+        create = next(args for args, method, _ in calls if method == 'RUN')
+        self.assertEqual(create[:3], ('gh', 'release', 'create'))
+        self.assertIn('--verify-tag', create)
+        self.assertIn('--draft', create)
+        # The new draft is found in the release list (drafts are never served by tag).
+        self.assertFalse(any('/releases/tags/' in str(path) for path, _, _ in calls))
+        self.assertEqual(calls[-1][:2], ('repos/owner/repo/releases/7', 'PATCH'))
+        self.assertEqual({k: calls[-1][2][k] for k in ('prerelease', 'draft', 'make_latest')},
+                         {'prerelease': True, 'draft': False, 'make_latest': 'false'})
+        self.assertEqual(calls[-1][2]['body'], (self.root / 'release-notes.md').read_text(encoding='utf-8'))
+
+    def test_a_draft_left_by_an_earlier_run_is_reused(self):
+        plan = self.make_plan()
+        api, calls = self.publish_spies(plan, releases=[{'id': 3, 'tag_name': 'v1.0.20-rc3', 'draft': True},
+                                                        {'id': 4, 'tag_name': 'v1.0.19', 'draft': False}])
+        with patch.dict(os.environ, {'GITHUB_SHA': plan['source'], 'GITHUB_REPOSITORY': plan['repository']}), \
+                patch.object(release, 'api', side_effect=api), patch.object(release, 'run', side_effect=api.run):
+            release.publish(self.root)
+        runs = [args for args, method, _ in calls if method == 'RUN']
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(runs[0][:4], ('gh', 'release', 'upload', 'v1.0.20-rc3'))
+        self.assertIn('--clobber', runs[0])
+        self.assertEqual(calls[-1][:2], ('repos/owner/repo/releases/3', 'PATCH'))
+        self.assertFalse(calls[-1][2]['draft'])
+
+    def test_a_published_release_or_several_drafts_are_refused(self):
+        plan = self.make_plan()
+        for releases, message in (([{'id': 3, 'tag_name': 'v1.0.20-rc3', 'draft': False}], 'already published'),
+                                  ([{'id': 3, 'tag_name': 'v1.0.20-rc3', 'draft': True},
+                                    {'id': 5, 'tag_name': 'v1.0.20-rc3', 'draft': True}], '2 draft releases')):
+            api, calls = self.publish_spies(plan, releases=releases)
+            with patch.dict(os.environ, {'GITHUB_SHA': plan['source'], 'GITHUB_REPOSITORY': plan['repository']}), \
+                    patch.object(release, 'api', side_effect=api), patch.object(release, 'run', side_effect=api.run), \
+                    self.assertRaisesRegex(ValueError, message):
+                release.publish(self.root)
+            self.assertFalse(any(method in ('RUN', 'PATCH') for _, method, _ in calls))
 
     def test_stable_publication_and_existing_annotated_tag(self):
         plan = self.make_plan(prerelease=False)
@@ -132,10 +179,11 @@ class ReleaseTests(unittest.TestCase):
                 return {'object': {'type': 'commit', 'sha': plan['source']}}
             return api(path, method, data)
         with patch.dict(os.environ, {'GITHUB_SHA': plan['source'], 'GITHUB_REPOSITORY': plan['repository']}), \
-                patch.object(release, 'api', side_effect=annotated), patch.object(release, 'run'):
+                patch.object(release, 'api', side_effect=annotated), patch.object(release, 'run', side_effect=api.run):
             release.publish(self.root)
         self.assertFalse(any(method == 'POST' for _, method, _ in calls))
-        self.assertEqual(calls[-1][2], {'prerelease': False, 'draft': False, 'make_latest': 'true'})
+        self.assertEqual({k: calls[-1][2][k] for k in ('prerelease', 'draft', 'make_latest')},
+                         {'prerelease': False, 'draft': False, 'make_latest': 'true'})
 
     def test_another_commits_artifact_is_refused_before_network(self):
         self.make_plan()
@@ -148,7 +196,7 @@ class ReleaseTests(unittest.TestCase):
         plan = self.make_plan()
         api, calls = self.publish_spies(plan, corrupt_upload=True)
         with patch.dict(os.environ, {'GITHUB_SHA': plan['source'], 'GITHUB_REPOSITORY': plan['repository']}), \
-                patch.object(release, 'api', side_effect=api), patch.object(release, 'run'), \
+                patch.object(release, 'api', side_effect=api), patch.object(release, 'run', side_effect=api.run), \
                 self.assertRaisesRegex(ValueError, 'remains a draft'):
             release.publish(self.root)
         self.assertFalse(any(method == 'PATCH' for _, method, _ in calls))
@@ -382,8 +430,20 @@ class PlatformPackageTests(unittest.TestCase):
         self.assertEqual(identity['gameSourceSha256'], hashlib.sha256(game).hexdigest())
         with zipfile.ZipFile(io.BytesIO(game)) as inner:
             files = {n for n in inner.namelist() if not n.endswith('/')}
+            inner_times = {i.date_time for i in inner.infolist()}
+            inner_mode = inner.getinfo('tools/linux/build.py').external_attr >> 16
         self.assertIn('tools/linux/build.py', files)
         self.assertIn('runtime/a.cpp', files)
+        self.assertEqual(inner_mode & 0o777, 0o644)  # git's file modes are kept
+        # ZIP times have no time zone: both archives carry a time a day before the commit, so
+        # no unzip tool anywhere sees a file from the future (ninja would never finish).
+        committed = int(subprocess.run(['git', 'show', '-s', '--format=%ct', self.sha], cwd=self.source,
+                                       capture_output=True, text=True, check=True).stdout)
+        expected = release._zip_time(committed)
+        self.assertLessEqual(committed - 86400 - calendar.timegm(expected), 1)
+        with zipfile.ZipFile(package) as archive:
+            self.assertEqual({i.date_time for i in archive.infolist()}, {expected})
+        self.assertEqual(inner_times, {expected})
         self.assertFalse(any(n.startswith('docs/') for n in files))
         self.assertEqual({n for n in files if n.startswith('launcher/')}, set(release.GAME_SOURCE_LAUNCHER_FILES))
 

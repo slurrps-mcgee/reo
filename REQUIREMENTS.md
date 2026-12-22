@@ -1,48 +1,77 @@
 ﻿# Run RE: Outbreak
 
-1. Keep your GPU's Vulkan driver current. The Windows release download includes
-   the launcher's .NET runtime.
-2. Extract the Windows download and open **Outbreak.Launcher.exe**.
-3. Follow the **Play** page: click **Choose ISO** and select your own
-   **Outbreak File #1 NTSC-U v2.00 ISO (SLUS-20765)**, or select File #2 and use
-   **File #2 NTSC-U v1.05 (SLUS-20984)**. A green ✓ confirms it.
+Releases ship for **Windows x64** and **Linux x64**. macOS is not available for now.
+Download `RE-Outbreak-Enhanced-Windows-x64-<version>.zip` or
+`RE-Outbreak-Enhanced-Linux-x64-<version>.zip` from the project's GitHub **Releases** page.
+Each zip holds the launcher and the game source; the launcher compiles the game from your
+own disc on your computer. No game files are included.
+
+You need your own **Outbreak File #1 NTSC-U v2.00 ISO (SLUS-20765)**. The downloads build
+File #1 only so far: File #2 (SLUS-20984) has no source build yet, so keep a 1.x
+installation if you play File #2. PAL, Japanese and other executable revisions are
+unsupported. No PS2 BIOS is needed. Keep the ISO available: the game reads data from it.
+
+## Windows
+
+1. Keep your GPU's Vulkan driver current. The download includes the launcher's .NET
+   runtime; nothing else needs installing.
+2. Extract the zip somewhere short (for example `D:\Outbreak`) and open
+   **Outbreak.Launcher.exe**.
+3. On the **Play** page, click **Choose ISO** and select your File #1 ISO. A green ✓
+   confirms it.
 4. Click **Build game**, wait for the one-time setup, then click **Play**.
 
-The launcher checks the disc, prepares its build tools and builds the game.
-Until either game is installed, only Play, Launcher, Game files and Log are
-available; the game-specific sections enable automatically after setup finishes.
-**No compiler installation, environment variables or terminal commands are
-required.** The Play page also checks for a Vulkan graphics driver and about
-10 GB of free disk space.
-The game needs a Vulkan driver to run at playable speed. Without one (for
-example on older Intel HD graphics), the Play page offers **Try anyway (very
-slow)** on Windows: the processor draws the game and OpenGL 3.3 shows it, at
+**Build game** unpacks the game source (`build-inputs.zip`) and compiles the game.
+Internet access is needed the first time: the launcher downloads Python and the pinned
+build tools (the LLVM/MinGW compiler, CMake, Ninja, Git and the shader compiler) from their
+official releases, checks each against a pinned SHA-256 digest, and fetches the pinned
+source libraries. Everything is kept in the data folder beside the launcher, or your
+selected storage folder. Nothing is installed system-wide or added to PATH. **No compiler
+installation, environment variables or terminal commands are required.** Windows limits
+program paths, so keep the launcher folder short; the Play page says when a folder is too
+deep.
+
+Without a Vulkan driver (for example on older Intel HD graphics), the Play page offers
+**Try anyway (very slow)**: the processor draws the game and OpenGL 3.3 shows it, at
 roughly a sixth of normal speed even on a fast PC.
-Movies use CPU decoding by default. GPU decoding is available after its decoder
-passes the launcher check. CPU decoding needs a reasonably modern processor for full speed.
-PAL, Japanese and other executable revisions are currently unsupported.
-No PS2 BIOS is needed. Keep the ISO available for game data reads.
-Both games support Master, Music, Sound effects, Voice and Interface volume
-controls. Rebuild or update an older File #2 native build to enable its separate
-channels. Cinematic soundtracks are already mixed and follow Master volume.
 
-## First-time setup
+## Linux
 
-**Build game** compiles the game on your computer from the source in the download
-(build-inputs.zip, unpacked automatically). Internet access is needed the first time:
-the launcher downloads Python and the pinned build tools (the LLVM/MinGW compiler,
-CMake, Ninja, Git and the shader compiler) from their official releases, checks each
-against a pinned SHA-256 digest, and fetches the pinned source libraries. Everything
-is kept in the data folder beside the launcher, or your selected storage folder.
-Nothing is installed system-wide or added to PATH. Allow about 10 GB for the tools,
-the build and game data. Windows limits program paths, so keep the launcher folder
-short (for example D:\Outbreak); the Play page says when a folder is too deep.
+1. Install the build packages and a working Vulkan driver (Mesa RADV/ANV, or the NVIDIA
+   driver). Python 3.11 or newer is needed.
+   - Fedora:
+     `sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel`
+   - Debian/Ubuntu:
+     `sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev`
 
-**First compilation takes a while.** Completed builds and tools are cached, so later
-launches do not download or compile them again. **Rebuild game** in Game files
-compiles again from the same source, for example after an interrupted build.
+   The launcher itself carries its own .NET runtime.
+2. Extract the zip and run `./Outbreak.Launcher`.
+3. On the **Play** page, click **Choose ISO** and select your File #1 ISO.
+4. Click **Build game**, wait for the build, then click **Play**.
 
-The Windows download builds File #1. File #2 is not available in it yet.
+**Build game** unpacks `game-source.zip` once into
+`~/.local/share/OutbreakRecomp/game-source/` (or your selected storage folder) and runs
+`tools/linux/build.py` with your system's compilers. The first build needs internet
+access for the pinned source libraries and takes roughly 15–25 minutes on a 16-core
+machine. Details and known limits: [docs/LINUX.md](docs/LINUX.md).
+
+## Both platforms
+
+The Play page checks for a Vulkan graphics driver and about 10 GB of free disk space.
+Until a game is built, only Play, Launcher, Game files and Log are available; the
+game-specific sections enable when setup finishes.
+
+**The first compilation takes a while.** Completed builds and tools are cached, so later
+launches do not download or compile them again. **Rebuild game** in Game files compiles
+again from the same source, for example after an update or an interrupted build. When a
+build fails, the launcher names its log (`launcher-build.log` in the build folder).
+
+Movies use CPU decoding by default. GPU decoding is available after its decoder passes
+the launcher check. CPU decoding needs a reasonably modern processor for full speed.
+The game supports Master, Music, Sound effects, Voice and Interface volume controls.
+Cinematic soundtracks are already mixed and follow Master volume.
+
+The launcher's **Patch notes** button shows what changed in each version.
 
 ## Co-op
 
@@ -54,10 +83,9 @@ needs a VPN or forwarded ports; see the README's co-op section.
 
 ## Advanced and developer information
 
-The game build is tools/windows/build.py, the Windows counterpart of
-tools/linux/build.py; [building](docs/BUILDING.md) describes it. When a build
-fails, the launcher names its log (launcher-build.log in the build folder).
+The game builds are `tools/windows/build.py` and `tools/linux/build.py`;
+[building](docs/BUILDING.md) and [local builds](docs/LOCAL_BUILDS.md) describe them.
 
 Required third-party notices are in THIRD-PARTY-NOTICES.txt. GitHub's source ZIP/TAR
-is for developers and redistributors; ordinary players only need the
-RE-Outbreak-Enhanced-Windows-x64 download.
+is for developers and redistributors; players only need the
+`RE-Outbreak-Enhanced-<platform>-<version>.zip` download.

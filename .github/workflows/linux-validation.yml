@@ -1,0 +1,230 @@
+name: Linux validation
+# Pull-request validation on Ubuntu, the counterpart of Windows validation:
+# - Source checks and Server compatibility: platform-neutral tests (moved from Windows
+#   validation; branch protection requires "Source checks" by name).
+# - Linux launcher: the launcher's reference contract and shared tests, then the Linux
+#   release package built as Prepare release builds it (single-file launcher, SDL
+#   controller bridge and the game source) and its headless UI check from the extracted zip.
+# The game itself needs the player's disc; Linux build script compiles everything else.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  PYTHONUTF8: '1'
+
+jobs:
+  source-checks:
+    name: Source checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash  # Enable pipefail for checks piped through tee.
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Prepare reports
+        run: mkdir -p build-ninja/ci/source-reports
+      - name: Audit publication inputs
+        run: python tools/publication_audit.py | tee build-ninja/ci/source-reports/publication.json
+      - name: Set up .NET for portable input checks
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.400'
+      - name: Test keyboard D-pad and right-stick bindings
+        run: dotnet run --project tools/keyboard_input_check | tee build-ninja/ci/source-reports/keyboard-input.log
+      - name: Test the Modern controller layout
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/reo-modern-layout-check
+          /tmp/reo-modern-layout-check | tee build-ninja/ci/source-reports/modern-layout.log
+      - name: Test local build tools
+        run: python -m unittest discover -s tools/local_build -p 'test_*.py' -v 2>&1 | tee build-ninja/ci/source-reports/local-build.log
+      - name: Test release options and publication guards
+        run: python -B -m unittest discover -s tools/release -p 'test_*.py' -v
+      - name: Test asset tools with synthetic inputs
+        run: python -m unittest discover -s tools/assets -p 'test_*.py' -v 2>&1 | tee build-ninja/ci/source-reports/assets.log
+      - name: Test unlock-only progression during gameplay
+        run: |
+          c++ -std=c++17 -O2 tools/cheat_check/online_unlock_tests.cpp -o build-ninja/ci/online-unlock-check
+          build-ninja/ci/online-unlock-check | tee build-ninja/ci/source-reports/online-unlocks.log
+      - name: Test mod-controlled message timing
+        run: python tools/message_timing_check/run.py --compiler c++
+      - name: Test real UDP impairment fixture
+        run: python -m unittest discover -s tools/netcode_lab -v
+      - name: Test co-op automation guards
+        run: python -m unittest discover -s tools/coop_playtest -p 'test_*.py' -v
+      - name: Test native pipeline cache
+        run: |
+          c++ -std=c++17 -O2 -pthread tools/parallel_gs_backend/cache_check.cpp -o build-ninja/ci/cache-check
+          build-ninja/ci/cache-check build-ninja/ci/cache-output | tee build-ninja/ci/source-reports/cache.log
+      - name: Test native network state and fallback
+        run: |
+          c++ -std=c++20 -O2 -pthread tools/native_netcode_check/main.cpp network/native/native_netcode.cpp -o build-ninja/ci/netcode-check
+          build-ninja/ci/netcode-check | tee build-ninja/ci/source-reports/netcode.log
+      - name: Test portable sockets with native netcode over loopback
+        run: |
+          c++ -std=c++20 -O2 -pthread tools/snap_iop_check/main.cpp network/native/snap_iop_transport.cpp network/native/native_netcode.cpp -o build-ninja/ci/snap-iop-check
+          build-ninja/ci/snap-iop-check --local-only | tee build-ninja/ci/source-reports/snap-iop.log
+      - name: Upload source reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: source-check-reports
+          path: build-ninja/ci/source-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  server-compatibility:
+    name: Server compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check out pinned openSNAP
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: GrenderG/openSNAP
+          ref: 1014371ba70d1caa415a09b1fa39f550b1e9cb55
+          path: build-ninja/ci/opensnap
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Prepare patched source component
+        run: |
+          python -m pip install -r network/server/requirements-portable.txt
+          python tools/local_build/export_server_source.py --checkout build-ninja/ci/opensnap --output build-ninja/ci/server --root .
+      - name: Test original Outbreak handlers and reliable transport
+        working-directory: build-ninja/ci/opensnap
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build-ninja/ci/server/source:${{ github.workspace }}/build-ninja/ci/opensnap
+        run: python -B -m unittest tests.test_outbreak_plugin tests.test_outbreak2_plugin tests.test_udp_reliability tests.test_udp_server_runtime -q
+      - name: Test native negotiation and legacy rooms
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build-ninja/ci/server/source:${{ github.workspace }}/build-ninja/ci/opensnap
+        run: python -B -m unittest discover -s network/server/tests -v
+      - name: Test SQLite storage and signup compatibility
+        working-directory: build-ninja/ci/opensnap
+        env:
+          PYTHONPATH: ${{ github.workspace }}/build-ninja/ci/server/source:${{ github.workspace }}/build-ninja/ci/opensnap
+        run: python -B -m unittest tests.test_sqlite_backend tests.test_storage_factory tests.test_web_signup -q
+
+  linux-launcher:
+    name: Linux launcher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.400'
+      - name: Controller bridge and headless UI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libfontconfig1 libegl1 libxkbcommon0
+      - name: Verify the launcher reference contract
+        run: python tools/launcher/check_reference.py
+      - name: Launcher shared tests
+        run: dotnet run --project launcher/cross-tests -c Release
+      - name: Publish the launcher and its controller bridge
+        run: |
+          out="$RUNNER_TEMP/launcher-linux-x64"
+          dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r linux-x64 --self-contained true \
+            -o "$out" --nologo /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true \
+            /p:EnableCompressionInSingleFile=true /p:SatelliteResourceLanguages=en /p:DebugType=None /p:DebugSymbols=false
+          c++ -std=c++17 -O2 -shared -fPIC launcher/desktop/Platform/controllers_sdl.cpp \
+            $(sdl2-config --cflags --libs) -o "$out/libReo.Platform.so"
+      - name: Package the launcher with the game source
+        # The release packager, as a validate-only prerelease named after this commit's version.
+        run: |
+          version=$(sed -n 's/.*DefaultVersion = "\([0-9.]*\)".*/\1/p' launcher/Updates.cs)
+          echo "PACKAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x64-v$version-ci.zip" >> "$GITHUB_ENV"
+          env GITHUB_EVENT_NAME=workflow_dispatch RELEASE_TAG="v$version-ci" PRERELEASE=true PUBLISH=false \
+            python -B tools/release/release.py package --platform linux-x64 \
+              --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/ci/linux
+      - name: Test the extracted package
+        run: |
+          work=build-ninja/ci/linux
+          unzip -q "$work"/RE-Outbreak-Enhanced-Linux-x64-*.zip -d "$work/package"
+          package=$(echo "$work"/package/RE-Outbreak-Enhanced-Linux-x64-*)
+          "$package/Outbreak.Launcher" --headless-check "$PWD/$work/report" | tee "$work/ui.log"
+      - name: Upload Linux reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-check-reports
+          path: |
+            build-ninja/ci/linux/report/
+            build-ninja/ci/linux/ui.log
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Upload the Linux package (one zip, not zipped again)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PACKAGE }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  # macOS is off for now: GitHub's macOS arm64 runners (macos-latest) do not pick up this
+  # repository's jobs (capacity constraints), as in Prepare release. To turn it on,
+  # uncomment this job.
+  # macos-launcher:
+  #   name: macOS launcher
+  #   runs-on: macos-latest
+  #   timeout-minutes: 25
+  #   steps:
+  #     - name: Check out source
+  #       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+  #       with:
+  #         persist-credentials: false
+  #     - name: Set up .NET
+  #       uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+  #       with:
+  #         dotnet-version: '10.0.400'
+  #     - name: Launcher shared tests
+  #       run: dotnet run --project launcher/cross-tests -c Release
+  #     - name: Publish the launcher and its controller bridge
+  #       run: |
+  #         dotnet publish launcher/desktop/Reo.Launcher.Desktop.csproj -c Release -r osx-arm64 \
+  #           --self-contained true -o build-ninja/ci/macos --nologo
+  #         clang++ -std=c++17 -dynamiclib -fobjc-arc launcher/desktop/Platform/controllers_macos.mm \
+  #           -framework AppKit -framework GameController -framework CoreHaptics \
+  #           -o build-ninja/ci/macos/libReo.Platform.dylib
+  #     - name: Headless UI check
+  #       run: build-ninja/ci/macos/Outbreak.Launcher --headless-check "$PWD/build-ninja/ci/macos-report"

@@ -30,7 +30,7 @@ audio timing and raylib's disabled FPS limiter retain their existing behavior.
 This does not add an unlocked simulation rate or establish a cause for the
 collision report. Driver/compositor policies can still constrain presentation.
 
-Both game build kits need regeneration from the changed source before packaging.
+Releases ship the changed source; players compile the game again after updating.
 Replacing only the launcher cannot change an existing game executable's display
 behavior. The exporter includes the new headers even in development exports.
 No existing GitHub release assets or tags have been replaced.

@@ -51,7 +51,7 @@ The host audio callback also polls; no new audio thread or IPC layout is needed.
 - Both games' complete bootstrap translation units passed MSVC syntax checking
   with the real runtime headers and their production compile definitions.
 
-Rebuild File #2 and refresh its local-build kit to ship the native changes.
+Rebuild File #2 to use the native changes. (Release packages do not build File #2 yet.)
 The updated launcher requires the native marker
 `[AUDIO-MIXER-FILE2-1] master,music,sfx,voice,ui` and requests a rebuild for older
 executables. Updating only the launcher cannot add native channel routing.

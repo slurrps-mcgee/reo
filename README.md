@@ -22,13 +22,15 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 | [Button guide](#modern-controls-file-1): every button and each character's special action, for Original or Modern | Controls > Button map | File #1, File #2 |
 | [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE, then RB | File #1 |
-| [HUD](#hud-file-1) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
+| [HUD](#hud-file-1-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
 | [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
 | [Picture options and screen overlays](#picture-options-and-screen-overlays): contrast, saturation, Scanlines, CRT, Curved CRT, LCD grid | Graphics > Picture | File #1, File #2 |
 | [QUIT GAME](#quit-game-file-1) on the main menu | Main menu | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
+| [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page | File #1 |
+| Patch notes window: what changed in each version | Launcher sidebar | |
 | [Manual releases](#manual-releases) | GitHub Actions | |
 | [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |
 
@@ -155,7 +157,8 @@ How each of these was built, PR by PR, is in
 ## Native Linux build (File #1)
 
 > Build and play File #1 natively on Linux x86-64, with the same Vulkan renderer as on
-> Windows (X11, or XWayland on Wayland desktops). Choose your ISO in the launcher, then
+> Windows (X11, or XWayland on Wayland desktops). Download the Linux zip from the Releases
+> page, install the build packages, run `Outbreak.Launcher`, choose your ISO, then
 > press **Build game** on the Play tab, as in the Windows release. The launcher compiles
 > the game from your disc with `tools/linux/build.py`; **Rebuild game** in Game files
 > compiles it again after an update. All three camera modes work, with the right stick
@@ -170,7 +173,7 @@ How each of these was built, PR by PR, is in
 
 > Releases are manual: maintainers publish one from **Actions > Prepare release > Run
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
-> Windows, a Linux and a macOS zip, and the launcher's **Patch notes** button shows what
+> Windows and a Linux zip (macOS will follow later), and the launcher's **Patch notes** button shows what
 > changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
 > source on the player's computer; no game build is published. See
 > [docs/CI.md](docs/CI.md#releases).
@@ -226,17 +229,25 @@ How each of these was built, PR by PR, is in
 
 # Getting started
 
+Download `RE-Outbreak-Enhanced-Windows-x64-<version>.zip` or
+`RE-Outbreak-Enhanced-Linux-x64-<version>.zip` from the
+[Releases page](https://github.com/slurrps-mcgee/reo/releases). Each zip holds the launcher
+and the game source: choose your own File #1 ISO (NTSC-U v2.00) and press **Build game**,
+and the launcher compiles the game on your computer. No game files are included. The
+downloads build File #1 only so far; keep a 1.x installation for File #2. macOS is not
+available for now.
+
 ## Windows
 
-Setting up the game works the same way as in the original project, so follow
-[its instructions](https://github.com/Ninjacornix/reo). As there, you need your own copy
-of the game.
+Extract the zip somewhere short (for example `D:\Outbreak`) and open
+`Outbreak.Launcher.exe`. The first build downloads its pinned build tools; nothing needs
+installing. Full steps: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Linux
 
-Install the build tools, build the launcher, choose your File #1 ISO and press
-**Build game**. The full steps are in [docs/LINUX.md](docs/LINUX.md). You need your own
-copy of the game (NTSC-U v2.00).
+Install the build packages listed in [REQUIREMENTS.md](REQUIREMENTS.md), extract the zip and
+run `./Outbreak.Launcher`. The full guide, including building from a checkout, is
+[docs/LINUX.md](docs/LINUX.md).
 
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 

@@ -5,18 +5,19 @@ project's GitHub page.
 
 ## v2.0.0-rc1 (testing prerelease)
 
-Version 2.0 brings native Linux and macOS packages, a new Modern control layout,
-third-person and first-person cameras, an optional HUD, HD texture packs and 4K output.
-This is a testing prerelease: report problems on the issue tracker.
+Version 2.0 brings a native Linux version, a new Modern control layout, third-person and
+first-person cameras, an optional HUD, HD texture packs and 4K output. Every download now
+compiles the game from your own disc on your computer. This is a testing prerelease:
+report problems on the issue tracker.
 
 ### New platforms
 
-- Windows, Linux and macOS packages are published together on the GitHub release page, each with a .sha256 checksum file.
-- Native Linux build of File #1 (x86-64, Vulkan): choose your ISO on the Play tab and press Build game. The Linux package holds the source with the launcher already built; start it with StartLauncher.sh. Nothing is emulated and Wine is not used.
-- macOS package for Apple Silicon: the source with the shared launcher already built. Build the game from your disc with tools/macos/build.py, then open StartOutbreakMac.command. The launcher is not notarized, so macOS may ask you to allow it in System Settings > Privacy & Security.
-- Windows now builds the game from source too, like Linux: Build game downloads the pinned tools once and compiles File #1 on your computer. The Windows download no longer carries a prebuilt game kit.
-- No package contains game files: each compiles the game from your own disc on your computer.
-- Release downloads are named RE-Outbreak-Enhanced-<platform>-<version>.zip.
+- Windows and Linux packages are published together on the GitHub release page, each with a .sha256 checksum file. Downloads are named RE-Outbreak-Enhanced-<platform>-<version>.zip.
+- Native Linux version of File #1 (x86-64, Vulkan): extract the zip, run Outbreak.Launcher, choose your ISO and press Build game. The launcher compiles the game on your computer; nothing is emulated and Wine is not used. Install the build packages first (see Before you update).
+- Windows now builds the game from source too: Build game downloads the pinned build tools once and compiles File #1 on your computer. The Windows download no longer carries a prebuilt game kit.
+- No package contains game files: each holds the launcher and the game source, and compiles the game from your own disc.
+- Rebuild game (Play) compiles the game again from your disc, for example after an update or a build that went wrong.
+- macOS is not part of this prerelease: GitHub's Mac build machines were not available. It returns in a later version.
 
 ### Controls
 
@@ -79,12 +80,18 @@ This is a testing prerelease: report problems on the issue tracker.
 - The HUD no longer flickers between characters.
 - The game no longer hangs on exit on Linux.
 - Linux: the crosshair, the screen shown while intros are skipped and the online connecting screen appear in the game window.
+- Windows: texture packs and the in-game settings work in folders whose names have non-English characters.
+- A graphics driver that crashes or hangs during the launcher's Vulkan check no longer closes the launcher; Try anyway stays available.
+- Online: enemy updates are accepted only from the player who controls those enemies in that room, and the server gives them their own rate limit, so enemies stay in step.
+- Removing items to the Trash on Linux works for files on other drives.
+- Large texture pack images are rejected safely instead of using too much memory.
 
 ### Before you update
 
 - Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
 - The Windows download builds File #1 only so far: keep a 1.x installation if you play File #2.
-- Linux builds File #1 only so far. File #2 on Linux, full scenario runs and physical controllers on macOS still need testing.
+- Linux needs these packages to compile the game, and a working Vulkan driver (Mesa or NVIDIA). Fedora: sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel. Debian/Ubuntu: sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev. The launcher itself needs nothing else.
+- Linux builds File #1 only so far. File #2 on Linux and full scenario runs still need testing.
 
 ## v1.0.20
 

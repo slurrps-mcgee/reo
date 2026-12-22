@@ -463,3 +463,106 @@ Windows reads XInput on the feeder thread itself), a new played session with the
 
 **Not tested:** Windows and macOS builds (presenter changes reviewed only), File #2 (no QUIT
 GAME yet; the picture options use the shared presenters, so File #2 has them, unchecked).
+
+## PR #16: code review fixes: paths, enemy sync, rate limit, launcher crashes
+
+**Why:** a review of this fork's code against upstream found eight problems, from non-ASCII
+paths on Windows to a crashing Vulkan driver taking the launcher down with it.
+
+**How:**
+- Windows reads `REO_TEXTURE_PACKS` / `REO_TEXTURE_PACK_SERIAL` with `_wgetenv` and converts
+  them to UTF-8; the in-game settings save (`modern_settings.h`) uses `_wgetenv`, `_wfopen`
+  and `_wrename`.
+- Peer enemy state (`native_netcode.cpp`, `enemy_sync.cpp`, `protocol.py`): a stream claim
+  counts only from the session that sends that slot's motion, while that player is in the
+  claimed room; motion keys outside 0..1FFF are dropped. The server gives `ENEMY_STATE` its
+  own bucket (60/s, burst 80); other kinds keep 30/s, burst 40.
+- Linux build cancel drops late output lines and waits up to 5 s after `Kill`.
+- Freedesktop Trash: items on another filesystem go to `<mount>/.Trash-<uid>`.
+- Texture packs: `STBI_MAX_DIMENSIONS 8192`; zip entries must lie inside the archive and
+  claim a size their data can expand to.
+- The Vulkan probe runs in a child launcher process (`--probe-vulkan`); a crash or a 15 s
+  hang counts as no usable Vulkan, so Try anyway stays reachable.
+- The bug-capture screenshot is skipped when the game is not the visible foreground window.
+
+**Checked:** cross-tests 2075, `native_netcode_check`, `snap_iop_check --local-only`,
+`modern_layout_check`; CI covered the Windows-only branches and the server tests.
+
+## PR #17: Prepare release 2.0.0-rc1, patch notes
+
+**Why:** publish version 2.0 for more than Windows, by hand, with notes players can read.
+
+**How:**
+- `Prepare release` (renamed from Prepare Windows release) is `workflow_dispatch` only;
+  `release.py` refuses any other event, so pushing a tag publishes nothing. An `assemble`
+  job re-verifies every platform zip and checksum (`release.py attach`).
+- Version 2.0.0 (`DefaultVersion`, assembly version); `PATCH_NOTES.md` is embedded in the
+  launcher, opened from a **Patch notes** button, and used as the release notes when the
+  `notes` input is empty.
+- Linux and macOS packages were added; the macOS job was later commented out because
+  GitHub's macOS runners never started it.
+
+**Checked:** release tests, cross-tests 2082, the headless check clicking Patch notes, a
+Linux zip built locally and checked extracted. The Windows job then stopped at the old
+game-kit check, which led to PR #18.
+
+## PR #18: releases build the game from source on every platform; no game kits
+
+**Why:** the Windows release needed prebuilt game kits that could only be refreshed on a
+Windows machine. Linux already compiled the game from the player's disc.
+
+**How:**
+- `tools/windows/build.py`, the Windows counterpart of `tools/linux/build.py`: it downloads
+  the pinned LLVM/MinGW compiler, CMake, Ninja, MinGit and glslang (pinned SHA-256s),
+  patches the pinned dependencies and compiles File #1. `cmake/ReoWindowsMinGW.cmake`
+  configures it; `--cross` cross-compiles from Linux; `--check` builds without a disc.
+- The launcher builds Windows packages through `SourceGameBuild`, as on Linux; the kit build
+  (`LocalGameBuild`, `PortableCompilerSetup` and the rest) is deleted. The Windows zip keeps
+  the 1.x updater's layout (`distribution.json` format 2, `local-build`, `build-inputs.zip`).
+  File #2 shows as unavailable in source packages.
+- Assets are named `RE-Outbreak-Enhanced-<OS>-<arch>-<tag>.zip`. Prepare release calls
+  **Windows build script** and **Linux build script** (`workflow_call`) on the release commit.
+- `tools/linux/build.py --check` compiles the recompiler, the graphics library and the native
+  gameplay libraries without a disc.
+
+**Checked:** a Prepare release dry run (all jobs), the build-script workflows, cross-tests
+2097, the Windows package's headless check under Wine. Not done: building and playing from
+either zip on a real machine.
+
+## PR #19: release tests ignore the job's environment; package-windows
+
+**Why:** the first publish run failed in the Windows job: two release tests read the run's
+own `PUBLISH=true`.
+
+**How:** every release test clears the variables `release.py` reads (`clean_environment`)
+and `patch.dict` restores them. The Windows job is renamed `package-windows`.
+
+**Checked:** release tests with and without a publish run's variables; a dry run.
+
+## PR #20: Linux validation; publish, package times and one-zip artifacts
+
+**Why:** the Universal launcher check mostly repeated other checks and tested against the
+kit-era RC1 package; publish failed with HTTP 404; the Linux package failed to build for a
+player west of UTC; and artifacts downloaded as a zip inside a zip.
+
+**How:**
+- **Linux validation** (Source checks and Server compatibility, moved from Windows
+  validation with the same names, plus Linux launcher) and **Windows validation** (Windows
+  launcher). Both launcher jobs build their release package with `release.py package` and
+  run the headless check from the extracted zip. `shared-launcher.yml` and the RC1 parity
+  tools are removed; macOS stays commented out.
+- Publish: `GET releases/tags/<tag>` never returns drafts, so `releases_for_tag` searches
+  the release list. A draft left by a stopped run is reused (`gh release upload --clobber`);
+  a published tag or several drafts are refused.
+- ZIP times carry no time zone. Packages stored the commit time in UTC, so in UTC-5 the
+  unpacked source was five hours in the future and ninja stopped with "manifest
+  'build.ninja' still dirty". `_zip_time` now stores a time a day before the commit (in
+  `game-source.zip` too, with normal file modes), and `SourceGameBuild.StampUnpacked` sets
+  unpacked files to the unpack time.
+- Each package job uploads its zip with `upload-artifact` v7 `archive: false`, so it
+  downloads as that one zip; hand-off artifacts are named `internal-…`.
+- Documentation brought up to date for Windows and Linux only.
+
+**Checked:** release tests 27, cross-tests 2098, a Linux package built and checked locally,
+a Prepare release dry run and Windows validation on GitHub, the downloaded artifact. Not
+done: a real publish run (only from `main`).

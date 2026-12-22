@@ -232,17 +232,32 @@ def verify_platform_package(path, tag, prerelease, source, platform):
                 raise ValueError(game_name + ' holds more than the game build needs.')
 
 
-def game_source(root, source, target):
-    """This commit's source without docs, launcher source and release tooling."""
-    run('git', 'archive', '--format=zip', '-9', '-o', str(target), source, '--', '.',
+def game_source(root, source, target, when):
+    """This commit's source without docs, launcher source and release tooling.
+
+    Every entry gets the time `when` (see _zip_time) in place of the commit time git writes.
+    """
+    raw = target.with_name(target.name + '.git-archive')
+    run('git', 'archive', '--format=zip', '-o', str(raw), source, '--', '.',
         *(':!' + path for path in GAME_SOURCE_EXCLUDE), cwd=root)
-    with zipfile.ZipFile(target, 'a') as archive:
-        for name in GAME_SOURCE_LAUNCHER_FILES:
-            data = subprocess.run(['git', 'show', f'{source}:{name}'], cwd=root, capture_output=True,
-                                  check=True).stdout
-            info = zipfile.ZipInfo(name, archive.infolist()[0].date_time)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, data)
+    try:
+        with zipfile.ZipFile(raw) as original, zipfile.ZipFile(target, 'x') as archive:
+            for item in original.infolist():
+                info = zipfile.ZipInfo(item.filename, when)
+                if item.external_attr >> 16:  # git records a mode for executables only
+                    info.create_system, info.external_attr = item.create_system, item.external_attr
+                elif item.is_dir():
+                    info.create_system, info.external_attr = 3, (stat.S_IFDIR | 0o755) << 16 | 0x10
+                else:
+                    info.create_system, info.external_attr = 3, (stat.S_IFREG | 0o644) << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, original.read(item), compresslevel=9)
+            for name in GAME_SOURCE_LAUNCHER_FILES:
+                data = subprocess.run(['git', 'show', f'{source}:{name}'], cwd=root, capture_output=True,
+                                      check=True).stdout
+                zip_member(archive, name, data, False, when)
+    finally:
+        raw.unlink(missing_ok=True)
 
 
 def server_files(server):
@@ -316,8 +331,8 @@ def package_platform(root, work, platform, launcher, server=None):
     name = platform_package_name(opts['tag'], platform)
     prefix = name[:-len('.zip')] + '/'
     game = work / spec['source']
-    game_source(root, source, game)
     when = _zip_time(int(run('git', 'show', '-s', '--format=%ct', source, cwd=root)))
+    game_source(root, source, game, when)
     repository = os.environ['GITHUB_REPOSITORY']
     files = []  # (path in the package, bytes, executable)
     for path in sorted(launcher.rglob('*')):
@@ -371,7 +386,15 @@ def package_platform(root, work, platform, launcher, server=None):
 
 
 def _zip_time(seconds):
-    return time.gmtime(max(seconds, 315532800))[:6]  # ZIP cannot store dates before 1980.
+    """A ZIP entry time a day before `seconds` (the commit time).
+
+    ZIP stores a time without a time zone, and unzip tools read it as local time. A time
+    written in UTC is then hours in the future west of UTC, and builds of such files never
+    finish (ninja: "manifest 'build.ninja' still dirty"). A day earlier is in the past in
+    every time zone (UTC-12 to UTC+14).
+    """
+    seconds = max(seconds - 86400, 315532800)  # ZIP cannot store dates before 1980,
+    return time.gmtime(seconds - seconds % 2)[:6]  # and counts seconds in steps of two.
 
 
 def attach(work, extra, platforms):
@@ -520,18 +543,48 @@ def publish(work):
     if ref['type'] != 'commit' or ref['sha'] != opts['source']:
         raise ValueError('Existing tag does not point to the validated commit.')
     files = [str(work / 'assets' / item['name']) for item in opts['assets']]
-    run('gh', 'release', 'create', tag, '--repo', repo, '--verify-tag', '--target', opts['source'],
-        '--title', 'RE: Outbreak ' + tag, '--draft', '--notes-file', str(work / 'release-notes.md'), *files)
-    release = api(f'repos/{repo}/releases/tags/{tag}')
+    notes = (work / 'release-notes.md').read_text(encoding='utf-8')
+    existing = releases_for_tag(repo, tag)
+    if any(not r['draft'] for r in existing):
+        raise ValueError(f'{tag} is already published; prepare a new version instead.')
+    if len(existing) > 1:
+        raise ValueError(f'{len(existing)} draft releases use {tag}; delete all but one, then run again.')
+    if existing:
+        # A draft left by an earlier run that stopped (for example before verification): its
+        # files are replaced, and the notes and settings are set below.
+        print(f'Reusing the draft release for {tag}.')
+        run('gh', 'release', 'upload', tag, '--repo', repo, '--clobber', *files)
+    else:
+        run('gh', 'release', 'create', tag, '--repo', repo, '--verify-tag', '--target', opts['source'],
+            '--title', 'RE: Outbreak ' + tag, '--draft', '--notes-file', str(work / 'release-notes.md'), *files)
+        existing = releases_for_tag(repo, tag)
+        if len(existing) != 1:
+            raise ValueError(f'The new draft release for {tag} was not found.')
+    release = api(f'repos/{repo}/releases/{existing[0]["id"]}')
     remote = {a['name']: a for a in release['assets']}
     for asset in opts['assets']:
         if remote.get(asset['name'], {}).get('digest') != 'sha256:' + asset['sha256']:
             raise ValueError('Uploaded asset verification failed; release remains a draft.')
     # Configure draft prereleases too; stable releases become Latest only when published.
     api(f'repos/{repo}/releases/{release["id"]}', 'PATCH',
-        {'prerelease': opts['prerelease'], 'draft': opts['publication'] != 'publish',
+        {'name': 'RE: Outbreak ' + tag, 'body': notes,
+         'prerelease': opts['prerelease'], 'draft': opts['publication'] != 'publish',
          'make_latest': 'false' if opts['prerelease'] or opts['publication'] != 'publish' else 'true'})
     print(release['html_url'])
+
+
+def releases_for_tag(repo, tag):
+    """Every release, drafts included, made for this tag.
+
+    GET releases/tags/<tag> never returns a draft (it answers 404), so the list is searched.
+    """
+    found = []
+    for page in range(1, 21):
+        batch = api(f'repos/{repo}/releases?per_page=100&page={page}') or []
+        found += [r for r in batch if r.get('tag_name') == tag]
+        if len(batch) < 100:
+            break
+    return found
 
 
 if __name__ == '__main__':
