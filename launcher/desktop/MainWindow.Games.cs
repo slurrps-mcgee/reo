@@ -13,7 +13,8 @@ public partial class MainWindow {
     bool backdropTransition;
     readonly Dictionary<string, IImage> backdropArtwork = new();
     // Source packages build File #1 only so far; checkouts can have both games.
-    bool Playable(string id) => id == "file1" || (id == "file2" && !SourceGameBuild.IsPackage(root));
+    bool Playable(string id) => id == "file1" ||
+                                (id == "file2" && GameDefinition.FileTwoReady && !SourceGameBuild.IsPackage(root));
     string PlayButtonLabel => settings.Game.Id == "file2" ? "Play File #2" : "Play File #1";
     void KeepPlayViewport(object? sender, RequestBringIntoViewEventArgs e) {
         // Selecting a case must not automatically scroll the enclosing Play

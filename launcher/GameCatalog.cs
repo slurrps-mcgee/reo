@@ -8,6 +8,11 @@ public record GameDefinition(string Id, string Name, string ElfName, string Data
     public static readonly GameDefinition Second =
         new("file2", "Outbreak: File #2", "SLUS_209.84", "game_data_file2", "play-file2");
     public static GameDefinition Find(string id) => id == "file2" ? Second : First;
+    // File #2 is not offered until the 2.0 changes (Modern controls, cameras, HUD, PAUSE settings)
+    // are ported to it: its case says "Not available yet" in every launcher, packaged or built
+    // from a checkout. Set true once File #2 has them (release downloads then still need it to
+    // build from source; see MainWindow.Playable).
+    public static readonly bool FileTwoReady = false;
 }
 public sealed partial class Settings {
     public string SelectedGame { get; set; } = "file1";

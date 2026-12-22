@@ -13,6 +13,9 @@ of Resident Evil Outbreak (PS2). It includes the online improvements from
 Install it from a release zip (see [REQUIREMENTS.md](REQUIREMENTS.md)) or with
 [RecompLauncher](docs/RECOMPLAUNCHER.md) on Windows and Linux.
 
+**File #2 is not available yet:** the 2.0 changes are still being ported to it, so the
+launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
+
 </div>
 
 ---

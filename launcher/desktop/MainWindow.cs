@@ -591,7 +591,7 @@ public partial class MainWindow : Window {
                 return;
             }
             if (!Playable(gameId)) {
-                Status.Text = "Outbreak: File #2 is not available in this package yet.";
+                Status.Text = "Outbreak: File #2 is not available yet: the 2.0 changes are still being ported to it.";
                 return;
             }
             settings.SelectedGame = gameId;
