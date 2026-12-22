@@ -295,6 +295,10 @@ class PlatformPackageTests(unittest.TestCase):
             for name in (spec['launcher'], spec['bridge'], *spec['helpers'], 'LICENSE'):
                 (launcher / name).write_bytes(b'binary')
             (launcher / spec['launcher']).chmod(0o755)
+        # publish-windows.ps1 copies the runtime licences, which the repository may also ship.
+        (self.launchers['win-x64'] / 'LICENSES').mkdir()
+        (self.launchers['win-x64'] / 'LICENSES/MIT.txt').write_text('runtime copy\n')
+        (self.launchers['win-x64'] / 'LICENSES/Runtime-NOTICES.TXT').write_text('runtime\n')
         self.launcher = self.launchers['linux-x64']
         self.server = self.root / 'server'
         (self.server / 'source').mkdir(parents=True)
@@ -374,9 +378,12 @@ class PlatformPackageTests(unittest.TestCase):
                                      'Assets/font.ttf', 'build-inputs.zip', 'distribution.json',
                                      'package-manifest.json', 'THIRD-PARTY-NOTICES.txt', 'README.md',
                                      'REQUIREMENTS.md', 'recomplauncher.json', 'LICENSE', 'NOTICE.md',
-                                     'PATCH_NOTES.md', 'LICENSES/MIT.txt', 'network-server/server-manifest.json',
+                                     'PATCH_NOTES.md', 'LICENSES/MIT.txt', 'LICENSES/Runtime-NOTICES.TXT',
+                                     'network-server/server-manifest.json',
                                      'network-server/source/run.py', 'network-server/requirements.txt',
                                      'network-server/README.md'})
+            # A licence the repository ships is packaged once, from the repository.
+            self.assertEqual(archive.read(prefix + 'LICENSES/MIT.txt'), b'mit\n')
             dist = json.loads(archive.read(prefix + 'distribution.json'))
             listing = json.loads(archive.read(prefix + 'package-manifest.json'))
             readme = archive.read(prefix + 'README.md').decode()

@@ -324,7 +324,11 @@ def package_platform(root, work, platform, launcher, server=None):
         if path.is_symlink() or not (path.is_file() or path.is_dir()):
             raise ValueError('Published launcher may contain only regular files: ' + str(path))
         relative = path.relative_to(launcher).as_posix()
-        if path.is_file() and relative not in PACKAGE_NOTICES:  # the repository's copies are used
+        # The repository's notices are used, and its licences where it has the same file
+        # (publish-windows.ps1 also copies the runtime licences the repository ships).
+        repository_copy = relative in PACKAGE_NOTICES or (
+            relative.startswith('LICENSES/') and (root / relative).is_file())
+        if path.is_file() and not repository_copy:
             files.append((relative, path.read_bytes(), bool(path.stat().st_mode & 0o111)))
     files.append((spec['source'], game.read_bytes(), False))
     for notice in PACKAGE_NOTICES:
