@@ -98,6 +98,7 @@ public static partial class SourceGameBuild {
             ZipFile.ExtractToDirectory(archive, staging);  // refuses entries outside the folder
             if (!File.Exists(Script(staging)))
                 throw new IOException($"{Path.GetFileName(archive)} has no tools/{Os}/build.py.");
+            StampUnpacked(staging);
             File.WriteAllText(Path.Combine(staging, ".reo-source-complete"), expected + "\n");
             if (Directory.Exists(source)) Directory.Delete(source, true);
             Directory.Move(staging, source);
@@ -105,6 +106,15 @@ public static partial class SourceGameBuild {
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
         return source;
+    }
+
+    // ZIP times carry no time zone, so a package's file times can lie in the future here
+    // (a zip written in UTC, unpacked west of UTC). Ninja then never finds the build up to
+    // date ("manifest 'build.ninja' still dirty"). Unpacked files take the unpack time.
+    internal static void StampUnpacked(string folder) {
+        var now = DateTime.UtcNow;
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            File.SetLastWriteTimeUtc(file, now);
     }
 
     [GeneratedRegex(@"^\[(\d+)/(\d+)\]\s+(.*)$")]

@@ -29,7 +29,9 @@ internal static class SourceGameBuildTests {
             using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create)) {
                 using (var writer = new StreamWriter(zip.CreateEntry("tools/linux/build.py").Open())) writer.Write("print('build')\n");
                 using (var writer = new StreamWriter(zip.CreateEntry("tools/windows/build.py").Open())) writer.Write("print('build')\n");
-                using (var writer = new StreamWriter(zip.CreateEntry("CMakeLists.txt").Open())) writer.Write("project(x)\n");
+                var cmake = zip.CreateEntry("CMakeLists.txt");
+                cmake.LastWriteTime = DateTimeOffset.Now.AddDays(2);  // a zip written east of here, or in UTC
+                using (var writer = new StreamWriter(cmake.Open())) writer.Write("project(x)\n");
             }
             string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
             File.WriteAllText(Path.Combine(package, "release.json"), $"{{\"format\":1,\"gameSourceSha256\":\"{sha}\"}}");
@@ -42,6 +44,8 @@ internal static class SourceGameBuildTests {
                   "Source package: the source unpacks into the data folder, named by its hash");
             check(SourceGameBuild.PrepareSource(package, home) == source && File.Exists(SourceGameBuild.Script(source)) &&
                   File.Exists(Path.Combine(source, ".reo-source-complete")), "Linux package: the source is unpacked once and marked complete");
+            check(File.GetLastWriteTimeUtc(Path.Combine(source, "CMakeLists.txt")) <= DateTime.UtcNow,
+                  "Source package: unpacked files take the unpack time, never a future zip time (ninja would never finish)");
             File.WriteAllText(SourceGameBuild.Script(source), "kept");
             SourceGameBuild.PrepareSource(package, home);
             check(File.ReadAllText(SourceGameBuild.Script(source)) == "kept", "Linux package: a complete unpack is reused, keeping its build folder");

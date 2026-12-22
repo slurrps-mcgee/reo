@@ -20,8 +20,9 @@ the same pull request or branch.
 | Windows launcher | Clean launcher and native helper build, headless checks of all 14 pages, Windows service and adapter tests, both games' audio IPC bridges, native cheat, display-sync, netcode and File #2 unlock fixtures, folder and single-file publish, updater process tests, then the Windows release package built as Prepare release builds it (single-file launcher, server source, `build-inputs.zip`) and its headless UI check from the extracted zip |
 
 The launcher jobs package with `tools/release/release.py package` as a validate-only
-prerelease named after the commit's version (`v2.0.0-ci`), and upload the zip as
-`launcher-preview-linux-x64` or `launcher-preview-win-x64`. Like a release, it holds the
+prerelease named after the commit's version (`v2.0.0-ci`), and upload the zip itself as
+the run's artifact (`RE-Outbreak-Enhanced-Linux-x64-v2.0.0-ci.zip` or the Windows one): it
+downloads as that zip, not zipped again (`upload-artifact` v7, `archive: false`). Like a release, it holds the
 launcher and the game source: it builds the game from a disc on the player's computer.
 Reports and packages expire after seven days. Releases are published by
 **Prepare release** (below).
@@ -153,7 +154,9 @@ this repository (jobs waited 15 minutes and were cancelled without running a ste
 `macos-14` is retired; `macos-latest` started at once.
 
 The `assemble` job then re-verifies the platform zips and their checksums and adds them to the
-Windows release plan (`release.py attach`); it runs on dry runs too. Publication waits for
+Windows release plan (`release.py attach`); it runs on dry runs too. Each package job
+also uploads its zip as an artifact named after the file, which downloads as that one zip;
+the `internal-…` artifacts only carry files between the jobs. Publication waits for
 every enabled package. To ship without one platform, disable its job and remove its
 `--platform` from the `assemble` step. The macOS launcher is not notarized, and neither
 job compiles the game or runs gameplay.

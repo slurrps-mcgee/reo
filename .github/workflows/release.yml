@@ -111,14 +111,21 @@ jobs:
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$work/smoke-package"
           & "$work/smoke-package/$($zip.BaseName)/Outbreak.Launcher.exe" --headless-check "$work/smoke-report" | Tee-Object "$work/smoke.log"
           if ($LASTEXITCODE) { throw 'Extracted release package failed its UI checks.' }
+      - name: Upload the Windows package (one zip, not zipped again)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-ninja/release/assets/RE-Outbreak-Enhanced-Windows-x64-${{ inputs.tag }}.zip
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: prepared-release
+          name: internal-windows-plan  # for assemble; download the zip above
           path: |
             build-ninja/release/assets/
             build-ninja/release/release-plan.json
             build-ninja/release/release-notes.md
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
@@ -170,13 +177,20 @@ jobs:
           unzip -q "$work"/RE-Outbreak-Enhanced-Linux-x64-*.zip -d "$work/smoke-package"
           package=$(echo "$work"/smoke-package/RE-Outbreak-Enhanced-Linux-x64-*)
           "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+      - name: Upload the Linux package (one zip, not zipped again)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-ninja/release-linux/RE-Outbreak-Enhanced-Linux-x64-${{ inputs.tag }}.zip
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: prepared-release-linux
+          name: internal-package-linux  # for assemble; download the zip above
           path: |
             build-ninja/release-linux/*.zip
             build-ninja/release-linux/*.zip.sha256
-          retention-days: 14
+          retention-days: 3
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -230,13 +244,20 @@ jobs:
 #         ditto -x -k "$work"/RE-Outbreak-Enhanced-macOS-arm64-*.zip "$work/smoke-package"
 #         package=$(echo "$work"/smoke-package/RE-Outbreak-Enhanced-macOS-arm64-*)
 #         "$package/Outbreak.Launcher" --headless-check "$PWD/$work/smoke-report" | tee "$work/smoke.log"
+#     - name: Upload the macOS package (one zip, not zipped again)
+#       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+#       with:
+#         path: build-ninja/release-macos/RE-Outbreak-Enhanced-macOS-arm64-${{ inputs.tag }}.zip
+#         archive: false
+#         retention-days: 14
+#         if-no-files-found: error
 #     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
 #       with:
-#         name: prepared-release-macos
+#         name: internal-package-macos  # for assemble; download the zip above
 #         path: |
 #           build-ninja/release-macos/*.zip
 #           build-ninja/release-macos/*.zip.sha256
-#         retention-days: 14
+#         retention-days: 3
 #         compression-level: 0
 #         if-no-files-found: error
 #     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -269,11 +290,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          name: prepared-release
+          name: internal-windows-plan
           path: build-ninja/prepared-release
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          pattern: prepared-release-*
+          pattern: internal-package-*
           path: build-ninja/platform-packages
           merge-multiple: true
       - name: Verify and add the Linux package
@@ -283,12 +304,12 @@ jobs:
           --from build-ninja/platform-packages --platform linux-x64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-assets
+          name: internal-release-assets  # for publish
           path: |
             build-ninja/prepared-release/assets/
             build-ninja/prepared-release/release-plan.json
             build-ninja/prepared-release/release-notes.md
-          retention-days: 14
+          retention-days: 3
           compression-level: 0
           if-no-files-found: error
 
@@ -309,7 +330,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          name: release-assets
+          name: internal-release-assets
           path: build-ninja/prepared-release
       - name: Create the version tag
         # The workflow token: a tag it creates does not start a second release run.

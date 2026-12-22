@@ -21,7 +21,7 @@ Run **Prepare release** with **publish** off first. It writes
 `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip`, `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`
 (and `...-macOS-arm64-<tag>.zip` once that job is enabled), each with a `.sha256` file,
 checks each package's inventory and runs the launcher's headless UI check from the
-extracted zip. Download the artifacts from the run to test them before publishing.
+extracted zip. Download the `RE-Outbreak-Enhanced-…zip` artifacts from the run to test them before publishing (each downloads as that one zip; ignore the `internal-…` ones).
 
 Then run it again with **publish** on. Prereleases need a suffix (`-rc1`); stable releases
 need `main`.

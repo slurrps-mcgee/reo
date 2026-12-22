@@ -82,6 +82,7 @@ jobs:
           $version = [regex]::Match((Get-Content launcher/Updates.cs -Raw), 'DefaultVersion = "([0-9.]+)"').Groups[1].Value
           $env:GITHUB_EVENT_NAME = 'workflow_dispatch'
           $env:RELEASE_TAG = "v$version-ci"
+          "PACKAGE=build-ninja/ci/package/windows/RE-Outbreak-Enhanced-Windows-x64-v$version-ci.zip" >> $env:GITHUB_ENV
           $env:PRERELEASE = 'true'
           $env:PUBLISH = 'false'
           python -B tools/release/release.py package --platform win-x64 --launcher build-ninja/ci/package/launcher --server build-ninja/ci/package/server --work build-ninja/ci/package/windows
@@ -104,11 +105,10 @@ jobs:
             build-ninja/ci/package/ui.log
           retention-days: 7
           if-no-files-found: warn
-      - name: Upload the Windows package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - name: Upload the Windows package (one zip, not zipped again)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: launcher-preview-win-x64
-          path: build-ninja/ci/package/windows/RE-Outbreak-Enhanced-Windows-x64-*.zip
+          path: ${{ env.PACKAGE }}
+          archive: false
           retention-days: 7
-          compression-level: 0
           if-no-files-found: error
