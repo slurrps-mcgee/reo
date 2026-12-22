@@ -41,8 +41,8 @@ public static class UpdateWorker {
             // Publish metadata last. Each replacement is atomic; the backup covers the transaction.
             var ordered = paths
                               .OrderBy(p => p == "package-manifest.json" ? 2
-                                            : p == "distribution.json"   ? 1
-                                                                         : 0)
+                                            : p is "distribution.json" or "release.json" ? 1
+                                                                                         : 0)
                               .ToList();
             foreach (string relative in ordered) {
                 string destination = Updates.SafePath(target, relative);

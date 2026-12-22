@@ -37,6 +37,12 @@ repository checkout:
 - `release.json`, the release identity (and the checksum of `game-source.zip`)
 - the licence notices and `PATCH_NOTES.md`
 
+**Check for updates** installs newer releases from the launcher: it downloads
+`RE-Outbreak-Enhanced-Linux-x64-<tag>.zip`, verifies it against its SHA-256 and
+`package-manifest.json`, replaces the launcher's files in place (the running launcher keeps
+its open files) with a backup, and restarts. A Linux zip without `package-manifest.json`
+(built before in-launcher updates) cannot update itself: replace it by hand once.
+
 Install the packages listed above (a release package does not need `dotnet-sdk-10.0`: its
 launcher carries its own runtime), extract the zip and run `./Outbreak.Launcher`. Choose your
 disc image and press **Build game**: the launcher unpacks `game-source.zip` once into

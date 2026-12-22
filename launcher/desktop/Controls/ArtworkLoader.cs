@@ -63,8 +63,11 @@ internal static class ArtworkLoader {
         }
         catch(Exception e)when(e is IOException or ArgumentException or NotSupportedException){return null;}
     }
+    // Covers keep up to TextureLines rows (512 before, which blurred on 1440p and 4K screens),
+    // with the PS2's 15-bit colour and ordered dithering.
+    const double TextureLines=1024;
     internal static IImage Ps2Texture(IImage image,bool available) {
-        double scale=Math.Min(1,512/image.Size.Height);
+        double scale=Math.Min(1,TextureLines/image.Size.Height);
         int width=Math.Max(1,(int)Math.Round(image.Size.Width*scale)),height=Math.Max(1,(int)Math.Round(image.Size.Height*scale));
         using var raster=new RenderTargetBitmap(new PixelSize(width,height),new Vector(96,96));
         using(var context=raster.CreateDrawingContext())context.DrawImage(image,new Rect(0,0,width,height));

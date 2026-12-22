@@ -419,7 +419,13 @@ class PlatformPackageTests(unittest.TestCase):
             names = {n[len(prefix):] for n in archive.namelist()}
             self.assertEqual(names, {'Outbreak.Launcher', 'Assets/font.ttf', 'libReo.Platform.so',
                                      'game-source.zip', 'release.json', 'LICENSE',
-                                     'NOTICE.md', 'PATCH_NOTES.md', 'LICENSES/MIT.txt'})
+                                     'NOTICE.md', 'PATCH_NOTES.md', 'LICENSES/MIT.txt',
+                                     'package-manifest.json'})
+            # The launcher updates in place from the inventory (launcher/Updates.Package.cs).
+            listing = json.loads(archive.read(prefix + 'package-manifest.json'))
+            self.assertEqual({i['path'] for i in listing} | {'package-manifest.json'}, names)
+            for item in listing:
+                self.assertEqual(hashlib.sha256(archive.read(prefix + item['path'])).hexdigest(), item['sha256'])
             mode = lambda name: archive.getinfo(prefix + name).external_attr >> 16
             self.assertEqual(mode('Outbreak.Launcher') & 0o777, 0o755)
             self.assertEqual(archive.read(prefix + 'LICENSE'), b'license\n')
@@ -427,6 +433,7 @@ class PlatformPackageTests(unittest.TestCase):
             game = archive.read(prefix + 'game-source.zip')
         self.assertEqual((identity['releaseTag'], identity['version'], identity['revision'], identity['layout']),
                          (self.TAG, '2.0.0', self.sha, 'launcher-and-game-source'))
+        self.assertEqual((identity['updateFormat'], identity['source']), (2, 'https://github.com/slurrps-mcgee/reo'))
         self.assertEqual(identity['gameSourceSha256'], hashlib.sha256(game).hexdigest())
         with zipfile.ZipFile(io.BytesIO(game)) as inner:
             files = {n for n in inner.namelist() if not n.endswith('/')}
@@ -472,7 +479,7 @@ class PlatformPackageTests(unittest.TestCase):
         # What a v1.x updater requires before it installs a Windows package (Updates.Validate).
         self.assertEqual((dist['format'], dist['updateFormat'], dist['installMode'], dist['platform'],
                           dist['source'], dist['version'], dist['layout']),
-                         (2, 2, 'local-build', 'win-x64', 'https://github.com/Ninjacornix/reo', '2.0.0',
+                         (2, 2, 'local-build', 'win-x64', 'https://github.com/slurrps-mcgee/reo', '2.0.0',
                           'self-contained-single-file'))
         self.assertTrue(dist['serverSourceBundled'])
         self.assertFalse(dist['bundledServer'])

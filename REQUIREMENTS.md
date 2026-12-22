@@ -73,6 +73,11 @@ Cinematic soundtracks are already mixed and follow Master volume.
 
 The launcher's **Patch notes** button shows what changed in each version.
 
+**Check for updates** (Launcher) looks at the project's GitHub releases. When a newer
+version is out, **Install** downloads it, checks its SHA-256, installs it over the current
+files (keeping a backup and your data) and restarts the launcher. Prereleases offer newer
+prereleases too.
+
 ## Co-op
 
 Choose **Host a game** in **Co-op** to host. On first use the launcher prepares a

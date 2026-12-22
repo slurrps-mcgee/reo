@@ -44,8 +44,8 @@ public static partial class Updates {
 
     public static string InstalledReleaseTag(string root) {
         var version = InstalledVersion(root);
-        if (AppLayout.Packaged(root)) {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "distribution.json")));
+        if (IdentityPath(root) is { } identity) {
+            using var document = JsonDocument.Parse(File.ReadAllText(identity));
             if (document.RootElement.TryGetProperty("releaseTag", out var value) &&
                 !string.IsNullOrEmpty(value.GetString())) {
                 string tag = value.GetString()!;

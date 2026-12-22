@@ -22,7 +22,7 @@ public partial class MainWindow {
             await CheckUpdates(false);
             return;
         }
-        if (!AppLayout.Packaged(root)) {
+        if (!Updates.Updatable(root)) {
             Process.Start(new ProcessStartInfo(ReleasesUrl) { UseShellExecute = true });
             return;
         }
@@ -56,10 +56,18 @@ public partial class MainWindow {
             var plan = await Updates.Prepare(client, availableUpdate, root, progress,
                                              updateCancellation.Token);
             preparedPlan = plan;
-            UpdateState.Text = "Preparing restart...";
-            await Updates.StartWorker(plan, updateCancellation.Token);
-            updateCancellation.Token.ThrowIfCancellationRequested();
-            File.WriteAllText(Path.Combine(plan.Work, "commit.json"), "{}");
+            if (OperatingSystem.IsWindows()) {
+                UpdateState.Text = "Preparing restart...";
+                await Updates.StartWorker(plan, updateCancellation.Token);
+                updateCancellation.Token.ThrowIfCancellationRequested();
+                File.WriteAllText(Path.Combine(plan.Work, "commit.json"), "{}");
+            } else {
+                // Linux: install now (files are replaced while the launcher runs), then restart.
+                UpdateState.Text = "Installing...";
+                string receipt = await Task.Run(() => Updates.InstallInPlace(plan, updateCancellation.Token));
+                UpdateState.Text = "Restarting...";
+                Updates.Restart(plan, receipt);
+            }
             updateRestarting = true;
             (Application.Current!.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
         } catch (OperationCanceledException) {
@@ -101,9 +109,9 @@ public partial class MainWindow {
                 if (!quiet)
                     Status.Text = $"No newer published {PlatformText.SystemName} release was found.";
             } else {
-                UpdateButton.Content = AppLayout.Packaged(root) ? "Install " + availableUpdate.Tag
-                                                                : "View " + availableUpdate.Tag;
-                UpdateState.Text = !AppLayout.Packaged(root)
+                UpdateButton.Content = Updates.Updatable(root) ? "Install " + availableUpdate.Tag
+                                                               : "View " + availableUpdate.Tag;
+                UpdateState.Text = !Updates.Updatable(root)
                                        ? "Use a release package to install updates."
                                    : availableUpdate.RequiresRebuild
                                        ? "Update available. The game is rebuilt once afterwards."

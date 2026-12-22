@@ -40,7 +40,10 @@ PLATFORMS = {
                   'identity': 'release.json', 'name': 'macOS (Apple Silicon)'},
 }
 # The updater accepts only packages naming this repository as their source (Updates.Repository).
-UPDATE_SOURCE = 'https://github.com/Ninjacornix/reo'
+# Packages name the repository their launcher updates from (launcher/Updates.cs Repository).
+UPDATE_SOURCE = 'https://github.com/slurrps-mcgee/reo'
+# Packages the launcher can update in place: each carries package-manifest.json.
+UPDATABLE = ('win-x64', 'linux-x64')
 # Windows packages also carry the player documents and the source-only network server.
 WINDOWS_DOCUMENTS = ('README.md', 'REQUIREMENTS.md', 'recomplauncher.json')
 
@@ -177,8 +180,10 @@ def verify_platform_package(path, tag, prerelease, source, platform):
         names = {name[len(prefix):] for name in members}
         required = {spec['identity'], game_name, spec['launcher'], spec['bridge'], *spec['helpers'],
                     *PACKAGE_NOTICES}
+        if platform in UPDATABLE:
+            required.add('package-manifest.json')
         if windows:
-            required |= {'package-manifest.json', 'THIRD-PARTY-NOTICES.txt', *WINDOWS_DOCUMENTS,
+            required |= {'THIRD-PARTY-NOTICES.txt', *WINDOWS_DOCUMENTS,
                          'network-server/server-manifest.json'}
         if not required <= names:
             raise ValueError('Incomplete platform package: ' + ', '.join(sorted(required - names)))
@@ -204,9 +209,11 @@ def verify_platform_package(path, tag, prerelease, source, platform):
         expected.update({'format': 2, 'updateFormat': 2, 'installMode': 'local-build',
                          'layout': 'self-contained-single-file', 'source': UPDATE_SOURCE} if windows else
                         {'format': 1, 'layout': 'launcher-and-game-source'})
+        if platform == 'linux-x64':
+            expected.update({'updateFormat': 2, 'source': UPDATE_SOURCE})
         if any(identity.get(key) != value for key, value in expected.items()):
             raise ValueError('Platform package release identity mismatch.')
-        if windows:
+        if platform in UPDATABLE:
             listing = json.loads(archive.read(prefix + 'package-manifest.json').decode('utf-8-sig'))
             listed = {}
             for item in listing:
@@ -218,6 +225,7 @@ def verify_platform_package(path, tag, prerelease, source, platform):
                     raise ValueError('Package inventory mismatch: ' + item['path'])
             if set(listed) | {'package-manifest.json'} != names:
                 raise ValueError('Package inventory does not list every file.')
+        if windows:
             starter = json.loads(archive.read(prefix + 'recomplauncher.json').decode('utf-8-sig'))
             if starter.get('format') != 1 or spec['launcher'] not in starter.get('start', {}).get('program', []):
                 raise ValueError('recomplauncher.json does not start the packaged launcher.')
@@ -366,8 +374,10 @@ def package_platform(root, work, platform, launcher, server=None):
                     'validation': {'gameBuildInCi': False, 'gameplayRerun': False, 'pending': True}}
     else:
         identity = {'format': 1, 'layout': 'launcher-and-game-source', **identity}
+        if platform == 'linux-x64':  # the launcher updates itself from this repository's releases
+            identity.update(updateFormat=2, source=UPDATE_SOURCE)
     files.append((spec['identity'], (json.dumps(identity, indent=2) + '\n').encode(), False))
-    if windows:
+    if platform in UPDATABLE:
         listing = [{'path': n, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
                    for n, data, _ in files]
         files.append(('package-manifest.json', (json.dumps(listing, indent=2) + '\n').encode(), False))
