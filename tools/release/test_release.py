@@ -27,7 +27,7 @@ def zipped(files):
 
 # The variables release.py reads. CI runs these tests inside release jobs, whose own values
 # (PUBLISH=true in a publish run) must not reach a test that does not set them itself.
-RELEASE_ENVIRONMENT = ('PUBLISH', 'RELEASE_TAG', 'PRERELEASE', 'RELEASE_NOTES', 'GITHUB_EVENT_NAME',
+RELEASE_ENVIRONMENT = ('PUBLISH', 'RELEASE_TAG', 'PRERELEASE', 'GITHUB_EVENT_NAME',
                        'GITHUB_SHA', 'GITHUB_REF', 'GITHUB_REPOSITORY', 'GH_TOKEN', 'GITHUB_TOKEN',
                        'RELEASE_TOKEN')
 
@@ -283,6 +283,12 @@ class ReleaseTests(unittest.TestCase):
         environment = {'RELEASE_TAG': 'v2.0.0-rc1', 'PRERELEASE': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
                        'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_SHA': 'a' * 40,
                        'GITHUB_REF': 'refs/heads/develop'}
+        # The notes come only from PATCH_NOTES.md: without a section for the tag nothing is built.
+        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api'), self.assertRaisesRegex(ValueError, "no section for v2.0.0-rc1"):
+            release.prepare(self.root, self.root / 'work')
+        self.assertFalse((self.root / 'work').exists())
+        (self.root / 'PATCH_NOTES.md').write_text('# Notes\n\n## v2.0.0-rc1 (testing prerelease)\n\n- Notes\n')
         with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
                 patch.object(release, 'api') as api:
             release.prepare(self.root, self.root / 'work')
@@ -332,8 +338,12 @@ class PatchNotesTests(unittest.TestCase):
     def test_shipped_patch_notes_cover_the_launcher_version(self):
         root = Path(__file__).resolve().parents[2]
         version = re.search(r'DefaultVersion\s*=\s*"([^"]+)"', (root / 'launcher/Updates.cs').read_text(encoding='utf-8-sig'))[1]
-        notes = release.patch_notes(root, 'v' + version + '-rc1') or release.patch_notes(root, 'v' + version)
-        self.assertIsNotNone(notes, 'PATCH_NOTES.md needs a section for the launcher version ' + version)
+        # The newest section is for this launcher version (its tag, such as v2.0.0-alpha.1).
+        newest = next(line[3:].split()[0] for line in (root / 'PATCH_NOTES.md').read_text(encoding='utf-8').splitlines()
+                      if line.startswith('## '))
+        self.assertRegex(newest, r'\Av' + re.escape(version) + r'(-|\Z)',
+                         'PATCH_NOTES.md needs a section for the launcher version ' + version)
+        self.assertEqual(release.release_notes(root, newest).splitlines()[0][3:].split()[0], newest)
 
 @unittest.skipIf(os.name == 'nt', 'Platform packages carry Unix permissions')
 class PlatformPackageTests(unittest.TestCase):
@@ -349,7 +359,8 @@ class PlatformPackageTests(unittest.TestCase):
                       'launcher/Updates.cs': 'public const string DefaultVersion = "2.0.0";\n',
                       'tools/linux/build.py': 'print("build")\n', 'tools/macos/build.py': 'print("build")\n',
                       'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n',
-                      'LICENSE': 'license\n', 'NOTICE.md': 'notice\n', 'PATCH_NOTES.md': '# Notes\n',
+                      'LICENSE': 'license\n', 'NOTICE.md': 'notice\n',
+                      'PATCH_NOTES.md': '# Notes\n\n## v2.0.0-rc1 (testing prerelease)\n\n- Fixture notes\n',
                       'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n',
                       'tools/windows/build.py': 'print("build")\n', 'launcher/native.manifest': '<assembly/>\n',
                       'launcher/Assets/game-icon.rc': '1 ICON "app-icon.ico"\n', 'launcher/Assets/app-icon.ico': 'ico',
@@ -554,6 +565,7 @@ class PlatformPackageTests(unittest.TestCase):
         self.assertEqual([a['name'] for a in plan['assets']], [name, name + '.sha256'])
         self.assertEqual(plan['platforms'], ['win-x64'])
         notes = (work / 'release-notes.md').read_text()
+        self.assertTrue(notes.startswith('## v2.0.0-rc1 (testing prerelease)\n\n- Fixture notes\n'))
         self.assertIn('<!-- reo:requires-rebuild -->', notes)
         self.assertIn('No game build is included', notes)
 

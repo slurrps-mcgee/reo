@@ -97,15 +97,19 @@ a dry run that packages and checks but creates nothing.
 
 | Input | Meaning |
 | --- | --- |
-| `tag` | Version, such as `v2.0.0-rc1` or `v2.0.0`. |
+| `tag` | Version, such as `v2.0.0-alpha.1` or `v2.0.0`. |
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
-| `notes` | Optional release notes. Empty: the `PATCH_NOTES.md` section whose heading starts with the tag (`## v2.0.0-rc1 ...`). CI appends the source commit and validation limits. |
+
+The release notes are always the `PATCH_NOTES.md` section whose heading starts with the tag
+(`## v2.0.0-alpha.1 (testing prerelease)`), the same text the launcher's Patch notes window
+shows. CI appends the source commit and validation limits. There is no notes box: a tag with no
+section stops the run at its first step, before anything is built.
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from
 the default branch; run from the default branch, or create the tag yourself first
-(`git tag v2.0.0-rc1 <commit>` and push it). A pushed tag starts nothing; the publish run
+(`git tag v2.0.0-alpha.1 <commit>` and push it). A pushed tag starts nothing; the publish run
 accepts an existing tag that names the selected commit.
 
 ### Common rules

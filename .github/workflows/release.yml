@@ -7,7 +7,7 @@ name: Prepare release
 # (everything a player's build compiles without a disc); nothing is assembled or published
 # unless both pass.
 # Releases are manual only: Actions > Prepare release > Run workflow, with "publish"
-# ticked (v2.0.0-rc1 = prerelease, v2.0.0 = stable, which must be on main). Pushing a
+# ticked (v2.0.0-alpha.1 = prerelease, v2.0.0 = stable, which must be on main). Pushing a
 # tag, merging or pushing a branch publishes nothing. A publish run creates its tag on
 # the selected commit only after packaging and every check passed; CI never moves an
 # existing tag. Without "publish" the run is a validate-only dry run.
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version, e.g. v2.0.0-rc1 (prerelease) or v2.0.0 (stable, branch main)'
+        description: 'Version, e.g. v2.0.0-alpha.1 (prerelease) or v2.0.0 (stable, branch main). Release notes: its PATCH_NOTES.md section'
         type: string
         required: true
       publish:
@@ -23,13 +23,9 @@ on:
         type: boolean
         default: false
       prerelease:
-        description: Testing prerelease (the tag needs a suffix such as -rc1)
+        description: Testing prerelease (the tag needs a suffix such as -alpha.1)
         type: boolean
         default: true
-      notes:
-        description: Release notes (default the PATCH_NOTES.md section); CI adds the build and validation limits
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -48,7 +44,6 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       PRERELEASE: ${{ inputs.prerelease }}
       PUBLISH: ${{ inputs.publish }}
-      RELEASE_NOTES: ${{ inputs.notes }}
       PYTHONUTF8: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       VULKAN_SDK: ${{ github.workspace }}/build-ninja/release-vulkan

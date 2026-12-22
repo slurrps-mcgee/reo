@@ -333,10 +333,11 @@ Five GitHub Actions workflows guard the code. Four check every pull request; the
 
 | Input | Meaning | Example |
 | --- | --- | --- |
-| `tag` | The version. A suffix such as `-rc1` means a prerelease; a stable tag must be run from `main` | `v2.0.0-rc2`, `v2.0.0` |
+| `tag` | The version. A suffix such as `-alpha.1` means a prerelease; a stable tag must be run from `main` | `v2.0.0-alpha.1`, `v2.0.0` |
 | `publish` | Off: a dry run that builds and checks everything but publishes nothing. On: creates the tag and the GitHub release | off for a first try |
-| `prerelease` | Marks the release as a testing prerelease | on for `-rc` tags |
-| `notes` | Release notes. Empty means the matching section of `PATCH_NOTES.md` | usually empty |
+| `prerelease` | Marks the release as a testing prerelease | on for `-alpha` tags |
+
+The release notes are not an input: they are always the tag's section of `PATCH_NOTES.md`, the same text the launcher's **Patch notes** window shows. A tag without a section stops the run before anything is built.
 
 ### Jobs, in order
 
@@ -585,15 +586,15 @@ python3 tools/linux/build.py --check
 A release is one manual workflow run: a dry run first, then the same run with **publish** ticked. Players on an earlier version then see it in **Check for updates**.
 
 - [ ] Merge everything for the release into `main` and wait for Linux validation and Windows validation to pass.
-- [ ] Pick the version. Testing builds take a suffix (`v2.0.0-rc2`); stable builds have none (`v2.0.0`) and must be run from `main`.
-- [ ] Set `DefaultVersion` in `launcher/Updates.cs` to the version without its suffix (`2.0.0` for `v2.0.0-rc2`) and merge it. `release.py` refuses to package a tag whose number does not match.
-- [ ] In `PATCH_NOTES.md`, add a section for the version with what players will notice. It becomes the GitHub release notes.
+- [ ] Pick the version. Testing builds take a suffix (`v2.0.0-alpha.1`, then `-alpha.2`); stable builds have none (`v2.0.0`) and must be run from `main`. Updates go by version order, where `alpha` comes before `beta`, `beta` before `rc`, and `rc` before the stable version, so never go back to an earlier word.
+- [ ] Set `DefaultVersion` in `launcher/Updates.cs` to the version without its suffix (`2.0.0` for `v2.0.0-alpha.1`) and merge it. `release.py` refuses to package a tag whose number does not match.
+- [ ] In `PATCH_NOTES.md`, put the version's section at the top, headed `## <tag>` (`## v2.0.0-alpha.1 (testing prerelease)`), with what players will notice. It is both the launcher's Patch notes and the GitHub release notes; the release refuses a tag without one. For the next alpha, rename the heading and add to the section.
 - [ ] If players must compile the game again, add `<!-- reo:requires-rebuild -->` to that section.
 - [ ] Add the matching entries to `CHANGELOG.md` and `docs/development/CHANGES.md`.
 - [ ] Delete any old draft release or tag with the same name. A tag left by an earlier attempt blocks a new one.
 - [ ] Run a dry run: Actions, **Prepare release**, Run workflow, enter the `tag`, leave **publish** off.
 - [ ] Download both zips from the run’s artifacts and try them: unzip, open the launcher, import, play.
-- [ ] Run it again with **publish** ticked (and **prerelease** ticked for an `-rc` tag).
+- [ ] Run it again with **publish** ticked (and **prerelease** ticked for an `-alpha` tag).
 - [ ] Open the release page and check both zips, the checksums and the notes.
 - [ ] On an installed older version, press **Check for updates**, then **Install**, and confirm the launcher restarts on the new version.
 
@@ -601,13 +602,13 @@ The same run from the command line:
 
 ```bash
 # Dry run
-gh workflow run release.yml -R slurrps-mcgee/reo --ref main -f tag=v2.0.0-rc2 -f publish=false -f prerelease=true
+gh workflow run release.yml -R slurrps-mcgee/reo --ref main -f tag=v2.0.0-alpha.1 -f publish=false -f prerelease=true
 
 # Publish
-gh workflow run release.yml -R slurrps-mcgee/reo --ref main -f tag=v2.0.0-rc2 -f publish=true -f prerelease=true
+gh workflow run release.yml -R slurrps-mcgee/reo --ref main -f tag=v2.0.0-alpha.1 -f publish=true -f prerelease=true
 
 # Remove a stale draft and tag before retrying
-gh release delete v2.0.0-rc1 -R slurrps-mcgee/reo --cleanup-tag
+gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 ```
 
 ## 11. Troubleshooting and quick reference

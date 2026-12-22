@@ -612,6 +612,7 @@ def prepare(root, work):
     """Check the requested release before any package is built."""
     opts = requested_options()
     source = release_source(root, opts)
+    release_notes(root, opts['tag'])  # before anything is built: the notes come only from PATCH_NOTES.md
     work.mkdir(parents=True, exist_ok=False)
     opts.update(repository=os.environ['GITHUB_REPOSITORY'], source=source)
     write_json(work / 'options.json', opts)
@@ -636,6 +637,16 @@ def patch_notes(root, tag):
     return '\n'.join(section).strip() or None
 
 
+def release_notes(root, tag):
+    """The release's notes: its PATCH_NOTES.md section, the one place the launcher's Patch notes
+    window and the GitHub release both read. A tag without a section is refused."""
+    notes = patch_notes(root, tag)
+    if notes is None:
+        raise ValueError(f"PATCH_NOTES.md has no section for {tag}: add '## {tag}' (for example "
+                         f"'## {tag} (testing prerelease)') with this release's notes, then run again.")
+    return notes
+
+
 def finalize(work, extra, root=None):
     """Start the release plan with the verified Windows package."""
     opts = json.loads((work / 'options.json').read_text())
@@ -651,8 +662,7 @@ def finalize(work, extra, root=None):
     opts['platforms'] = ['win-x64']
     opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
     write_json(work / 'release-plan.json', opts)
-    notes = (os.environ.get('RELEASE_NOTES', '').strip() or patch_notes(root or Path.cwd(), opts['tag']) or
-             '# RE: Outbreak ' + opts['tag'])
+    notes = release_notes(root or Path.cwd(), opts['tag'])
     # v1.x launchers warn that the game is compiled again after this update.
     notes += (f'\n\nBuilt from `{opts["source"]}`. Each package holds the launcher and the game source '
               'for this version: Import your disc and the launcher compiles the game on your computer. '

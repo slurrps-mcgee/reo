@@ -735,6 +735,13 @@ our own launcher should see how to set up File #1 or File #2 the first time they
   - the jobs build the AppImage, unpack it, run its `AppRun` headless check, and check that
     `--prepare` without a disc answers `wrong-input`;
   - `squashfs-tools` is installed for the release tests and `attach`.
+- Patch notes and release notes:
+  - `PATCH_NOTES.md`'s newest section is now `v2.0.0-alpha.1`, with the aim fixes (PR #23),
+    RecompLauncher, the AppImage and the setup guide added;
+  - Prepare release lost its `notes` input. `release.py` takes the notes only from the tag's
+    `PATCH_NOTES.md` section (`release_notes`), and `prepare` refuses a tag without one before
+    anything is built;
+  - the shipped-notes test checks that the newest section is for `DefaultVersion`.
 - Setup guide: a **?** button (`SetupGuideButton`) beside Patch notes opens
   `MainWindow.SetupGuide.cs`, with its text in `SetupGuide.cs`. It names the Play page's own
   buttons, checked against `NextStepActionLabel` and `PlayButtonLabel`. It opens once by itself
@@ -746,7 +753,8 @@ our own launcher should see how to set up File #1 or File #2 the first time they
   `RECOMPLAUNCHER_DATA` over a saved storage folder, the manifest against the launcher);
 - headless check 359 (13 new: the ? button, one window, File #1 and File #2 steps and serials,
   button names, no auto-open in capture runs);
-- `check_reference.py`; release tests 30 (the AppImage build test needs squashfs-tools and runs in CI);
+- `check_reference.py`; release tests 30 (the AppImage build test needs squashfs-tools and runs in CI;
+  a tag without a notes section is refused before anything is built);
 - the schema check of `recomplauncher.json`;
 - `--prepare` run by hand with no disc, a missing file and a non-ISO file: each prints
   `wrong-input game …` and exits 2.
