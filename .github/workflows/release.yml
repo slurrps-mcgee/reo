@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package:
+  package-windows:
     runs-on: windows-2025
     timeout-minutes: 45
     defaults:
@@ -260,7 +260,7 @@ jobs:
 
   assemble:
     # Runs on dry runs too, so a validate-only run checks the complete asset set.
-    needs: [package, package-linux, build-check-windows, build-check-linux]
+    needs: [package-windows, package-linux, build-check-windows, build-check-linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

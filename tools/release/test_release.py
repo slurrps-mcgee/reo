@@ -22,6 +22,22 @@ def zipped(files):
     return output.getvalue()
 
 
+# The variables release.py reads. CI runs these tests inside release jobs, whose own values
+# (PUBLISH=true in a publish run) must not reach a test that does not set them itself.
+RELEASE_ENVIRONMENT = ('PUBLISH', 'RELEASE_TAG', 'PRERELEASE', 'RELEASE_NOTES', 'GITHUB_EVENT_NAME',
+                       'GITHUB_SHA', 'GITHUB_REF', 'GITHUB_REPOSITORY', 'GH_TOKEN', 'GITHUB_TOKEN',
+                       'RELEASE_TOKEN')
+
+
+def clean_environment(test):
+    """Remove the release variables for one test; patch.dict restores them afterwards."""
+    patcher = patch.dict(os.environ)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+    for key in RELEASE_ENVIRONMENT:
+        os.environ.pop(key, None)
+
+
 def inventory(files):
     return [{'path': name, 'sha256': hashlib.sha256(value).hexdigest(), 'bytes': len(value)}
             for name, value in files.items()]
@@ -29,6 +45,7 @@ def inventory(files):
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
+        clean_environment(self)
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.addCleanup(self.directory.cleanup)
@@ -248,6 +265,9 @@ class ReleaseTests(unittest.TestCase):
 
 
 class PatchNotesTests(unittest.TestCase):
+    def setUp(self):
+        clean_environment(self)
+
     def test_release_notes_come_from_the_matching_patch_notes_section(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -270,6 +290,7 @@ class PlatformPackageTests(unittest.TestCase):
     TAG = 'v2.0.0-rc1'
 
     def setUp(self):
+        clean_environment(self)
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.addCleanup(self.directory.cleanup)
