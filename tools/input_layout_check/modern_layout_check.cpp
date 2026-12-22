@@ -248,6 +248,64 @@ int main() {
         check(t(true, CIRCLE) == 0, "panel: the closing B does not reach the game's menu while held");
         t(true, 0);
         check(t(true, CROSS) == CROSS, "panel: after closing, the PAUSE menu gets its buttons again");
+        {   // PAUSE > MODERN SETTINGS: the game confirms with A (still held) and asks for the panel.
+            const bool aim = ms::get().auto_aim;
+            const unsigned row = ms::panel().row;
+            ms::request_open();
+            check(t(true, CROSS) == 0 && ms::panel().focused && block, "panel: the PAUSE row opens it");
+            t(true, 0);
+            check(ms::get().auto_aim == aim && ms::panel().row == row, "panel: the confirming A does not change a row");
+            t(true, CIRCLE); t(true, 0);
+            ms::request_open();
+            t(false, 0);
+            check(t(true, 0) == 0 && !ms::panel().focused, "panel: a request made before PAUSE closed is dropped");
+        }
+        {   // The PAUSE page (File #1): what the game draws in its own font while the panel is open.
+            std::uint32_t words[ms::overlay_word_count];
+            ms::pause_row.store(false);
+            t(true, 0);
+            ms::overlay_words(words);
+            check(words[0] != 0 && ms::page_row.load() == -1, "page: without the PAUSE row, PAUSE shows the RB hint");
+            ms::pause_row.store(true);
+            t(true, 0);
+            ms::overlay_words(words);
+            check(words[0] == 0, "page: with the PAUSE row, no hint");
+            t(true, R1);
+            check(ms::panel().focused && ms::page_row.load() == int(ms::panel().row), "page: the open panel's row is published");
+            t(true, 0); t(true, CIRCLE); t(true, 0);
+            check(ms::page_row.load() == -1, "page: closing the panel clears it");
+            ms::native_ms.store(ms::steady_ms());
+            t(true, R1);
+            ms::overlay_words(words);
+            check(words[0] == 0, "page: the presenter leaves the panel out while the game draws it");
+            t(true, 0); t(true, CIRCLE); t(true, 0);
+            ms::native_ms.store(0);
+            ms::pause_row.store(false);
+            // Every value of every row fits the columns, and the longest 13 lines fit the font's
+            // 256 letters a frame with the title, MORE marks and hint (42).
+            const auto letters = [](const std::string& x) { unsigned n = 0; for (char c : x) n += c != ' '; return n; };
+            bool fits = true;
+            unsigned worst = 0;
+            for (int camera = 0; camera < 3; ++camera)
+                for (int modern = 0; modern < 2; ++modern) {
+                    ms::Values w;
+                    w.camera = camera != 0; w.first_person = camera == 2; w.modern = modern != 0;
+                    w.distance = 1000; w.shoulder = 1000; w.height = 1000; w.fov = 1000; w.aim_fov = 1000;
+                    w.stick = 1000; w.mouse = 1000; w.chatter = 1;
+                    w = ms::clamped(w);
+                    const auto lines = ms::page_lines(w, 0);
+                    for (const auto& line : lines)
+                        fits &= line.kind == ms::PageLine::row ? line.label.size() <= 17 && line.value.size() <= 12
+                                                               : line.label.size() <= 30;
+                    for (size_t i = 0; i < lines.size(); ++i) {
+                        unsigned n = 0;
+                        for (size_t k = i; k < lines.size() && k < i + 13; ++k) n += letters(lines[k].label) + letters(lines[k].value);
+                        worst = std::max(worst, n);
+                    }
+                }
+            check(fits, "page: labels fit 17 characters and values 12");
+            check(worst + 42 < 256, "page: 13 lines stay inside the font's 256 letters a frame");
+        }
         ms::Values v;
         v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.modern = true; v.sprint_hold = true;
         v.hud_virus = true; v.hud_weapon = true; v.chatter = 2;

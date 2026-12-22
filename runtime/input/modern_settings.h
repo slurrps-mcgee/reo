@@ -1,8 +1,11 @@
 #pragma once
 // Modern settings, live in game (File #1): the launcher's controller, camera, HUD and partner
 // choices (Controls > Control layout, Controls > Camera, Game options > Aiming, HUD, Partners),
-// changeable on the game's PAUSE screen (Back / Select). While PAUSE is open a hint shows "RB  Modern settings";
-// RB opens the panel, which takes the controller until B or RB closes it. Changes apply at once
+// changeable on the game's PAUSE screen (Back / Select): its MODERN SETTINGS row
+// (recomp/overrides/reo_pause_modern_settings.cpp, request_open()) or RB opens the panel, which
+// takes the controller until B or RB closes it and returns to PAUSE. That file also draws the open
+// panel as a PAUSE page in the game's font; without the row (File #2) a hint "RB  Modern settings"
+// shows while PAUSE is open and the presenter draws the panel. Changes apply at once
 // (the camera and the control layout read generation()) and are written to REO_LIVE_SETTINGS
 // for the launcher to keep (launcher/LiveSettings.cs).
 //
@@ -199,11 +202,14 @@ inline std::int64_t steady_ms() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 // For the presenter: copies the overlay (header word 0 = 0 when it is not wanted now).
+// The game drew the open panel itself as a PAUSE page (reo_pause_modern_settings.cpp), so the
+// presenter leaves it out; 0 = never.
+inline std::atomic<std::int64_t> native_ms{0};
 inline void overlay_words(std::uint32_t* out) {
     std::lock_guard lock(overlay_mutex());
     std::memcpy(out, overlay_store().data(), sizeof(std::uint32_t) * overlay_word_count);
     const auto now = steady_ms();
-    if (now - overlay_ms.load() > 200) out[0] = 0;
+    if (now - overlay_ms.load() > 200 || now - native_ms.load() < 200) out[0] = 0;
     if (now - hud_ms.load() > 200) out[hud_at] = 0;
 }
 // For the presenter: changes whenever what overlay_words() gives would draw differently; 0 when
@@ -281,6 +287,45 @@ inline std::string value_text(const Values& v, unsigned row) {
     }
     return "";
 }
+// The PAUSE page (File #1, drawn by the game in its own font and window): the same rows with
+// labels of at most 17 characters and values of at most 12, to fit the window's two columns and
+// the font's 256 letters a frame.
+inline const char* page_label(unsigned row) {
+    switch (row) {
+        case 6: return "Aim field of view";
+        case 9: return "Invert look";
+        case 10: return "Stick speed";
+        case 11: return "Mouse speed";
+        case 16: return "Virus gauge";
+    }
+    return rows[row].label;
+}
+inline std::string page_value(const Values& v, unsigned row) {
+    switch (row) {
+        case 0: return !v.camera ? "Fixed" : v.first_person ? "First person" : "Third person";
+        case 14: return v.modern ? "Modern" : "Original";
+        case 15: return v.sprint_hold ? "Hold" : "Toggle";
+    }
+    return value_text(v, row);
+}
+struct PageLine {
+    enum Kind : std::uint8_t { section, row, note } kind;
+    std::string label, value;
+    bool selected;
+};
+// Every line of the page for the panel's row (sections, rows, then notes).
+inline std::vector<PageLine> page_lines(const Values& v, unsigned selected_row) {
+    std::vector<PageLine> lines;
+    for (unsigned i = 0; i < rows.size(); ++i) {
+        if (!row_visible(i, v)) continue;
+        if (rows[i].section) lines.push_back({PageLine::section, rows[i].section, {}, false});
+        lines.push_back({PageLine::row, page_label(i), page_value(v, i), i == selected_row});
+    }
+    if (camera_installed() && !v.camera && v.modern)
+        lines.push_back({PageLine::note, "Fixed camera uses Original", {}, false});
+    return lines;
+}
+
 // step: -1 / +1 (left / right), 0 = A (toggles, or steps forward).
 inline Values changed(Values v, unsigned row, int step) {
     const int d = step == 0 ? 1 : step;
@@ -315,6 +360,10 @@ inline Values changed(Values v, unsigned row, int step) {
     return clamped(v);
 }
 
+// The open panel's row for the PAUSE page (the game thread draws it); -1 while closed.
+inline std::atomic<int> page_row{-1};
+// The PAUSE screen has the MODERN SETTINGS row, so no RB hint is needed.
+inline std::atomic<bool> pause_row{false};
 struct Panel {
     bool focused = false;
     unsigned row = 0;         // index into rows
@@ -339,14 +388,33 @@ inline void publish(const std::array<std::string, max_rows>& lines, unsigned cou
     overlay_ms.store(steady_ms());
 }
 
+// Takes the panel off the screen at once (the presenter otherwise drops it 200 ms after the last
+// publish).
+inline void hide() {
+    std::lock_guard lock(overlay_mutex());
+    overlay_store()[0] = 0;
+    overlay_version.fetch_add(1);
+}
+
+// The PAUSE screen's MODERN SETTINGS row was chosen (game thread): tick() opens the panel at its
+// next sample while PAUSE is still open.
+inline std::atomic<bool>& open_requested() { static std::atomic<bool> value{false}; return value; }
+inline void request_open() { open_requested().store(true); }
+
 inline void draw(const Panel& p, const Values& v) {
     std::array<std::string, max_rows> lines;
     unsigned count = 0, highlight = 0xffffffffu;
     if (!p.focused) {
+        page_row.store(-1);
+        if (pause_row.load()) {
+            hide();
+            return;
+        }
         lines[count++] = " RB  Modern settings ";
         publish(lines, count, highlight, 1, 0, unsigned(lines[0].size()));
         return;
     }
+    page_row.store(int(p.row));
     // Every visible row (with its section line); then a window of them that keeps the selected
     // row in view when they do not all fit.
     std::vector<std::string> body;
@@ -389,6 +457,8 @@ inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t l
     Panel& p = panel();
     block_sticks = false;
     if (!pause_open) {
+        open_requested().store(false);
+        page_row.store(-1);
         p.focused = false; p.previous = 0; p.latched &= pressed;
         return std::uint16_t(pressed & ~p.latched);
     }
@@ -408,7 +478,9 @@ inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t l
         p.row = first;
     }
     if (!p.focused) {
-        if (edge & B_R1) { p.focused = true; p.repeat = 0; }
+        // RB, or the PAUSE screen's MODERN SETTINGS row. The confirming press is already in
+        // previous, so it does not also change the first row.
+        if ((edge & B_R1) || open_requested().exchange(false)) { p.focused = true; p.repeat = 0; }
         draw(p, v);
         if (!p.focused) {
             p.latched &= pressed;

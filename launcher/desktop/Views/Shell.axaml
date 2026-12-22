@@ -625,7 +625,7 @@
               </Grid>
               <compat:Rc1TextBlock Text="File #1. How often the AI partners call out (&quot;Help!&quot;, &quot;Over here!&quot;). Less lets each partner speak at most once every 20 seconds; Off keeps them quiet. Your own ad-libs and story dialogue are not changed." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
               <compat:Rc1TextBlock Text="IN-GAME SETTINGS" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
-              <compat:Rc1TextBlock Text="File #1, always available during play: press Back (Select) for the PAUSE screen, then RB (R1). Camera (fixed, third or first person), aiming, control layout, HUD and partner chatter can be changed without leaving the game; your changes are kept for the next launch." FontSize="14" TextWrapping="Wrap" Classes="Hint" />
+              <compat:Rc1TextBlock Text="File #1, always available during play: press Back (Select) for the PAUSE screen and choose MODERN SETTINGS (or press RB). Camera (fixed, third or first person), aiming, control layout, HUD and partner chatter can be changed without leaving the game; your changes are kept for the next launch." FontSize="14" TextWrapping="Wrap" Classes="Hint" />
             </StackPanel>
             <StackPanel x:Name="PageController" MaxWidth="940" HorizontalAlignment="Stretch" IsVisible="false">
               <Grid Margin="0,3,0,14">

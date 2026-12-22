@@ -655,3 +655,46 @@ and nothing explained the whole system in one place.
   `native-*`, `recvx-crosscheck`) stay where they are, because code comments cite them.
 
 **Checked:** every relative link in the changed documents resolves. No code changed.
+
+## PR #24: MODERN SETTINGS on the PAUSE screen, drawn in the game's style (File #1)
+
+**Why:** the Modern settings were reachable only through an RB hint over the PAUSE screen, and
+the panel was drawn by the presenter in a monospace font that did not look like the game.
+
+**How** (`recomp/overrides/reo_pause_modern_settings.cpp`, `runtime/input/modern_settings.h`):
+- The PAUSE window has no free line (its bottom is at the screen's edge), so five halfwords of
+  o2 data move: the brightness value goes onto BRIGHTNESS ADJUST's line (beside it, at the
+  volumes' column) and SCREEN ADJUST with X and Y move up a line. The edits are applied only
+  while every value is the original and the first label is CONTROLLER SETTINGS.
+- The draw hook on `6EBA50` writes **MODERN SETTINGS** at y 340 with the game's font (`1B56A0`,
+  green selected, grey otherwise). The tick hook on `6ECDE0` makes the row one more cursor stop
+  between SCREEN ADJUST (cursor 7) and DEFAULT SETTING (8): while it is selected the game's tick
+  runs without input, up and down leave it with the game's cursor sound (`1B8820`), and A calls
+  `modern_settings::request_open()`. The quit question passes through untouched.
+- While the panel is open (A on the row, or RB) the draw hook draws a page instead of the PAUSE
+  list: the PAUSE window without its button icons (as the quit question draws it), the title,
+  13 lines of sections and rows 24 apart that scroll with MORE marks, and the hint, all with
+  `1B56A0`. `page_lines()` gives short labels (17 characters at most) and values (12) for the
+  window's two columns. The font draws at most 256 letters a frame (`1B56A0`'s glyph budget at
+  context `+0x60`; spaces are free), which cut the first version's last line, so the page shows
+  13 lines: at most 184 letters, plus 42 for the title, marks and hint.
+- The presenter leaves its panel out while the game draws the page (`native_ms`), and the
+  "RB Modern settings" hint shows only where the game has no row (`pause_row`), so File #2 keeps
+  the hint and the presenter's panel.
+- `REO_PAUSE_MODERN_SETTINGS=0` turns the row and page off for a game started without the
+  launcher (the launcher does not pass it on).
+
+**Checked** (runtime checks, Kevin, Modern layout, 60 FPS):
+- The row draws between SCREEN ADJUST and DEFAULT SETTING; up from EXIT reaches it, down from
+  SCREEN ADJUST's Y reaches it, and up and down leave it to SCREEN ADJUST and DEFAULT SETTING.
+- A opens the page with the PAUSE plate; down scrolls (MORE at the top and bottom), right
+  changes Distance (170 → 180), B returns to the PAUSE list with MODERN SETTINGS still
+  selected, and Select resumes play. RB opens the same page.
+- Third and Fixed camera: Fixed shows only the rows that apply, with "Fixed camera uses
+  Original" at the end.
+- QUIT GAME still asks its question, without the new row.
+- Layout check 105 (new: the PAUSE row request, the page row, the hint with and without the
+  row, label and value lengths, and the letter budget), keyboard input check, cross-tests,
+  `check_reference.py`, `publication_audit.py`, `check_repository.py`, local build unit tests.
+- Not done: File #2 (its PAUSE data is not mapped), the keyboard route in a runtime check (it
+  uses the same panel code as the pad), Windows runtime checks.

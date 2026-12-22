@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO;
 namespace Outbreak.Launcher;
 
-// The in-game Modern settings panel (runtime/input/modern_settings.h; PAUSE screen > RB) changes
+// The in-game Modern settings panel (runtime/input/modern_settings.h; PAUSE screen > MODERN SETTINGS or RB) changes
 // the controller and camera choices during play. The launcher passes the current choices in
 // REO_MODERN_SETTINGS and a file path in REO_LIVE_SETTINGS; the game writes the changed
 // choices there, and the launcher keeps them when the game exits (or at its next start).

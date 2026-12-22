@@ -81,7 +81,7 @@ public static class ControlLayout {
         new("X", "Reload"),
         new("Y", "Status screen: items, files, personal item. The game keeps running"),
         new("Start", "Map"),
-        new("Back", "Tap: options (pauses; then RB opens the Modern settings). Hold: ad-lib"),
+        new("Back", "Tap: options (pauses; MODERN SETTINGS or RB opens the Modern settings). Hold: ad-lib"),
     };
     static readonly GuideRow[] ModernMoves = {
         new("Attack", "Hold LT and aim with the camera, then RT. Or RT alone for a quick attack"),
