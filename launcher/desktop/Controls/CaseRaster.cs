@@ -6,9 +6,9 @@ using Vector = Avalonia.Vector;
 
 namespace Outbreak.Launcher.Desktop.Controls;
 
-// RC1 renders the floor layer and the Viewport3D into one BitmapCache at about 720 lines per
-// window, then enlarges it with nearest-neighbour scaling. This draws the same scene into that
-// bitmap: WPF 3D's per-vertex lighting (ambient, directional fill, spot lamp, ivory specular),
+// RC1 rendered the floor layer and the Viewport3D into one BitmapCache at about 720 lines per
+// window and enlarged it with nearest-neighbour scaling, which looks blocky above 1080p. This
+// draws the same scene at the display's own resolution (up to MaxLines), into a bitmap: WPF 3D's per-vertex lighting (ambient, directional fill, spot lamp, ivory specular),
 // back materials, perspective-correct texturing, the additive sleeve glare and the floor.
 public partial class GameCaseView {
     sealed record Texture(int Width, int Height, int[] Pixels);
@@ -18,7 +18,7 @@ public partial class GameCaseView {
     float[] depths = [];
     readonly record struct Vertex(float X, float Y, float InvZ, float U, float V, Vector3 Light, Vector3 Specular);
     static readonly Vector3 Ivory = new(243 / 255f, 236 / 255f, 223 / 255f);
-    const double FieldOfView = 34, Ground = -0.97;
+    const double FieldOfView = 34, Ground = -0.97, MaxLines = 1440;
     static readonly double Tan = Math.Tan(FieldOfView * Math.PI / 360);
 
     double CameraDistance(double width, double height) {
@@ -31,9 +31,11 @@ public partial class GameCaseView {
     void RenderCase(DrawingContext dc) {
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
         double windowHeight = owner?.Bounds.Height > 0 ? owner.Bounds.Height : Bounds.Height * 2.5;
-        // About 720 lines for the whole window: just above a 480p PS2 frame, pixels still visible.
-        // The line count is the design, independent of the display's pixel density.
-        double scale = Math.Clamp(720 / Math.Max(1, windowHeight), .15, 1);
+        // The window's physical lines (layout units times the display scaling), up to MaxLines:
+        // sharp at 1080p and 1440p, and a 4K window is enlarged smoothly by 1.5. The scene is drawn
+        // on the processor every animation frame, so the cap keeps it smooth on slower PCs.
+        double displayScale = Math.Max(1, owner?.RenderScaling ?? 1);
+        double scale = Math.Clamp(Math.Min(windowHeight * displayScale, MaxLines) / Math.Max(1, windowHeight), .15, displayScale);
         int width = Math.Max(1, (int)Math.Ceiling(Bounds.Width * scale)), height = Math.Max(1, (int)Math.Ceiling(Bounds.Height * scale));
         if (raster == null || raster.PixelSize != new PixelSize(width, height)) {
             raster?.Dispose();

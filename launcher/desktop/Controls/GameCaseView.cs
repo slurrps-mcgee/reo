@@ -81,8 +81,9 @@ public partial class GameCaseView : Control {
         Cursor = new Cursor(StandardCursorType.Arrow);
         Avalonia.Automation.AutomationProperties.SetHelpText(this,
             "Drag to inspect, or fling to spin. It returns to idle after slowing down and a short pause. Double-click to reset.");
-        // Hard polygon edges at roughly PS2 output resolution, enlarged without smoothing.
-        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
+        // The scene is drawn near the display's resolution (CaseRaster); any remaining
+        // enlargement (4K windows) is smoothed rather than blocky.
+        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
         frames.Tick += (_, _) => Step();
         AttachedToVisualTree += (_, _) => {
             owner = TopLevel.GetTopLevel(this) as Window;
@@ -416,17 +417,18 @@ public partial class GameCaseView : Control {
         return new(Colors.White, texture);
     }
     IImage Fallback(bool spine, bool available) {
-        int width = spine ? 36 : 256, height = 360;
+        const int detail = 2;  // drawn at twice its old size, so the text stays crisp when enlarged
+        int width = (spine ? 36 : 256) * detail, height = 360 * detail;
         var bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
         // RC1 draws the placeholder into a DrawingBrush: greyscale text antialiasing, no ClearType.
         using (var dc = bitmap.CreateDrawingContext())
         using (dc.PushRenderOptions(new RenderOptions { TextRenderingMode = TextRenderingMode.Antialias })) {
             dc.DrawRectangle(VisualPalette.Brush(Palette.SoftBlack), null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(VisualPalette.Brush(available ? Palette.BurntOrange : Palette.WarmIvoryMuted), null, new Rect(0, 0, width, 6));
+            dc.DrawRectangle(VisualPalette.Brush(available ? Palette.BurntOrange : Palette.WarmIvoryMuted), null, new Rect(0, 0, width, 6 * detail));
             var text = new FormattedText(spine ? $"OUTBREAK   /   FILE #{Edition}" : $"OUTBREAK\nFILE #{Edition}",
                 CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 new Typeface(OperatingSystem.IsWindows() ? "Segoe UI" : "Segoe UI, Helvetica Neue, DejaVu Sans"),
-                spine ? 18 : 30, VisualPalette.Brush(Palette.WarmIvory)) { TextAlignment = TextAlignment.Center };
+                (spine ? 18 : 30) * detail, VisualPalette.Brush(Palette.WarmIvory)) { TextAlignment = TextAlignment.Center };
             // WPF centers TextAlignment.Center text on the origin's x coordinate.
             if (spine) {
                 using (dc.PushTransform(Matrix.CreateRotation(Math.PI / 2) * Matrix.CreateTranslation(width / 2.0, height / 2.0)))
