@@ -2682,11 +2682,13 @@ struct Pad2Layout {
 };
 // Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
 // layout, the camera and the sprint mode during play. Modern needs the Third or First person
-// camera; the Fixed camera plays with the Original controls.
+// camera (the Fixed camera plays with the Original controls); Hybrid also works with the Fixed
+// camera, moving by screen direction.
 reo::modern_layout::Options pad2LayoutOptions() {
     const auto live = reo::modern_settings::get();
     reo::modern_layout::Options o;
-    o.enabled = reo::modern_settings::modern_active(live);  // Original with the Fixed camera
+    o.enabled = reo::modern_settings::modern_active(live);  // Original with Modern and the Fixed camera
+    o.hybrid = reo::modern_settings::hybrid_fixed(live);
     o.sprint_hold = live.sprint_hold;
     return o;
 }
@@ -2769,7 +2771,12 @@ Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShoc
         return out;
     }
     const auto pad = uint16_t(held & ~latched);
-    const auto keys = uint16_t((uint16_t)~merged.buttons & ~pad);  // pressed on the keyboard only
+    auto keys = uint16_t((uint16_t)~merged.buttons & ~pad);  // pressed on the keyboard only
+    // Hybrid, fixed camera: the keyboard's movement keys (the D-pad buttons) push the left stick
+    // like the controller's D-pad does, so they move by screen direction instead of tank turns.
+    namespace ml = reo::modern_layout;
+    const auto keyDirections = uint16_t(options.hybrid ? keys & (ml::UP | ml::DOWN | ml::LEFT | ml::RIGHT) : 0);
+    keys = uint16_t(keys & ~keyDirections);
     const bool key_look = merged.right_x != controller.right_x || merged.right_y != controller.right_y;
     const reo::modern_layout::Pad in{pad, controller.right_x, controller.right_y, controller.left_x, controller.left_y,
                                      pad2AimReady(rd)};
@@ -2786,6 +2793,10 @@ Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShoc
     merged.right_y = calls || camera_right || !key_look ? result.game.right_y : merged.right_y;
     if (merged.left_x == controller.left_x && merged.left_y == controller.left_y) {
         merged.left_x = result.game.left_x; merged.left_y = result.game.left_y;
+    }
+    if (keyDirections && !ml::deflected(merged.left_x, merged.left_y)) {
+        merged.left_x = (keyDirections & ml::LEFT) ? 0x00 : (keyDirections & ml::RIGHT) ? 0xff : 0x80;
+        merged.left_y = (keyDirections & ml::UP) ? 0x00 : (keyDirections & ml::DOWN) ? 0xff : 0x80;
     }
     reo_pad_tap::game_aim.store(result.game_aim, std::memory_order_relaxed);
     return out;

@@ -660,9 +660,10 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <compat:Rc1TextBlock x:Name="ControlLayoutLabel" Text="Control layout" FontSize="18" VerticalAlignment="Center" />
-                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern is a shooter layout for the third and first person camera: LT aim, RT attack, LT + B special action. The Button map tab explains every button.">
+                <ComboBox x:Name="ControlLayoutPicker" SelectionChanged="ControlLayoutChanged" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Control layout" AutomationProperties.LabeledBy="{Binding ElementName=ControlLayoutLabel}" ToolTip.Tip="Original keeps the PS2 buttons as mapped below. Modern is a shooter layout for the third and first person camera: LT aim, RT attack, LT + B special action. Hybrid brings Modern's buttons to the fixed camera too, moving toward the direction you push on screen instead of tank turns. The Button map tab explains every button.">
                   <ComboBoxItem Content="Original" />
                   <ComboBoxItem Content="Modern" />
+                  <ComboBoxItem Content="Hybrid" />
                 </ComboBox>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <compat:Rc1TextBlock x:Name="SprintLabel" Text="Sprint (L3)" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,0" />

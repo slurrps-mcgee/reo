@@ -158,10 +158,13 @@ internal static class HeadlessChecks {
         // Controls > Button map: the guide follows the Control layout (ControlLayout.Buttons/Moves/Specials).
         window.ShowPage("Controller");Dispatcher.UIThread.RunJobs();
         var layoutPicker=Control<ComboBox>("ControlLayoutPicker");int savedLayout=layoutPicker.SelectedIndex;
-        foreach(var (index,name) in new[]{(0,"original"),(1,"modern")}) {
+        Check(layoutPicker.ItemCount==ControlLayout.Layouts.Length,"The Control layout picker does not list every layout.");
+        foreach(var (index,name) in new[]{(0,"original"),(1,"modern"),(2,"hybrid")}) {
             layoutPicker.SelectedIndex=index;Dispatcher.UIThread.RunJobs();
-            Check((Control<TextBlock>("ControlGuideTitle").Text??"").Contains(index==1?"Modern":"Original"),"The Button map guide does not follow the layout: "+name);
-            Check(Control<StackPanel>("ControlGuideButtons").Children.Count==ControlLayout.Buttons(index==1).Count&&
+            string title=name=="hybrid"?"Hybrid":name=="modern"?"Modern":"Original";
+            Check((Control<TextBlock>("ControlGuideTitle").Text??"").Contains(title),"The Button map guide does not follow the layout: "+name);
+            Check(window.settings.ControlLayout==name,"The Control layout is not saved: "+name);
+            Check(Control<StackPanel>("ControlGuideButtons").Children.Count==ControlLayout.Buttons(name).Count&&
                   Control<StackPanel>("ControlGuideSpecials").Children.Count==8,"The Button map guide is incomplete: "+name);
             Control<Control>("ControlGuidePanel").BringIntoView();Dispatcher.UIThread.RunJobs();
             using var guide=window.CaptureRenderedFrame();guide!.Save(Path.Combine(output,"Controller-guide-"+name+".png"));

@@ -112,6 +112,7 @@ namespace reo_fast_memcard { void install(PS2Runtime& runtime); } // reo_fast_me
 namespace reo_fast_network { void install(PS2Runtime& runtime); } // reo_fast_network.cpp
 namespace reo_main_menu_quit { void install(PS2Runtime& runtime); } // reo_main_menu_quit.cpp
 namespace reo_pause_modern_settings { void install(PS2Runtime& runtime); } // reo_pause_modern_settings.cpp
+namespace reo_hybrid_movement { void install(PS2Runtime& runtime); } // reo_hybrid_movement.cpp
 namespace reo_online_character_select { void install(PS2Runtime& runtime); } // reo_online_character_select.cpp
 
 namespace reo_missing_entries {
@@ -971,6 +972,7 @@ void install(PS2Runtime& runtime) {
     reo_fast_network::install(runtime); // Network to the area list without the fixed waits
     reo_main_menu_quit::install(runtime); // main menu row 6: QUIT GAME
     reo_pause_modern_settings::install(runtime); // PAUSE screen row: MODERN SETTINGS
+    reo_hybrid_movement::install(runtime); // Hybrid layout: the walk held through camera cuts
     reo_online_character_select::install(runtime); // room screens open the full character select
 }
 } // namespace reo_missing_entries

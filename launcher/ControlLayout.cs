@@ -1,23 +1,27 @@
 namespace Outbreak.Launcher;
 
-// Controls > Control layout: Original (the PS2 buttons as mapped on the Button map tab) or
-// Modern (runtime/input/modern_layout.h: LT aim, RT fire, A interact, L3 sprint, R3 camera...).
+// Controls > Control layout: Original (the PS2 buttons as mapped on the Button map tab), Modern
+// (runtime/input/modern_layout.h: LT aim, RT fire, A interact, L3 sprint, R3 camera...) or Hybrid
+// (Modern's buttons also with the fixed camera, moving by screen direction without tank turns).
 // Modern translates controllers only, whatever the input device: the keyboard (which works
 // alongside controllers on Linux) keeps its own bindings.
 public static class ControlLayout {
-    public const string Original = "original", Modern = "modern";
-    public static readonly string[] Layouts = { Original, Modern };
+    public const string Original = "original", Modern = "modern", Hybrid = "hybrid";
+    public static readonly string[] Layouts = { Original, Modern, Hybrid };
 
-    public static string Resolved(string? layout) => layout == Modern ? Modern : Original;
+    public static string Resolved(string? layout) => layout == Modern ? Modern : layout == Hybrid ? Hybrid : Original;
+    // Modern's buttons (Modern or Hybrid).
+    public static bool UsesModernButtons(string? layout) => Resolved(layout) != Original;
 
-    // Game switches: REO_CONTROL_LAYOUT=modern and REO_SPRINT=toggle|hold. The game translates
+    // Game switches: REO_CONTROL_LAYOUT=modern|hybrid and REO_SPRINT=toggle|hold. The game translates
     // only controller input, so these are set for any input device (Linux plays a controller
     // with Keyboard selected).
     public static Dictionary<string, string> Environment(Settings settings, string deviceKind) {
         _ = deviceKind;
         var environment = new Dictionary<string, string>();
-        if (Resolved(settings.ControlLayout) != Modern) return environment;
-        environment["REO_CONTROL_LAYOUT"] = Modern;
+        string layout = Resolved(settings.ControlLayout);
+        if (layout == Original) return environment;
+        environment["REO_CONTROL_LAYOUT"] = layout;
         environment["REO_SPRINT"] = settings.SprintToggle ? "toggle" : "hold";
         return environment;
     }
@@ -26,8 +30,14 @@ public static class ControlLayout {
     public const string ModernSummary =
         "Modern: LT aim · RT attack (alone: quick attack at the nearest enemy) · LT + B special action · RB forward stance · " +
         "A interact · B cancel · X reload · Y items · Start map · Back options (hold: ad-lib) · L3 sprint · R3 camera · D-pad calls. " +
-        "Applies with the third and first person camera; the fixed camera plays with the Original controls. Keyboard keys keep " +
+        "Applies with the third and first person camera; the fixed camera plays with the Original controls (Hybrid brings " +
+        "these buttons to it). Keyboard keys keep " +
         "their own bindings. Every button is explained on the Button map tab.";
+    public const string HybridSummary =
+        "Hybrid: Modern's buttons with the fixed camera too · the left stick and D-pad move toward the direction you push " +
+        "on screen, no tank turns, and you keep walking the same way through a camera cut until you let go or push another " +
+        "way · right stick calls · R3 Wait. With the third and first person camera it is the same as Modern. Keyboard keys " +
+        "keep their own bindings (the movement keys also move by screen direction). Every button is explained on the Button map tab.";
     public const string OriginalSummary =
         "Original: the PS2 buttons as mapped on the Button map tab, where every button is explained.";
 
@@ -39,6 +49,11 @@ public static class ControlLayout {
     public static IReadOnlyList<GuideRow> Buttons(bool modern) => modern ? ModernButtons : OriginalButtons;
     public static IReadOnlyList<GuideRow> Moves(bool modern) => modern ? ModernMoves : OriginalMoves;
     public static IReadOnlyList<GuideRow> Specials(bool modern) => modern ? ModernSpecials : OriginalSpecials;
+    public static IReadOnlyList<GuideRow> Buttons(string layout) =>
+        Resolved(layout) == Hybrid ? HybridButtons : Buttons(Resolved(layout) == Modern);
+    public static IReadOnlyList<GuideRow> Moves(string layout) =>
+        Resolved(layout) == Hybrid ? HybridMoves : Moves(Resolved(layout) == Modern);
+    public static IReadOnlyList<GuideRow> Specials(string layout) => Specials(UsesModernButtons(layout));
 
     static readonly GuideRow[] OriginalButtons = {
         new("Left stick / D-pad", "Move (tank controls: up walks forward, left and right turn); moves the cursor in menus"),
@@ -93,6 +108,37 @@ public static class ControlLayout {
         new("Carry a partner", "A next to a downed partner; B puts them down"),
         new("Personal item", "Y, then choose it on the status screen"),
         new("Second set of calls", "Hold LB and use the D-pad; LB + R3 is that set's Wait"),
+        new("Menus and cutscenes", "The original buttons: A confirms, B cancels, the D-pad moves the cursor"),
+    };
+    // Hybrid as it plays with the fixed camera; with the third and first person camera it is Modern.
+    static readonly GuideRow[] HybridButtons = {
+        new("Left stick / D-pad", "Move toward the direction you push on screen (no tank turns). Through a camera cut you keep " +
+                                  "walking the same way until you let go or push another way. Pushed away from where you face with B: quick turn"),
+        new("L3", "Sprint (click to toggle until you stop, or hold; set under Control layout)"),
+        new("Right stick", "Calls: up Go, down Come on, left Help, right Thanks. While aiming: turns the aim"),
+        new("R3", "Wait call"),
+        new("LT", "Hold: aim stance, facing the nearest enemy"),
+        new("RB", "Hold: forward stance, aiming where you face (the left stick tilts the aim)"),
+        new("RT", "While aiming: attack. Alone: one quick attack at the nearest enemy"),
+        new("LB", "While aiming: switch target. Tap: Wait call. Hold with the right stick: the second set of calls"),
+        new("A", "Interact: examine, open doors, climb, pick up, carry an injured partner; confirm"),
+        new("B", "Cancel, put a partner down. Held while moving: run. While aiming: special action"),
+        new("X", "Reload"),
+        new("Y", "Status screen: items, files, personal item. The game keeps running"),
+        new("Start", "Map"),
+        new("Back", "Tap: options (pauses; MODERN SETTINGS or RB opens the Modern settings). Hold: ad-lib"),
+    };
+    static readonly GuideRow[] HybridMoves = {
+        new("Attack", "Hold LT, then RT. Or RT alone for a quick attack"),
+        new("Special action", "Hold LT (or RB), then B (each character's is listed below)"),
+        new("Quick turn", "Push the left stick away from where you face and press B"),
+        new("Run", "L3, or hold B while moving"),
+        new("Low attack", "Hold LT or RB, push the left stick down, then RT"),
+        new("Kevin's Pot-Shot", "With the .45 Auto, hold RB still until his stance steadies, then RT"),
+        new("Carry a partner", "A next to a downed partner; B puts them down"),
+        new("Personal item", "Y, then choose it on the status screen"),
+        new("Second set of calls", "Hold LB and use the right stick; LB + R3 is that set's Wait"),
+        new("Third and first person camera", "Hybrid plays as Modern there: the right stick looks, the D-pad calls"),
         new("Menus and cutscenes", "The original buttons: A confirms, B cancels, the D-pad moves the cursor"),
     };
     static GuideRow[] SpecialRows(string stance, string button) => new GuideRow[] {

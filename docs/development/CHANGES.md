@@ -775,3 +775,38 @@ and `docs/RECOMPLAUNCHER.md` say the same. Set it true once File #2 has the chan
 
 **Checked:** cross-tests 2132, `check_reference.py`, the headless UI check from a checkout build
 (359 checks; the File #2 case is dimmed and `--play file2` explains why).
+
+## PR #27: Hybrid control layout (File #1)
+
+**Why:** the Fixed camera played only with the Original tank controls. Hybrid gives it Modern's
+buttons and modern movement, as in the PC version of the Resident Evil remake: push a direction
+and the character goes that way on screen.
+
+**How:**
+- `runtime/input/modern_settings.h`: `layout=hybrid` (`Values::hybrid`, `layout_name`),
+  `hybrid_fixed()` (Hybrid with the Fixed camera), and the panel's Control layout row cycles
+  Original, Modern, Hybrid. `modern_active()` is also true for Hybrid with the Fixed camera.
+- `runtime/input/modern_layout.h` (`Options::hybrid`, set by the bridge only with the Fixed
+  camera): the D-pad is a full left-stick push while the stick is centred, the right stick passes
+  through as the calls (centred while aiming, where the fixed-camera aim uses it), R3 passes
+  through as Wait, and the camera's R3 handling is off. Sprint counts a D-pad walk as moving.
+- `recomp/overrides/reo_hw_bridge.cpp`: `pad2LayoutOptions` sets `hybrid`; `pad2ApplyLayout`
+  turns the keyboard's movement keys (D-pad bits from the key bindings) into the same push.
+- `recomp/overrides/reo_hybrid_movement.cpp`: wraps o2 `6621F0`. For the player's character, with
+  the camera-cut hold set (+0xFAA) and the stick within 35° of the remembered angle (+0xFA8), it
+  passes the remembered angle in +0xF9A, calls the original and restores the stick angle; past
+  35° it clears the hold. Off when `REO_NATIVE_ANALOG` takes the function.
+- Launcher: `ControlLayout.Hybrid`, `HybridSummary`, the Hybrid Button map guide, the third picker
+  item, the Fixed camera hint; `REO_CONTROL_LAYOUT=hybrid`.
+
+**Checked:**
+- layout check 119 (14 new: D-pad push, stick priority, calls, aim, R3, LB, sprint, settings
+  text, panel cycle); cross-tests 2139; headless check 365 (the picker lists three layouts, each
+  saves and shows its guide); `check_reference.py`.
+- Runtime, Fixed camera, Kevin: the D-pad in Original turned in place (yaw −113 → 131 → 71 with
+  no movement) then walked forward; in Hybrid each D-pad direction walked toward that screen
+  direction at once (right, up, left, down: 47 units per half second each, no turning in place).
+- Camera cut: stick right, then up-right (44° off) after the cut. Original turned the walk to the
+  new direction (yaw −115 → −41); Hybrid kept it (yaw −115 throughout); the log shows the hold.
+  A 89° change ended the hold at once.
+- Hybrid buttons with the Fixed camera: Y opened the status screen, LT aimed and RT fired.

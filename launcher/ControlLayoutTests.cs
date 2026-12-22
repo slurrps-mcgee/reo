@@ -18,19 +18,27 @@ internal static class ControlLayoutTests {
         settings.SprintToggle = false;
         check(ControlLayout.Environment(settings, "xbox").GetValueOrDefault("REO_SPRINT") == "hold", "sprint hold");
         check(ControlLayout.Resolved("unknown") == ControlLayout.Original, "unknown layouts fall back to Original");
+        var hybridSettings = new Settings { ControlLayout = ControlLayout.Hybrid };
+        check(ControlLayout.Environment(hybridSettings, "xbox").GetValueOrDefault("REO_CONTROL_LAYOUT") == "hybrid" &&
+              ControlLayout.Resolved("hybrid") == ControlLayout.Hybrid && ControlLayout.UsesModernButtons("hybrid") &&
+              !ControlLayout.UsesModernButtons("original"), "Hybrid sets REO_CONTROL_LAYOUT=hybrid and uses Modern's buttons");
+        check(LiveSettings.Format(hybridSettings, false).Contains("layout=hybrid"), "Hybrid reaches the in-game settings text");
+        check(ControlLayout.Buttons("hybrid").Any(r => r.Button.Contains("D-pad") && r.Action.Contains("screen")) &&
+              ControlLayout.Buttons("hybrid").Any(r => r.Button == "Right stick" && r.Action.Contains("Calls")),
+              "Hybrid guide: the D-pad moves by screen direction, the right stick calls");
         var saved = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
         check(saved.ControlLayout == ControlLayout.Modern && !saved.SprintToggle, "layout and sprint survive saving");
         // The Button map guide (ControlLayout.Buttons / Moves / Specials).
-        foreach (bool isModern in new[] { false, true }) {
-            string name = isModern ? "Modern" : "Original";
-            var buttons = ControlLayout.Buttons(isModern);
+        foreach (string layout in ControlLayout.Layouts) {
+            string name = layout;
+            var buttons = ControlLayout.Buttons(layout);
             check(buttons.Select(r => r.Button).Distinct().Count() == buttons.Count, name + " guide: each button listed once");
-            check(buttons.Concat(ControlLayout.Moves(isModern)).Concat(ControlLayout.Specials(isModern))
+            check(buttons.Concat(ControlLayout.Moves(layout)).Concat(ControlLayout.Specials(layout))
                          .All(r => r.Button.Length > 0 && r.Action.Length > 0), name + " guide: no empty rows");
-            var specials = ControlLayout.Specials(isModern);
+            var specials = ControlLayout.Specials(layout);
             check(specials.Count == 8 && new[] { "Kevin", "Mark", "Jim", "George", "David", "Alyssa", "Yoko", "Cindy" }
                       .All(c => specials.Any(r => r.Button.StartsWith(c))), name + " guide: every character's special action");
-            var moves = ControlLayout.Moves(isModern).Select(r => r.Button).ToHashSet();
+            var moves = ControlLayout.Moves(layout).Select(r => r.Button).ToHashSet();
             check(new[] { "Attack", "Special action", "Quick turn", "Run", "Reload", "Second set of calls" }
                       .All(m => moves.Contains(m) || buttons.Any(b => b.Action.Contains(m))), name + " guide: every basic move explained");
         }
