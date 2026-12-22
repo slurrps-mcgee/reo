@@ -1,6 +1,6 @@
-# How To Bible: how RE Outbreak Enhanced works
+# How To Bible: how RE: Outbreak Enhanced works
 
-Last reviewed 2026-12-21. Start here: this guide explains how RE Outbreak Enhanced is built, packaged, released and updated, where each part lives in the repository, and how to add a new feature from start to release.
+Last reviewed 2026-12-21. Start here: this guide explains how RE: Outbreak Enhanced is built, packaged, released and updated, where each part lives in the repository, and how to add a new feature from start to release.
 
 ## Contents
 
@@ -50,7 +50,7 @@ Last reviewed 2026-12-21. Start here: this guide explains how RE Outbreak Enhanc
 
 ## 1. Overview
 
-RE Outbreak Enhanced turns the player’s own PS2 disc of Resident Evil Outbreak into a native PC game, compiled on the player’s computer. Nothing from the game itself is ever shipped: a release holds only the launcher and the project’s source code, and the launcher compiles the game from the player’s ISO.
+RE: Outbreak Enhanced turns the player’s own PS2 disc of Resident Evil Outbreak into a native PC game, compiled on the player’s computer. Nothing from the game itself is ever shipped: a release holds only the launcher and the project’s source code, and the launcher compiles the game from the player’s ISO.
 
 The project is a fork of [Ninjacornix/reo](https://github.com/Ninjacornix/reo), with online improvements from [igorgum/reo](https://github.com/igorgum/reo). Releases, update checks and downloads come from [slurrps-mcgee/reo](https://github.com/slurrps-mcgee/reo).
 
@@ -360,7 +360,7 @@ Each platform gets one zip, `RE-Outbreak-Enhanced-<Windows-x64|Linux-x64>-<tag>.
 
 The identity file records the version, the tag, the platform, `updateFormat` 2 and the update source, `https://github.com/slurrps-mcgee/reo`. No zip ever contains game files or a compiled game; `release.py` refuses to package one.
 
-Linux also gets `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage`: the same files in `usr/bin`, plus `AppRun` and `recomplauncher.json` at its root. Both zips carry `recomplauncher.json` too. Together they let [RecompLauncher](RECOMPLAUNCHER.md) install a release, ask for the disc, run `Outbreak.Launcher --prepare --game=<iso>` to build it, and start `--play file1`. Under RecompLauncher everything is written to its data folder (`RECOMPLAUNCHER_DATA`) and our own updater stays off.
+Linux also gets `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage`: the same files in `usr/bin`, plus `AppRun` and `recomplauncher.json` at its root. Both zips carry `recomplauncher.json` too. Together they let [RecompLauncher](RECOMPLAUNCHER.md) install a release, ask for the disc, run `Outbreak.Launcher --prepare --game=<iso>` to build it, and start `--play file1`. Under RecompLauncher everything is written to its data folder (`RECOMPLAUNCHER_DATA`) and our own updater stays off.
 
 ## 7. In-launcher updates
 
@@ -621,7 +621,7 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Ninja stops with “still dirty” | Unpacked files dated in the future (zip time-zone bug in packages before the fix) | Fixed in current builds by `StampUnpacked`. For an old folder: `find <folder> -newermt "$(date -Iseconds)" -type f -exec touch {} +` |
 | Windows: “This folder is too deep” | The data folder path passes 150 characters | Move the launcher somewhere short, such as `D:\Outbreak` |
 | No Install button on Linux | The package has no `package-manifest.json` (built before in-launcher updates) | Replace the launcher by hand once; later updates install themselves |
-| Update refused: “not a matching RE: Outbreak Linux update” or “identity is incomplete” | The package’s `source` is not `https://github.com/slurrps-mcgee/reo` | Use this project’s release zips |
+| Update refused: “not a matching RE: Outbreak Enhanced Linux update” or “identity is incomplete” | The package’s `source` is not `https://github.com/slurrps-mcgee/reo` | Use this project’s release zips |
 | Asset packs refused at Play | The compiled game is older than the pack support, or co-op is on | Rebuild the game in Game files, or turn the packs off for co-op |
 | Release publish fails on an existing tag | A tag or draft is left from an earlier attempt | `gh release delete <tag> -R slurrps-mcgee/reo --cleanup-tag`, then run again |
 | A new workflow cannot be run by hand | GitHub only lists workflows that exist on the default branch | Test it on a pull request; it appears after merging |

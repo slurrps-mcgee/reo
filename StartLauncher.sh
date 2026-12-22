@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the RE: Outbreak launcher from a Linux release package or a source checkout.
+# Start the RE: Outbreak Enhanced launcher from a Linux release package or a source checkout.
 # The launcher compiles File #1 from your own disc with tools/linux/build.py (docs/LINUX.md).
 set -eu
 cd "$(dirname "$0")"

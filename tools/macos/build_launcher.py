@@ -62,7 +62,7 @@ def main():
                   sourceRoot=str(ROOT),buildRoot=str(build),python='/opt/homebrew/bin/python3')
     (payload/'mac-launcher.json').write_text(json.dumps(record,indent=2))
     args=[python,'-m','PyInstaller','--noconfirm','--clean','--onedir','--windowed',
-        '--name','RE Outbreak RC1','--osx-bundle-identifier','net.ninjacornix.reo.rc1',
+        '--name','RE Outbreak Enhanced','--osx-bundle-identifier','io.github.slurrps-mcgee.reo-enhanced',
         '--target-arch','arm64','--icon',build/'Outbreak.icns','--distpath',build/'launcher','--workpath',build/'launcher-pyinstaller',
         '--specpath',build/'launcher-spec','--paths',ROOT/'launcher/macos',
         '--paths',ROOT/'tools/local_build','--paths',ROOT/'tools','--paths',server,
@@ -76,7 +76,7 @@ def main():
     environment=dict(os.environ)
     environment['PYTHONPATH']=str(server)
     run(*args,env=environment)
-    app=build/'launcher/RE Outbreak RC1.app'
+    app=build/'launcher/RE Outbreak Enhanced.app'
     contents=app/'Contents'
     # PyInstaller re-signs Mach-O payloads. Record their final, bundled hash.
     target=contents/'Resources/mac-launcher.json'
@@ -93,9 +93,9 @@ def main():
     with plist.open('wb') as stream:plistlib.dump(metadata,stream)
     run('codesign','--force','--sign','-',app)
     run('codesign','--verify','--deep','--strict',app)
-    alias=build/'RE Outbreak RC1.app'
+    alias=build/'RE Outbreak Enhanced.app'
     if not alias.exists() and not alias.is_symlink():
-        alias.symlink_to(Path('launcher')/'RE Outbreak RC1.app',target_is_directory=True)
+        alias.symlink_to(Path('launcher')/'RE Outbreak Enhanced.app',target_is_directory=True)
     print('Mac launcher:',app)
 
 if __name__=='__main__':main()

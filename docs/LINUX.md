@@ -38,7 +38,7 @@ repository checkout:
 - `recomplauncher.json`, for [RecompLauncher](RECOMPLAUNCHER.md)
 - the licence notices and `PATCH_NOTES.md`
 
-Each release also has `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage`, with the same files.
+Each release also has `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage`, with the same files.
 It is the file [RecompLauncher](RECOMPLAUNCHER.md) installs. Started directly it works too
 (`chmod +x`, then run it), but Check for updates then opens the Releases page, because an
 AppImage cannot replace its own files. The launcher and its controller bridge need glibc 2.35 or

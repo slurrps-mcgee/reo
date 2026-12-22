@@ -1,6 +1,6 @@
 <div align="center">
 
-# RE: Outbreak
+# RE: Outbreak Enhanced
 
 **Camera modes, modern controls, a HUD, HD texture packs, a native Linux build and smoother online co-op, for File #1 and File #2**
 

@@ -1,4 +1,4 @@
-﻿# Run RE: Outbreak
+﻿# Run RE: Outbreak Enhanced
 
 Releases ship for **Windows x64** and **Linux x64**. macOS is not available for now.
 Download `RE-Outbreak-Enhanced-Windows-x64-<version>.zip` or
@@ -60,7 +60,7 @@ machine. Details and known limits: [docs/LINUX.md](docs/LINUX.md).
 [RecompLauncher](https://recomplauncher.com) can install this project on Windows and Linux: pick
 your File #1 ISO in its Easy Setup, press Set Up, and it builds the game the same way, then Play
 opens the launcher and starts File #1. On Linux it installs the
-`RE-Outbreak-Enhanced-Linux-x86_64-<version>.AppImage` and still needs the build packages above;
+`RE-Outbreak-Enhanced-Linux-x64-<version>.AppImage` and still needs the build packages above;
 RecompLauncher's Flatpak edition cannot use them, so use its AppImage or `.deb` edition. Details:
 [docs/RECOMPLAUNCHER.md](docs/RECOMPLAUNCHER.md).
 

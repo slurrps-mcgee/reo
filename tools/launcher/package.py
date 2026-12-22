@@ -61,7 +61,7 @@ def main():
     for filename in ('COPYING.GPLv2','COPYING.GPLv3','LICENSE.md','LICENSE'):
         if (ffmpeg/filename).exists():copy(ffmpeg/filename,licences/('FFmpeg-'+filename))
     if (build/'Outbreak.icns').exists():copy(build/'Outbreak.icns',resources/'Outbreak.icns')
-    with (contents/'Info.plist').open('wb') as stream:plistlib.dump(dict(CFBundleExecutable='Outbreak.Launcher',CFBundleIdentifier='net.ninjacornix.reo.rc1',CFBundleName='Outbreak',CFBundleDisplayName='Outbreak',CFBundlePackageType='APPL',CFBundleShortVersionString='1.0.20',CFBundleVersion='3',CFBundleIconFile='Outbreak.icns',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True,NSLocalNetworkUsageDescription='Discover and connect to Outbreak co-op servers on your local network.'),stream)
+    with (contents/'Info.plist').open('wb') as stream:plistlib.dump(dict(CFBundleExecutable='Outbreak.Launcher',CFBundleIdentifier='io.github.slurrps-mcgee.reo-enhanced',CFBundleName='Outbreak',CFBundleDisplayName='Outbreak',CFBundlePackageType='APPL',CFBundleShortVersionString='1.0.20',CFBundleVersion='3',CFBundleIconFile='Outbreak.icns',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True,NSLocalNetworkUsageDescription='Discover and connect to Outbreak co-op servers on your local network.'),stream)
     # Sign inner Mach-O files before signing the containing app.
     for path in mac.rglob('*'):
         if not path.is_file() or path.is_symlink():continue

@@ -335,6 +335,22 @@ class PatchNotesTests(unittest.TestCase):
                              '## v2.0.0-rc1 (testing prerelease)\n\n### Fixes\n\n- Right one')
             self.assertIsNone(release.patch_notes(root, 'v3.0.0'))
 
+    def test_every_launcher_package_has_a_license_notice(self):
+        # The launcher is published self-contained: every NuGet package in its lock file ships
+        # inside it, so NOTICE.md must name it and the license files it links must exist.
+        root = Path(__file__).resolve().parents[2]
+        notice = (root / 'NOTICE.md').read_text(encoding='utf-8')
+        lock = json.loads((root / 'launcher/desktop/packages.lock.json').read_text(encoding='utf-8'))
+        packages = {name for target in lock['dependencies'].values()
+                    for name, entry in target.items() if entry.get('type') != 'Project'}
+        self.assertTrue(packages)
+        for name in sorted(packages):
+            with self.subTest(package=name):
+                self.assertIn(name.split('.')[0], notice, 'NOTICE.md needs a row for ' + name)
+        for link in re.findall(r'\]\((LICENSES/[^)]+)\)', notice):
+            with self.subTest(license=link):
+                self.assertTrue((root / link).is_file(), link)
+
     def test_shipped_patch_notes_cover_the_launcher_version(self):
         root = Path(__file__).resolve().parents[2]
         version = re.search(r'DefaultVersion\s*=\s*"([^"]+)"', (root / 'launcher/Updates.cs').read_text(encoding='utf-8-sig'))[1]
@@ -643,7 +659,7 @@ class PlatformPackageTests(unittest.TestCase):
         self.assertEqual(release.squashfs_offset(self.FAKE_RUNTIME + b'hsqs'), 128)
         with self.assertRaisesRegex(ValueError, 'type-2 AppImage'):
             release.squashfs_offset(b'\x7fELF\x02\x01\x01' + bytes(121))
-        self.assertEqual(release.appimage_name(self.TAG), 'RE-Outbreak-Enhanced-Linux-x86_64-v2.0.0-rc1.AppImage')
+        self.assertEqual(release.appimage_name(self.TAG), 'RE-Outbreak-Enhanced-Linux-x64-v2.0.0-rc1.AppImage')
 
     def test_appimage_needs_the_pinned_runtime_and_attach_needs_the_appimage(self):
         package = self.package()

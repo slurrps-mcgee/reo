@@ -1,4 +1,4 @@
-# RE: Outbreak patch notes
+# RE: Outbreak Enhanced patch notes
 
 What is new in each version. The complete technical history is in CHANGELOG.md on the
 project's GitHub page. Each release's notes on GitHub are its section here.
@@ -22,7 +22,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - No package contains game files: each holds the launcher and the game source, and compiles the game from your own disc.
 - Rebuild game (Play) compiles the game again from your disc, for example after an update or a build that went wrong.
 - Install with RecompLauncher (Windows and Linux): pick your File #1 ISO in its Easy Setup and press Set Up. It builds the game the same way, then Play opens the launcher and starts File #1. RecompLauncher handles updates and keeps your saves, settings and the built game in its own data folder.
-- Linux releases also include an AppImage (RE-Outbreak-Enhanced-Linux-x86_64-<version>.AppImage), the file RecompLauncher installs on Linux. It works when started directly too; Check for updates then opens the release page.
+- Linux releases also include an AppImage (RE-Outbreak-Enhanced-Linux-x64-<version>.AppImage), the file RecompLauncher installs on Linux. It works when started directly too; Check for updates then opens the release page.
 - The Linux launcher runs on Ubuntu 22.04, Debian 12 and newer.
 - macOS is not part of this prerelease: GitHub's Mac build machines were not available. It returns in a later version.
 

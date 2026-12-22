@@ -32,7 +32,7 @@ internal static class AccountCredentials {
             Marshal.Copy(input, 0, a.Data, input.Length);
             Marshal.Copy(entropy, 0, b.Data, entropy.Length);
             bool ok = decrypt ? CryptUnprotectData(ref a, 0, ref b, 0, 0, 1, out result)
-                              : CryptProtectData(ref a, "RE: Outbreak account", ref b, 0, 0, 1,
+                              : CryptProtectData(ref a, "RE: Outbreak Enhanced account", ref b, 0, 0, 1,
                                                  out result);
             if (!ok)
                 throw new Win32Exception(

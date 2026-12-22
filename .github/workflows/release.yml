@@ -191,7 +191,7 @@ jobs:
         # RecompLauncher unpacks the AppImage and starts AppRun with APPDIR set, APPIMAGE unset.
         run: |
           work=build-ninja/release-linux
-          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x86_64-*.AppImage)
+          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x64-*.AppImage)
           (cd "$work" && "$image" --appimage-extract >/dev/null)
           app="$PWD/$work/squashfs-root"
           env -u APPIMAGE APPDIR="$app" "$app/AppRun" --headless-check "$PWD/$work/appimage-report" | tee "$work/appimage.log"
@@ -213,7 +213,7 @@ jobs:
       - name: Upload the Linux AppImage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: build-ninja/release-linux/RE-Outbreak-Enhanced-Linux-x86_64-${{ inputs.tag }}.AppImage
+          path: build-ninja/release-linux/RE-Outbreak-Enhanced-Linux-x64-${{ inputs.tag }}.AppImage
           archive: false
           retention-days: 14
           if-no-files-found: error

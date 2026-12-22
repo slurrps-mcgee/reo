@@ -88,7 +88,7 @@ public static class RecompLauncherSetup {
         try {
             await Storage.Initialize(root, false, null, cancel, exclusive: true);
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-            Say(LauncherOpen(Storage.Home) ? "RE: Outbreak's launcher is open. Close it, then press Set Up again."
+            Say(LauncherOpen(Storage.Home) ? "RE: Outbreak Enhanced's launcher is open. Close it, then press Set Up again."
                                            : "The game's data folder cannot be used: " + error.Message);
             return 4;
         }

@@ -1,4 +1,4 @@
-# RE: Outbreak <version> release notes
+# RE: Outbreak Enhanced <version> release notes
 
 Prepare release writes the release notes itself: with the **notes** input left empty it
 takes the `## <tag>` section of `PATCH_NOTES.md` (the same text the launcher's **Patch

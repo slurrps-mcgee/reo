@@ -79,7 +79,7 @@ public static partial class Updates {
                 !d.TryGetProperty("updateFormat", out var format) || format.GetInt32() != 2 ||
                 !d.TryGetProperty("installMode", out var mode) || mode.GetString() != "local-build")
                 throw new IOException(
-                    "The release package is not a matching RE: Outbreak Windows update.");
+                    "The release package is not a matching RE: Outbreak Enhanced Windows update.");
         }
         if (expectedTag != null && CompareReleaseTags(InstalledReleaseTag(root), expectedTag) != 0)
             throw new IOException("The update package release tag does not match the selected release.");
@@ -146,7 +146,7 @@ public static partial class Updates {
                 Text("platform") != Linux.Id || Text("source") != Repository ||
                 Text("gameSource") != "game-source.zip" ||
                 ParseVersion(Text("version")) != expected)
-                throw new IOException("The release package is not a matching RE: Outbreak Linux update.");
+                throw new IOException("The release package is not a matching RE: Outbreak Enhanced Linux update.");
             if (expectedTag != null && CompareReleaseTags(Text("releaseTag"), expectedTag) != 0)
                 throw new IOException("The update package release tag does not match the selected release.");
         }

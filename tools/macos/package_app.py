@@ -25,7 +25,7 @@ def replace_copy(source, destination):
 
 def package_app(build, record, driver):
     build = Path(build)
-    app = build / "RE Outbreak RC1 Game.app"
+    app = build / "RE Outbreak Enhanced Game.app"
     contents = app / "Contents"
     macos = contents / "MacOS"
     frameworks = contents / "Frameworks"
@@ -65,8 +65,8 @@ def package_app(build, record, driver):
     launcher.write_text(script)
     launcher.chmod(0o755)
     with (contents / "Info.plist").open("wb") as stream:
-        plistlib.dump({"CFBundleIdentifier": "net.ninjacornix.reo.rc1",
-            "CFBundleName": "RE Outbreak RC1", "CFBundleDisplayName": "RE Outbreak RC1",
+        plistlib.dump({"CFBundleIdentifier": "io.github.slurrps-mcgee.reo-enhanced",
+            "CFBundleName": "RE Outbreak Enhanced", "CFBundleDisplayName": "RE Outbreak Enhanced",
             "CFBundleExecutable": "Outbreak", "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "1.0.20", "CFBundleVersion": "1",
             "LSMinimumSystemVersion": platform.mac_ver()[0],

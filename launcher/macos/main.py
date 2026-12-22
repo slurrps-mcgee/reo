@@ -84,7 +84,7 @@ class Window(QMainWindow):
         self.worker = None
         self.server = HostedServer(self.store)
         self.widgets = {}
-        self.setWindowTitle('RE Outbreak · RC1 for Mac')
+        self.setWindowTitle('RE: Outbreak Enhanced for Mac')
         icon=self.store.resources/'artwork/app-icon.png'
         if not icon.is_file():icon=ROOT/'launcher/Assets/app-icon.png'
         if icon.is_file():self.setWindowIcon(QIcon(str(icon)))
@@ -469,7 +469,7 @@ class Window(QMainWindow):
 
 def main():
     app=QApplication(sys.argv)
-    app.setApplicationName('RE Outbreak RC1')
+    app.setApplicationName('RE Outbreak Enhanced')
     app.setOrganizationName('OutbreakRecomp')
     app.setStyle('Fusion')
     app.setStyleSheet('QMainWindow { background: #17191d; } QWidget { color: #e6e7e9; font-size: 13px; } '

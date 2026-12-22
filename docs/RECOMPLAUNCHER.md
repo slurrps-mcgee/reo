@@ -32,7 +32,7 @@ game for this release is already built, the step finishes at once.
 | File | System | What RecompLauncher does with it |
 | --- | --- | --- |
 | `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip` | Windows | Unzips it and starts `Outbreak.Launcher.exe` |
-| `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage` | Linux | Unpacks it (it never mounts it) and starts its `AppRun` |
+| `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage` | Linux | Unpacks it (it never mounts it) and starts its `AppRun` |
 | `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` | Linux | Our own updater's package; RecompLauncher can install it too |
 
 The system and processor words in each name are how RecompLauncher picks the file for a PC.
@@ -121,11 +121,12 @@ updating in place.
 
 ## Listing it
 
-RecompLauncher's catalog already lists the upstream port as **RE: Outbreak** (`Ninjacornix/reo`).
-This fork is listed separately, as **RE: Outbreak Enhanced**: submit it at
-<https://recomplauncher.com/submit?platform=pc> with the repository `slurrps-mcgee/reo`. A release
-made by **Prepare release** after this change carries everything RecompLauncher needs. Once the
-listing exists, point the README badge at `https://recomplauncher.com/game/<id>`.
+RE: Outbreak Enhanced is its own edition, listed on its own as **RE: Outbreak Enhanced**. It
+does not replace RecompLauncher's existing **RE: Outbreak** entry, which points at the upstream
+port (`Ninjacornix/reo`). Submit it at <https://recomplauncher.com/submit?platform=pc> with the
+repository `slurrps-mcgee/reo`, after publishing a release made by **Prepare release**: the catalog
+reads `recomplauncher.json` and the downloads from that release. Once the listing exists, point
+the README badge at `https://recomplauncher.com/game/<id>`.
 
 ## Checking it
 

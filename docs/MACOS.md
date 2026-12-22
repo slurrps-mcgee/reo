@@ -44,7 +44,7 @@ performance parity with a renderer written directly in Metal.
 ## Earlier Qt launcher
 
 The following describes the earlier Qt implementation retained for reference.
-Its app remains at `build-macos/launcher/RE Outbreak RC1.app`. The common launcher
+Its app remains at `build-macos/launcher/RE Outbreak Enhanced.app`. The common launcher
 is the current entry point; its supported paths and remaining work are documented
 in [SHARED-LAUNCHER.md](SHARED-LAUNCHER.md).
 
@@ -93,7 +93,7 @@ python3 tools/macos/build.py --iso "iso/Resident Evil - Outbreak (v2.00).iso" --
 ./StartOutbreakMac.command
 ```
 
-The game builder also creates `build-macos/RE Outbreak RC1 Game.app`, a direct-game
+The game builder also creates `build-macos/RE Outbreak Enhanced Game.app`, a direct-game
 development app containing the native executable, shaders and MoltenVK. It still references
 your local imported data and ISO. It is not a portable public release package.
 
@@ -185,7 +185,7 @@ The GUI is about 300 MiB; the local disc import and source/build trees are separ
 
 ```sh
 build-macos/launcher-env/bin/python -m unittest discover -s launcher/macos -p 'test_*.py' -v
-QT_QPA_PLATFORM=offscreen 'build-macos/launcher/RE Outbreak RC1.app/Contents/MacOS/RE Outbreak RC1' \
+QT_QPA_PLATFORM=offscreen 'build-macos/launcher/RE Outbreak Enhanced.app/Contents/MacOS/RE Outbreak Enhanced' \
   --verify-bundle "$PWD/build-macos/launcher-bundle-check.json" --server --game
 ```
 
