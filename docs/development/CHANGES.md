@@ -699,7 +699,7 @@ the panel was drawn by the presenter in a monospace font that did not look like 
 - Not done: File #2 (its PAUSE data is not mapped), the keyboard route in a runtime check (it
   uses the same panel code as the pad), Windows runtime checks.
 
-## RecompLauncher installs and the setup guide (pull request pending)
+## PR #25: RecompLauncher installs and the setup guide
 
 **Why:** players should be able to install the project from
 [RecompLauncher](https://recomplauncher.com) and have it set up without guessing, and players of
