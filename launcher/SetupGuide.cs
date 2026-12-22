@@ -15,15 +15,16 @@ public static class SetupGuide {
         "You need your own disc image (.iso) of the game. Nothing of the game is included: the launcher " +
         "builds it once from your disc, on your computer.";
 
-    // fileTwoPlayable: this installation can build or play File #2 (not the release downloads yet).
+    // fileTwoPlayable: this installation can build or play File #2 (not yet anywhere: GameDefinition.FileTwoReady).
     public static IReadOnlyList<Section> Sections(bool windows, bool fileTwoPlayable) => [
         new("Outbreak File #1", "Needs File #1, USA release, v2.00 (SLUS-20765).", Steps("File #1", windows)),
         fileTwoPlayable
             ? new("Outbreak File #2", "Needs File #2, USA release, v1.05 (SLUS-20984).", Steps("File #2", windows))
             : new("Outbreak File #2", "Needs File #2, USA release, v1.05 (SLUS-20984).",
-                  [new("Not available in this download yet",
-                       "File #2 cannot be built from source yet, so its case says \"Not available yet\". " +
-                       "Set up File #1 for now; File #2 will use the same steps once it is ready.")]),
+                  [new("Not available yet",
+                       "The 2.0 changes (Modern controls, cameras, HUD, in-game settings) are still being ported to " +
+                       "File #2, so its case says \"Not available yet\". Set up File #1 for now; File #2 will use the " +
+                       "same steps once it is ready.")]),
     ];
 
     static IReadOnlyList<Step> Steps(string game, bool windows) => [

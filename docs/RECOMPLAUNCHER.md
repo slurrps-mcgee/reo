@@ -109,7 +109,8 @@ updating in place.
 
 ## Limits
 
-- **File #1 only.** File #2 cannot be built from source yet, so the release offers only File #1.
+- **File #1 only.** File #2 is not available yet (the 2.0 changes are still being ported to it), so
+  the release offers only File #1.
   Once it can, add a second input and pack (`games`) for File #2 v1.05 (SLUS-20984).
 - **Linux needs the build packages** (clang, cmake, ninja, glslang and the development
   libraries). That works with RecompLauncher's AppImage, `.deb`, Arch and Nix editions. The

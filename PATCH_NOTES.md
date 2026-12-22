@@ -10,6 +10,10 @@ first-person cameras, an optional HUD, HD texture packs and 4K output. Every dow
 compiles the game from your own disc on your computer, and RecompLauncher can install it for
 you. This is a testing prerelease: report problems on the issue tracker.
 
+### File #2
+
+- File #2 is not available yet: the 2.0 changes are still being ported to it, so its case in the launcher says "Not available yet". Keep a 1.x installation if you play File #2.
+
 ### New platforms
 
 - Windows and Linux packages are published together on the GitHub release page, each with a .sha256 checksum file. Downloads are named RE-Outbreak-Enhanced-<platform>-<version>.zip.
@@ -100,9 +104,8 @@ you. This is a testing prerelease: report problems on the issue tracker.
 ### Before you update
 
 - Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
-- The Windows download builds File #1 only so far: keep a 1.x installation if you play File #2.
 - Linux needs these packages to compile the game, and a working Vulkan driver (Mesa or NVIDIA). Fedora: sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel. Debian/Ubuntu: sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev. The launcher itself needs nothing else.
-- Linux builds File #1 only so far. File #2 on Linux and full scenario runs still need testing.
+- Linux builds File #1 only so far. Full scenario runs still need testing.
 
 ## v1.0.20
 

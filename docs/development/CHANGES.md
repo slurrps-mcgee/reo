@@ -761,3 +761,17 @@ our own launcher should see how to set up File #1 or File #2 the first time they
 
 Not tested: a full `--prepare` build from a real disc, and installing through RecompLauncher
 itself (the fork is not listed there yet).
+
+## PR #26: File #2 shown as not available yet
+
+**Why:** the 2.0 changes (Modern controls, cameras, HUD, PAUSE settings) are in File #1 only,
+so File #2 should not be offered until they are ported. Release downloads already showed it as
+not available; launchers built from a checkout still offered it.
+
+**How:** `GameDefinition.FileTwoReady` (`launcher/GameCatalog.cs`, false for now) gates
+`MainWindow.Playable`, so every launcher shows the File #2 case as "Not available yet"; the
+setup guide, `--play file2` and the patch notes say the changes are still being ported. README
+and `docs/RECOMPLAUNCHER.md` say the same. Set it true once File #2 has the changes.
+
+**Checked:** cross-tests 2132, `check_reference.py`, the headless UI check from a checkout build
+(359 checks; the File #2 case is dimmed and `--play file2` explains why).
