@@ -1,7 +1,7 @@
 # Publishes the self-contained single-file Windows launcher for a release package:
 # Outbreak.Launcher.exe, its controller adapter (XINPUT1_4.dll), the movie decoder check and
 # the .NET runtime licences in LICENSES/. tools/release/release.py packages the result with the
-# game source (release.yml, job "package"). Needs Visual Studio C++ tools and VULKAN_SDK
+# game source (release.yml, job "package-windows"). Needs Visual Studio C++ tools and VULKAN_SDK
 # (the Vulkan headers), like build.ps1.
 param(
     [Parameter(Mandatory=$true)][string]$Output,

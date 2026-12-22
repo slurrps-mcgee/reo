@@ -104,7 +104,7 @@ suffix (`v1.0.20`) makes a stable release, which is refused unless the commit is
 (`launcher/Updates.cs`).
 
 No package carries a game build: every platform compiles the game from source on the
-player's computer. The Windows job (`windows-2025`) runs the publication audit and the
+player's computer. The Windows job (`package-windows`, `windows-2025`) runs the publication audit and the
 release, build-script and launcher tests, publishes the single-file launcher with its
 native helpers (`launcher/publish-windows.ps1`), exports the current source-only server
 and runs `release.py package --platform win-x64`. That writes
