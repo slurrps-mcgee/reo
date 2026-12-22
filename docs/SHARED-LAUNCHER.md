@@ -107,9 +107,9 @@ python3 tools/launcher/package.py --runtime linux-x64 --publish-only
 
 These outputs are frontend builds, not complete game distributions. Windows still
 needs the controller proxy, the game source and the server source;
-Linux needs its game source, SDL bridge and server payload. The new CI matrix
-runs each OS's common-core and UI checks and publishes review artifacts. This
-workflow also runs on `develop` and `main`.
+Linux needs its game source, SDL bridge and server payload. Linux validation and
+Windows validation run the shared tests and UI checks on each platform, build the
+release package and check it extracted ([CI](CI.md)); macOS is off for now.
 
 ## Remaining release validation
 

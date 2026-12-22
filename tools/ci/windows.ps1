@@ -100,19 +100,8 @@ try {
         }
     }
     @{ format=2; version='2.0.0'; releaseTag=('ci-' + $Commit.Substring(0,12)); platform='win-x64';
-       prerelease=$true; kind='launcher-preview'; revision=$Commit; containsGameBuildKits=$false } |
+       prerelease=$true; kind='launcher-preview'; revision=$Commit } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $publish 'distribution.json') -Encoding UTF8
-    & git archive HEAD --format=zip ('--output=' + (Join-Path $publish 'project-source.zip'))
-    if ($LASTEXITCODE -ne 0) { throw 'The corresponding project source archive failed.' }
-    @'
-CI LAUNCHER PREVIEW - not a playable release package.
-
-Extract the complete ZIP and open Outbreak.Launcher.exe. The .NET runtime and
-native launcher helpers are included. Game executables, ISOs,
-extracted models, fonts, textures, videos and personal data are not included.
-Use a complete official release for game installation. This preview checks
-launcher compilation and asset-free behavior; it does not certify gameplay.
-'@ | Set-Content -LiteralPath (Join-Path $publish 'Read me.txt') -Encoding UTF8
     Test-Launcher $publish 'published-ui'
     if ($runtime.runtimeOptions.includedFrameworks.name -contains 'Microsoft.WindowsDesktop.App') {
         throw 'The universal launcher must not depend on WPF.'
@@ -130,8 +119,8 @@ launcher compilation and asset-free behavior; it does not certify gameplay.
     Test-Launcher $single 'single-file-ui'
     $loose = @(Get-ChildItem -LiteralPath $single -File | Where-Object { ($_.Extension -eq '.dll' -and $_.Name -ne 'XINPUT1_4.dll') -or $_.Extension -eq '.pdb' -or $_.Name -like 'Outbreak.Launcher.*.json' })
     if ($loose.Count) { throw 'Single-file publish left loose runtime files.' }
-    $previewFiles = @(Get-ChildItem -LiteralPath $publish | Where-Object Name -Ne 'test-results' | Select-Object -ExpandProperty FullName)
-    Compress-Archive -LiteralPath $previewFiles -DestinationPath (Join-Path $Output 'reo-launcher-preview-win-x64.zip')
+    # The downloadable package is the release package that Windows validation builds next
+    # (tools/release/release.py package --platform win-x64), not this test folder.
     @{ passed=$true; commit=$Commit; gameDataUsed=$false; gameplayRun=$false;
        nativeComponents=@('XINPUT1_4.dll','reo-movie-check.exe') } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $reports 'windows-ci.json') -Encoding UTF8
