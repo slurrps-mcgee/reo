@@ -84,7 +84,7 @@ class Window(QMainWindow):
         self.worker = None
         self.server = HostedServer(self.store)
         self.widgets = {}
-        self.setWindowTitle('RE Outbreak · RC1 for Mac')
+        self.setWindowTitle('RE: Outbreak Enhanced for Mac')
         icon=self.store.resources/'artwork/app-icon.png'
         if not icon.is_file():icon=ROOT/'launcher/Assets/app-icon.png'
         if icon.is_file():self.setWindowIcon(QIcon(str(icon)))
@@ -469,8 +469,8 @@ class Window(QMainWindow):
 
 def main():
     app=QApplication(sys.argv)
-    app.setApplicationName('RE Outbreak RC1')
-    app.setOrganizationName('OutbreakRecomp')
+    app.setApplicationName('RE Outbreak Enhanced')
+    app.setOrganizationName('OutbreakEnhanced')
     app.setStyle('Fusion')
     app.setStyleSheet('QMainWindow { background: #17191d; } QWidget { color: #e6e7e9; font-size: 13px; } '
         'QScrollArea, QStackedWidget { border: 0; } QListWidget, QPlainTextEdit, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: #25282e; color: #e6e7e9; padding: 6px; border: 1px solid #41454e; border-radius: 4px; } '

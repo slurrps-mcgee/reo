@@ -44,7 +44,7 @@ performance parity with a renderer written directly in Metal.
 ## Earlier Qt launcher
 
 The following describes the earlier Qt implementation retained for reference.
-Its app remains at `build-macos/launcher/RE Outbreak RC1.app`. The common launcher
+Its app remains at `build-macos/launcher/RE Outbreak Enhanced.app`. The common launcher
 is the current entry point; its supported paths and remaining work are documented
 in [SHARED-LAUNCHER.md](SHARED-LAUNCHER.md).
 
@@ -71,7 +71,7 @@ compiler installer are not implemented. Server and protocol tests are not eviden
 completed multiplayer scenario. Online credentials stay out of settings and command lines;
 Keychain access and actual online login have not been exercised with a real user account.
 
-Settings live in `~/Library/Application Support/OutbreakRecomp/launcher/settings.json`.
+Settings live in `~/Library/Application Support/OutbreakEnhanced/launcher/settings.json`.
 Saves remain outside the replaceable application in `memory-cards/`; logs go in `sessions/`.
 Normal Play clears inherited developer/test switches. Audio/subtitles apply live; other
 settings are frozen at Play and apply to that session. The packaged app still needs your
@@ -93,7 +93,7 @@ python3 tools/macos/build.py --iso "iso/Resident Evil - Outbreak (v2.00).iso" --
 ./StartOutbreakMac.command
 ```
 
-The game builder also creates `build-macos/RE Outbreak RC1 Game.app`, a direct-game
+The game builder also creates `build-macos/RE Outbreak Enhanced Game.app`, a direct-game
 development app containing the native executable, shaders and MoltenVK. It still references
 your local imported data and ISO. It is not a portable public release package.
 
@@ -129,7 +129,7 @@ ignored. Preserve the whole build directory; an executable alone is insufficient
 
 The direct development script looks for MoltenVK in `VULKAN_SDK/lib`, `/opt/homebrew/lib`, then
 `/usr/local/lib`. An explicit `GRANITE_VULKAN_LIBRARY` path takes precedence.
-Saves use `~/Library/Application Support/OutbreakRecomp/memory-cards/default/data`.
+Saves use `~/Library/Application Support/OutbreakEnhanced/memory-cards/default/data`.
 
 Keyboard defaults are WASD for the D-pad, Space for Cross, E for Circle, Q for
 Square, R for Triangle, Return for Start, Delete for Select, 1–4 for L1/R1/L2/R2,
@@ -185,7 +185,7 @@ The GUI is about 300 MiB; the local disc import and source/build trees are separ
 
 ```sh
 build-macos/launcher-env/bin/python -m unittest discover -s launcher/macos -p 'test_*.py' -v
-QT_QPA_PLATFORM=offscreen 'build-macos/launcher/RE Outbreak RC1.app/Contents/MacOS/RE Outbreak RC1' \
+QT_QPA_PLATFORM=offscreen 'build-macos/launcher/RE Outbreak Enhanced.app/Contents/MacOS/RE Outbreak Enhanced' \
   --verify-bundle "$PWD/build-macos/launcher-bundle-check.json" --server --game
 ```
 

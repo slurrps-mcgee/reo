@@ -13,11 +13,11 @@
     }
   ],
   "start": {
-    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x86_64.AppImage", "Outbreak.Launcher"],
+    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x64.AppImage", "Outbreak.Launcher"],
     "args": ["--play", "file1", "--game={input:game}"]
   },
   "prepare": {
-    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x86_64.AppImage", "Outbreak.Launcher"],
+    "program": ["Outbreak.Launcher.exe", "RE-Outbreak-Enhanced-Linux-x64.AppImage", "Outbreak.Launcher"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Building the game from your disc",
     "done": ["{data}/recomplauncher-ready.json"]

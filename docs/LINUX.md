@@ -38,7 +38,7 @@ repository checkout:
 - `recomplauncher.json`, for [RecompLauncher](RECOMPLAUNCHER.md)
 - the licence notices and `PATCH_NOTES.md`
 
-Each release also has `RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage`, with the same files.
+Each release also has `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage`, with the same files.
 It is the file [RecompLauncher](RECOMPLAUNCHER.md) installs. Started directly it works too
 (`chmod +x`, then run it), but Check for updates then opens the Releases page, because an
 AppImage cannot replace its own files. The launcher and its controller bridge need glibc 2.35 or
@@ -53,7 +53,7 @@ its open files) with a backup, and restarts. A Linux zip without `package-manife
 Install the packages listed above (a release package does not need `dotnet-sdk-10.0`: its
 launcher carries its own runtime), extract the zip and run `./Outbreak.Launcher`. Choose your
 disc image and press **Build game**: the launcher unpacks `game-source.zip` once into
-`~/.local/share/OutbreakRecomp/game-source/` and compiles the game there. The first build
+`~/.local/share/OutbreakEnhanced/game-source/` and compiles the game there. The first build
 needs network access to fetch the pinned dependencies. Keep the extracted files together.
 
 ## Build and play from the launcher

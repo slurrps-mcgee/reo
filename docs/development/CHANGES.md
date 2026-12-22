@@ -813,3 +813,29 @@ and the character goes that way on screen.
   new direction (yaw −115 → −41); Hybrid kept it (yaw −115 throughout); the log shows the hold.
   A 89° change ended the hold at once.
 - Hybrid buttons with the Fixed camera: Y opened the status screen, LT aimed and RT fired.
+
+## RE: Outbreak Enhanced naming and license notices
+
+- Product name: `Shell.axaml` (window title; the sidebar title is "Outbreak" over "Enhanced"), `App.axaml.cs`
+  captions, `MainWindow.Import.cs`, `RecompLauncherSetup.cs`, `Updates.Package.cs`,
+  `AutomaticAccount.cs` (DPAPI description only; decryption ignores it), the desktop csproj
+  `Product`/`AssemblyTitle`, release titles in `release.py`, README/REQUIREMENTS/PATCH_NOTES titles,
+  the release template, the How To Bible and the unshipped macOS tools (names and bundle ids).
+- `HostNetworking.cs`: firewall rules are "RE Outbreak Enhanced server (TCP/UDP)"; the old
+  "RE Outbreak Recomp" rules still satisfy `FirewallRulesPresent`, and adding rules deletes them.
+- AppImage name `RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage` (was `x86_64`), the word
+  RecompLauncher's own examples use; `recomplauncher.json`, workflows, docs and tests follow.
+- Unchanged on purpose: `Outbreak.Launcher` file names, game window titles and code comments
+  that name the game.
+- Data folder: `PlatformPaths.DataFolderName` is `OutbreakEnhanced` (Linux, macOS);
+  `Storage.Resolve` first calls `MoveLegacyHome`, which renames `OutbreakRecomp` beside it once
+  (only when the new folder is missing and no launcher holds `.storage.lock`), then deletes the
+  moved `game-source`; `Initialize`'s `Rebase` rewrites the saved paths. `PlatformCredentials`
+  stores the keyring secret under `OutbreakEnhanced`, copying one saved under `OutbreakRecomp`.
+  `DataFolderMoveTests` (cross-tests) cover the move; checked by hand with the built launcher's
+  `--prepare` against a fixture folder (save kept, settings paths rewritten, build removed).
+  The unshipped macOS tools use the new folder too.
+- `LICENSES/`: Avalonia, MicroCom, Tmds.DBus, AppImage runtime (MIT), Inter (OFL-1.1),
+  SkiaSharp/HarfBuzzSharp MIT and native third-party notices, ANGLE (BSD-3-Clause), LGPL-2.1 for
+  the runtime's libfuse. `NOTICE.md` gains the edition's lineage and these rows;
+  `test_every_launcher_package_has_a_license_notice` checks `packages.lock.json` against it.

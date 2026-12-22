@@ -13,11 +13,16 @@ internal static class PlatformCredentials {
             return Run(helper,[host,username]);
         }
         string identity=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(host+"\n"+username)));
-        string value=Run("secret-tool",["lookup","application","OutbreakRecomp","identity",identity],allowEmpty:true,allowMissing:true);
+        const string application=PlatformPaths.DataFolderName;
+        string value=Run("secret-tool",["lookup","application",application,"identity",identity],allowEmpty:true,allowMissing:true);
         if(value.Length>0)return value;
-        const string alphabet="abcdefghijklmnopqrstuvwxyz0123456789";
-        value=new string(Enumerable.Range(0,15).Select(_=>alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)]).ToArray());
-        Run("secret-tool",["store","--label=Outbreak network account","application","OutbreakRecomp","identity",identity],value,true);
+        // Earlier versions saved the password under the upstream name: keep using that account.
+        value=Run("secret-tool",["lookup","application",PlatformPaths.LegacyDataFolderName,"identity",identity],allowEmpty:true,allowMissing:true);
+        if(value.Length==0){
+            const string alphabet="abcdefghijklmnopqrstuvwxyz0123456789";
+            value=new string(Enumerable.Range(0,15).Select(_=>alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)]).ToArray());
+        }
+        Run("secret-tool",["store","--label=RE: Outbreak Enhanced network account","application",application,"identity",identity],value,true);
         return value;
     }
     static string Run(string executable,string[] args,string? input=null,bool allowEmpty=false,bool allowMissing=false) {

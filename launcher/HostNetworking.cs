@@ -135,7 +135,7 @@ internal static class HostNetworking {
 
     // ---- Router port forwarding through Windows' built-in UPnP client (HNetCfg.NATUPnP). ----
     internal sealed record UpnpResult(bool Opened, string Message, string? RouterAddress);
-    static readonly string MappingDescription = "RE Outbreak Recomp " + Guid.NewGuid().ToString("N");
+    static readonly string MappingDescription = "RE Outbreak Enhanced " + Guid.NewGuid().ToString("N");
 
     static T OnMta<T>(Func<T> work, TimeSpan limit) {
         T value = default!;
@@ -213,13 +213,20 @@ internal static class HostNetworking {
         routerAddress != null && IPAddress.TryParse(routerAddress, out var a) && !IsPublic(a);
 
     // ---- Windows Firewall ----
-    const string RuleTcp = "RE Outbreak Recomp server (TCP)";
-    const string RuleUdp = "RE Outbreak Recomp server (UDP)";
+    const string RuleTcp = "RE Outbreak Enhanced server (TCP)";
+    const string RuleUdp = "RE Outbreak Enhanced server (UDP)";
+    // Rules added by earlier versions still count, so hosting asks for administrator approval
+    // only when no rule covers the ports; adding rules replaces the old names with the new ones.
+    const string LegacyRuleTcp = "RE Outbreak Recomp server (TCP)";
+    const string LegacyRuleUdp = "RE Outbreak Recomp server (UDP)";
 
     // Present only when the rules cover the currently configured ports.
-    internal static bool FirewallRulesPresent() =>
-        RuleExists(RuleTcp, Ports.Where(p => p.Protocol == "TCP").Select(p => p.Number)) &&
-        RuleExists(RuleUdp, Ports.Where(p => p.Protocol == "UDP").Select(p => p.Number));
+    internal static bool FirewallRulesPresent() {
+        var tcp = Ports.Where(p => p.Protocol == "TCP").Select(p => p.Number).ToArray();
+        var udp = Ports.Where(p => p.Protocol == "UDP").Select(p => p.Number).ToArray();
+        return (RuleExists(RuleTcp, tcp) || RuleExists(LegacyRuleTcp, tcp)) &&
+               (RuleExists(RuleUdp, udp) || RuleExists(LegacyRuleUdp, udp));
+    }
 
     static bool RuleExists(string name, IEnumerable<int> ports) {
         try {
@@ -243,6 +250,8 @@ internal static class HostNetworking {
         string tcp = string.Join(",", Ports.Where(p => p.Protocol == "TCP").Select(p => p.Number));
         string udp = string.Join(",", Ports.Where(p => p.Protocol == "UDP").Select(p => p.Number));
         string script =
+            $"netsh advfirewall firewall delete rule name=\"{LegacyRuleTcp}\" >nul 2>&1 & " +
+            $"netsh advfirewall firewall delete rule name=\"{LegacyRuleUdp}\" >nul 2>&1 & " +
             $"netsh advfirewall firewall delete rule name=\"{RuleTcp}\" >nul 2>&1 & " +
             $"netsh advfirewall firewall delete rule name=\"{RuleUdp}\" >nul 2>&1 & " +
             $"netsh advfirewall firewall add rule name=\"{RuleTcp}\" dir=in action=allow protocol=TCP localport={tcp} && " +

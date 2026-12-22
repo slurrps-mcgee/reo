@@ -184,9 +184,9 @@ def platform_package_name(tag, platform):
 
 
 def appimage_name(tag):
-    """RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage: RecompLauncher picks a release's build by
+    """RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage: RecompLauncher picks a release's build by
     the system and processor words in its name. Our own updater takes only the .zip."""
-    return f'RE-Outbreak-Enhanced-Linux-x86_64-{tag}.AppImage'
+    return f'RE-Outbreak-Enhanced-Linux-x64-{tag}.AppImage'
 
 
 def zip_member(archive, name, data, executable, date_time):
@@ -741,7 +741,7 @@ def publish(work):
         run('gh', 'release', 'upload', tag, '--repo', repo, '--clobber', *files)
     else:
         run('gh', 'release', 'create', tag, '--repo', repo, '--verify-tag', '--target', opts['source'],
-            '--title', 'RE: Outbreak ' + tag, '--draft', '--notes-file', str(work / 'release-notes.md'), *files)
+            '--title', 'RE: Outbreak Enhanced ' + tag, '--draft', '--notes-file', str(work / 'release-notes.md'), *files)
         existing = releases_for_tag(repo, tag)
         if len(existing) != 1:
             raise ValueError(f'The new draft release for {tag} was not found.')
@@ -752,7 +752,7 @@ def publish(work):
             raise ValueError('Uploaded asset verification failed; release remains a draft.')
     # Configure draft prereleases too; stable releases become Latest only when published.
     api(f'repos/{repo}/releases/{release["id"]}', 'PATCH',
-        {'name': 'RE: Outbreak ' + tag, 'body': notes,
+        {'name': 'RE: Outbreak Enhanced ' + tag, 'body': notes,
          'prerelease': opts['prerelease'], 'draft': opts['publication'] != 'publish',
          'make_latest': 'false' if opts['prerelease'] or opts['publication'] != 'publish' else 'true'})
     print(release['html_url'])

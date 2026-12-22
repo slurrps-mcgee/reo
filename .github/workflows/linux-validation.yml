@@ -187,7 +187,7 @@ jobs:
         run: |
           version=$(sed -n 's/.*DefaultVersion = "\([0-9.]*\)".*/\1/p' launcher/Updates.cs)
           echo "PACKAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x64-v$version-ci.zip" >> "$GITHUB_ENV"
-          echo "APPIMAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x86_64-v$version-ci.AppImage" >> "$GITHUB_ENV"
+          echo "APPIMAGE=build-ninja/ci/linux/RE-Outbreak-Enhanced-Linux-x64-v$version-ci.AppImage" >> "$GITHUB_ENV"
           env GITHUB_EVENT_NAME=workflow_dispatch RELEASE_TAG="v$version-ci" PRERELEASE=true PUBLISH=false \
             python -B tools/release/release.py package --platform linux-x64 \
               --launcher "$RUNNER_TEMP/launcher-linux-x64" --work build-ninja/ci/linux
@@ -208,7 +208,7 @@ jobs:
         # RecompLauncher unpacks the AppImage and starts AppRun with APPDIR set, APPIMAGE unset.
         run: |
           work=build-ninja/ci/linux
-          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x86_64-*.AppImage)
+          image=$(echo "$PWD/$work"/RE-Outbreak-Enhanced-Linux-x64-*.AppImage)
           (cd "$work" && "$image" --appimage-extract >/dev/null)
           app="$PWD/$work/squashfs-root"
           env -u APPIMAGE APPDIR="$app" "$app/AppRun" --headless-check "$PWD/$work/appimage-report" | tee "$work/appimage.log"

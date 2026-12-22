@@ -1,11 +1,13 @@
-# RE: Outbreak patch notes
+# RE: Outbreak Enhanced patch notes
 
 What is new in each version. The complete technical history is in CHANGELOG.md on the
 project's GitHub page. Each release's notes on GitHub are its section here.
 
 ## v2.0.0-alpha.1 (testing prerelease)
 
-Version 2.0 brings a native Linux version, a new Modern control layout, third-person and
+This is the first release of RE: Outbreak Enhanced, a separate edition of the Resident Evil
+Outbreak PC port with its own releases, RecompLauncher listing and data folder. Version 2.0
+brings a native Linux version, new Modern and Hybrid control layouts, third-person and
 first-person cameras, an optional HUD, HD texture packs and 4K output. Every download now
 compiles the game from your own disc on your computer, and RecompLauncher can install it for
 you. This is a testing prerelease: report problems on the issue tracker.
@@ -22,13 +24,13 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - No package contains game files: each holds the launcher and the game source, and compiles the game from your own disc.
 - Rebuild game (Play) compiles the game again from your disc, for example after an update or a build that went wrong.
 - Install with RecompLauncher (Windows and Linux): pick your File #1 ISO in its Easy Setup and press Set Up. It builds the game the same way, then Play opens the launcher and starts File #1. RecompLauncher handles updates and keeps your saves, settings and the built game in its own data folder.
-- Linux releases also include an AppImage (RE-Outbreak-Enhanced-Linux-x86_64-<version>.AppImage), the file RecompLauncher installs on Linux. It works when started directly too; Check for updates then opens the release page.
+- Linux releases also include an AppImage (RE-Outbreak-Enhanced-Linux-x64-<version>.AppImage), the file RecompLauncher installs on Linux. It works when started directly too; Check for updates then opens the release page.
 - The Linux launcher runs on Ubuntu 22.04, Debian 12 and newer.
 - macOS is not part of this prerelease: GitHub's Mac build machines were not available. It returns in a later version.
 
 ### Controls
 
-- New Control layout choice (Controls): Original or Modern. Modern: LT aims, RT fires (alone, a quick attack), A interacts, B cancels, X reloads, Y opens the status screen, Start the map, Back the PAUSE options menu (hold it for an ad-lib line), LB switches target or changes the call set, L3 sprints and the D-pad makes calls.
+- New Control layout choice (Controls): Original, Modern or Hybrid. Modern, with the Third or First person camera: LT aims, RT fires (alone, a quick attack), A interacts, B cancels, X reloads, Y opens the status screen, Start the map, Back the PAUSE options menu (hold it for an ad-lib line), LB switches target or changes the call set, L3 sprints and the D-pad makes calls.
 - Modern: RB is the forward stance (the original R2), LT + B (or RB + B) is each character's special action, an LB tap is the Wait call, and left stick back + B is the quick turn.
 - Modern: sprint no longer sets off special actions such as Mark's guard or Jim's play dead, and aiming ends a toggled sprint.
 - Modern: Kevin's Pot-Shot is only on RB (the forward stance), as the controls guide says; an LT aim no longer charges it.
@@ -50,7 +52,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - The camera stops at 40° up and down while aiming (50° up and 45° down in first person), so it no longer looks into your character; it eases back when an aim starts past the limit.
 - The crosshair stays at the exact centre of the screen and never shows with the Fixed camera.
 - Auto aim (Game options, on by default): LT aims at the targeted enemy and the camera turns onto it; LB switches to the next enemy.
-- The Fixed camera always plays with the Original controls.
+- The Fixed camera plays with the Original or the Hybrid layout; Modern needs the Third or First person camera.
 
 ### Graphics
 
@@ -82,6 +84,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 
 ### Launcher
 
+- The launcher, its window and its downloads are named RE: Outbreak Enhanced, and it keeps its data in its own folder, apart from the upstream port's (Linux: see Before you update).
 - Patch notes: this window.
 - Setup guide: the ? button beside Patch notes shows how to set up File #1 or File #2 (pick the case, Choose ISO, Build game, Play). It opens by itself the first time you start the launcher.
 - Sharper game cases and covers above 1080p: the cases are drawn at your screen's resolution (up to 1440 lines) and covers keep twice the detail, instead of a 720-line picture enlarged into blocks.
@@ -104,6 +107,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 
 ### Before you update
 
+- Linux: your data folder is now ~/.local/share/OutbreakEnhanced, apart from the upstream port's. The first start moves ~/.local/share/OutbreakRecomp there with your settings, saves and imported discs, and the game is compiled once more. A 1.x installation on the same computer then starts with an empty folder.
 - Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
 - Linux needs these packages to compile the game, and a working Vulkan driver (Mesa or NVIDIA). Fedora: sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel. Debian/Ubuntu: sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev. The launcher itself needs nothing else.
 - Linux builds File #1 only so far. Full scenario runs still need testing.

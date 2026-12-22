@@ -157,7 +157,7 @@ unzips its package and runs the launcher's headless UI check from it.
 
 The controller bridge `libReo.Platform.so` is compiled in an `ubuntu:22.04` container (glibc
 2.35), and the job fails if it needs a newer glibc. `package-linux` then builds
-`RE-Outbreak-Enhanced-Linux-x86_64-<tag>.AppImage` for [RecompLauncher](RECOMPLAUNCHER.md)
+`RE-Outbreak-Enhanced-Linux-x64-<tag>.AppImage` for [RecompLauncher](RECOMPLAUNCHER.md)
 (`release.py appimage`: the zip's files in `usr/bin`, on AppImage's type-2 runtime pinned by
 SHA-256). It unpacks the AppImage, runs its `AppRun` with the headless UI check, and runs
 `--prepare` without a disc, which must answer `wrong-input` with exit code 2. `assemble`

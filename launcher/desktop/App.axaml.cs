@@ -44,7 +44,7 @@ public sealed partial class App : Application {
             if (!diagnostic) {
                 singleInstance = new Mutex(true, "Local\\Outbreak-Launcher", out bool created);
                 if (!created) {
-                    await MessageBox.Show(null, "The Outbreak launcher is already open.", "RE: Outbreak");
+                    await MessageBox.Show(null, "The RE: Outbreak Enhanced launcher is already open.", "RE: Outbreak Enhanced");
                     desktop.Shutdown();
                     return;
                 }
@@ -53,7 +53,7 @@ public sealed partial class App : Application {
             if (Updates.Updatable(installation) && Updates.InstallationBusy(installation)) {
                 await MessageBox.Show(null,
                     "An update is being installed. The launcher will restart when it is ready.",
-                    "RE: Outbreak");
+                    "RE: Outbreak Enhanced");
                 desktop.Shutdown();
                 return;
             }
@@ -64,7 +64,7 @@ public sealed partial class App : Application {
             } catch (IOException) when (!diagnostic && StorageLockHeld()) {
                 // Another launcher instance owns the data folder (the single-instance mutex is
                 // per-session on some desktops): report it like RC1's mutex check.
-                await MessageBox.Show(null, "The Outbreak launcher is already open.", "RE: Outbreak");
+                await MessageBox.Show(null, "The RE: Outbreak Enhanced launcher is already open.", "RE: Outbreak Enhanced");
                 desktop.Shutdown();
                 return;
             }
@@ -85,7 +85,7 @@ public sealed partial class App : Application {
             if (!args.Contains("--smoke-launch") && !args.Contains("--screenshot"))
                 await MessageBox.Show(null, error.GetBaseException().Message +
                                 (log.Length > 0 ? "\n\nDetails: " + log : "\n\nKeep the launcher in a folder you can write to, such as your Games folder."),
-                                "RE: Outbreak");
+                                "RE: Outbreak Enhanced");
             desktop.Shutdown(1);
         }
     }

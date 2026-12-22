@@ -230,7 +230,7 @@ public partial class MainWindow {
     async void UseExistingBuild(object? sender, RoutedEventArgs e) {
         if (updating || game.Running || launching || backingUp)
             return;
-        var dialog = new OpenFileDialog { Title = "Choose a completed RE: Outbreak build",
+        var dialog = new OpenFileDialog { Title = "Choose a completed RE: Outbreak Enhanced build",
                                           Filter = !OperatingSystem.IsWindows() ? "Native game|*"
                                               : "Native game|reo_recomp.exe;reo_recomp_file2.exe",
                                           CheckFileExists = true };

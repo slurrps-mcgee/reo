@@ -92,7 +92,7 @@ static class RecompLauncherTests {
         var programs = Strings(start.GetProperty("program"));
         // The Windows zip's launcher, the Linux AppImage, then the Linux zip's launcher.
         check(programs.SequenceEqual(["Outbreak.Launcher.exe", programs[1], "Outbreak.Launcher"]) &&
-              programs[1].EndsWith(".AppImage") && programs[1].Contains("Linux") && programs[1].Contains("x86_64"),
+              programs[1].EndsWith(".AppImage") && programs[1].Contains("Linux") && programs[1].Contains("x64"),
               "recomplauncher.json does not start the Windows launcher, the Linux AppImage and the Linux launcher.");
         check(Strings(start.GetProperty("args")).SequenceEqual(["--play", RecompLauncherSetup.Game, "--game={input:game}"]),
               "Play does not start File #1 through the launcher with the disc (--play file1 --game={input:game}).");

@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
         if (argc != 3) return 2;
         NSString* identity = [NSString stringWithFormat:@"%s\n%s", argv[1], argv[2]];
         NSDictionary* query = @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
-            (__bridge id)kSecAttrService:@"net.ninjacornix.reo.network",
+            (__bridge id)kSecAttrService:@"io.github.slurrps-mcgee.reo-enhanced.network",
             (__bridge id)kSecAttrAccount:identity,
             (__bridge id)kSecReturnData:@YES};
         CFTypeRef found = nullptr;

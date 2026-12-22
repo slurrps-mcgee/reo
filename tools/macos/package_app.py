@@ -25,7 +25,7 @@ def replace_copy(source, destination):
 
 def package_app(build, record, driver):
     build = Path(build)
-    app = build / "RE Outbreak RC1 Game.app"
+    app = build / "RE Outbreak Enhanced Game.app"
     contents = app / "Contents"
     macos = contents / "MacOS"
     frameworks = contents / "Frameworks"
@@ -53,7 +53,7 @@ def package_app(build, record, driver):
         "REO_POST_AA": "none", "REO_GPU_MOVIE": "0",
     }
     script = '#!/bin/zsh\nset -eu\nreo_app_contents="$(cd "$(dirname "$0")/.." && pwd)"\n'
-    script += 'reo_user_data="$HOME/Library/Application Support/OutbreakRecomp"\n'
+    script += 'reo_user_data="$HOME/Library/Application Support/OutbreakEnhanced"\n'
     script += 'mkdir -p "$reo_user_data/memory-cards/default/data"\ncd "$reo_user_data"\n'
     script += 'export GRANITE_VULKAN_LIBRARY="$reo_app_contents/Frameworks/libMoltenVK.dylib"\n'
     script += 'export REO_MC0_ROOT="${REO_MC0_ROOT:-$reo_user_data/memory-cards/default/data}"\n'
@@ -65,8 +65,8 @@ def package_app(build, record, driver):
     launcher.write_text(script)
     launcher.chmod(0o755)
     with (contents / "Info.plist").open("wb") as stream:
-        plistlib.dump({"CFBundleIdentifier": "net.ninjacornix.reo.rc1",
-            "CFBundleName": "RE Outbreak RC1", "CFBundleDisplayName": "RE Outbreak RC1",
+        plistlib.dump({"CFBundleIdentifier": "io.github.slurrps-mcgee.reo-enhanced",
+            "CFBundleName": "RE Outbreak Enhanced", "CFBundleDisplayName": "RE Outbreak Enhanced",
             "CFBundleExecutable": "Outbreak", "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "1.0.20", "CFBundleVersion": "1",
             "LSMinimumSystemVersion": platform.mac_ver()[0],

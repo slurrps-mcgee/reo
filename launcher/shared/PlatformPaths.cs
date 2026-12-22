@@ -11,13 +11,23 @@ public static class PlatformPaths {
     public static string? RecompLauncherData {
         get { string? data=Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA"); return string.IsNullOrWhiteSpace(data)?null:data; }
     }
+    // RE: Outbreak Enhanced keeps its own data folder, apart from the upstream port's OutbreakRecomp,
+    // which Storage moves here once (Storage.MoveLegacyHome).
+    public const string DataFolderName="OutbreakEnhanced", LegacyDataFolderName="OutbreakRecomp";
     public static string DataHome(string root) {
         if (RecompLauncherData is {} managed) return managed;
         if (OperatingSystem.IsWindows()) return Path.Combine(root,"data");
+        return Path.Combine(UserDataParent(),DataFolderName);
+    }
+    // The folder earlier versions used on Linux and macOS; none on Windows (data/ beside the launcher)
+    // or under RecompLauncher (its own {data} folder).
+    public static string? LegacyDataHome() =>
+        RecompLauncherData!=null || OperatingSystem.IsWindows() ? null : Path.Combine(UserDataParent(),LegacyDataFolderName);
+    static string UserDataParent() {
         string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (OperatingSystem.IsMacOS()) return Path.Combine(home,"Library","Application Support","OutbreakRecomp");
-        string data=Environment.GetEnvironmentVariable("XDG_DATA_HOME") ?? Path.Combine(home,".local","share");
-        return Path.Combine(data,"OutbreakRecomp");
+        if (OperatingSystem.IsMacOS()) return Path.Combine(home,"Library","Application Support");
+        string? data=Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        return string.IsNullOrWhiteSpace(data) ? Path.Combine(home,".local","share") : data;
     }
     public static string FindRoot(string start) {
         for (var folder=new DirectoryInfo(start);folder!=null;folder=folder.Parent)
