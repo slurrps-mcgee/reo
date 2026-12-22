@@ -7,6 +7,10 @@ X11 surface, which also runs under XWayland), input (raylib/GLFW keyboard, SDL2
 game controllers) and compilers (clang). The modern camera links a Release build
 of game/native. Disc-derived code stays in git-ignored locations
 (build-linux/ and the recomp/config/output* links).
+
+--check builds everything that does not need a disc (CI), like
+tools/windows/build.py --check: the recompiler, the graphics library and the
+native gameplay libraries. --deps-only stops after fetching and patching.
 """
 
 import argparse
@@ -32,6 +36,8 @@ from source_recipes import apply_plan  # noqa: E402
 
 GRANITE_PIN = "16e7395f6a4858c1783dbf6f521f90b9d5f82ac5"
 TOOLS = ("git", "cmake", "ninja", "clang", "clang++", "glslangValidator", "spirv-val")
+# The shaders are compiled only with the game, so the no-disc check needs no shader tools.
+CHECK_TOOLS = ("git", "cmake", "ninja", "clang", "clang++")
 # game/native libraries behind the modern camera (recomp/overrides/native_camera and
 # native_gameplay adapters); their dependencies build with them.
 NATIVE_CAMERA_TARGETS = ("reo_native_gameplay_scenario", "reo_native_gameplay_world",
@@ -114,6 +120,7 @@ def main():
                         help="oldest Vulkan SDK (glslang/spirv-val) accepted for shader compilation")
     parser.add_argument("--deps-only", action="store_true",
                         help="fetch and patch the pinned dependencies, then stop")
+    parser.add_argument("--check", action="store_true", help="build everything that needs no disc (CI)")
     args = parser.parse_args()
     if sys.platform != "linux" or platform.machine() not in ("x86_64", "AMD64"):
         parser.error("Run natively on Linux x86-64")
@@ -121,9 +128,11 @@ def main():
         parser.error("The developer build requires Python 3.11 or newer")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
-    if not args.deps_only and not args.iso:
+    if args.deps_only and args.check:
+        parser.error("Choose --deps-only or --check")
+    if not (args.deps_only or args.check or args.iso):
         parser.error("--iso is required (the supported NTSC-U File #1 v2.00 disc)")
-    needed = ("git",) if args.deps_only else TOOLS
+    needed = ("git",) if args.deps_only else CHECK_TOOLS if args.check else TOOLS
     missing = [tool for tool in needed if not shutil.which(tool)]
     if missing:
         parser.error("Missing developer tools: " + ", ".join(missing) +
@@ -133,6 +142,9 @@ def main():
     ps2, gs, elfio, toml11 = prepare_dependencies(build)
     if args.deps_only:
         print("Dependencies prepared in", build)
+        return
+    if args.check:
+        check(args, build, ps2, gs, elfio, toml11)
         return
     build_file1(args, build, ps2, gs, elfio, toml11)
 
@@ -159,14 +171,7 @@ def verify_generated(generated, elf, recompiler):
             raise RuntimeError("Generated source changed: " + item["path"])
 
 
-def build_file1(args, build, ps2, gs, elfio, toml11):
-    env = dict(os.environ, **compilers())
-    disc = import_iso(args.iso, build / "imports")
-    elf = disc / "SLUS_207.65"
-    metadata = ROOT / "recomp/config"
-    run(sys.executable, ROOT / "tools/local_build/generate_catalogues.py", "--elf", elf,
-        "--manifest", metadata / "local_source_catalogues.json", "--output",
-        ps2 / "ps2xRuntime/src/lib/local_source_catalogues")
+def ps2recomp(args, build, ps2, elfio, toml11, env, targets):
     run("cmake", "-S", ps2, "-B", build / "ps2recomp", "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=Release", "-DPS2X_LINUX_XLIB_PRESENT=ON",
         "-DPS2X_BUILD_RECOMP=ON", "-DPS2X_BUILD_RUNTIME=ON",
@@ -177,11 +182,43 @@ def build_file1(args, build, ps2, gs, elfio, toml11):
         "-DCMAKE_C_FLAGS=-msse4.1", "-DCMAKE_CXX_FLAGS=-msse4.1",
         "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", f"-DFETCHCONTENT_SOURCE_DIR_ELFIO={elfio}",
         f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}", env=env)
-    run("cmake", "--build", build / "ps2recomp", "--target", "ps2_recomp", "ps2_runtime",
-        "--parallel", args.jobs)
+    run("cmake", "--build", build / "ps2recomp", "--target", *targets, "--parallel", args.jobs)
+
+
+def graphics(args, build, gs, env):
     run("cmake", "-S", ROOT / "tools/parallel_gs_check", "-B", build / "graphics", "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=Release", f"-DPARALLEL_GS_SOURCE={gs}", env=env)
     run("cmake", "--build", build / "graphics", "--target", "parallel_gs_check", "--parallel", args.jobs)
+
+
+def native_libraries(args, build, env):
+    native = build / "native"
+    run("cmake", "-S", ROOT / "game/native", "-B", native, "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF", env=env)
+    run("cmake", "--build", native, "--target", *NATIVE_CAMERA_TARGETS, "--parallel", args.jobs)
+    return native
+
+
+def check(args, build, ps2, gs, elfio, toml11):
+    # The runtime needs catalogues generated from the disc, so only the recompiler builds here.
+    # The graphics check is built but not run: it needs a Vulkan GPU.
+    env = dict(os.environ, **compilers())
+    ps2recomp(args, build, ps2, elfio, toml11, env, ["ps2_recomp"])
+    graphics(args, build, gs, env)
+    native_libraries(args, build, env)
+    print("Linux source build check passed (no disc needed):", build)
+
+
+def build_file1(args, build, ps2, gs, elfio, toml11):
+    env = dict(os.environ, **compilers())
+    disc = import_iso(args.iso, build / "imports")
+    elf = disc / "SLUS_207.65"
+    metadata = ROOT / "recomp/config"
+    run(sys.executable, ROOT / "tools/local_build/generate_catalogues.py", "--elf", elf,
+        "--manifest", metadata / "local_source_catalogues.json", "--output",
+        ps2 / "ps2xRuntime/src/lib/local_source_catalogues")
+    ps2recomp(args, build, ps2, elfio, toml11, env, ["ps2_recomp", "ps2_runtime"])
+    graphics(args, build, gs, env)
     controls = Path(tempfile.mkdtemp(prefix="parallel-gs-controls-", dir=build))
     run(build / "graphics/parallel_gs_check", controls)
     recompiler = build / "ps2recomp/ps2xRecomp/ps2_recomp"
@@ -200,10 +237,7 @@ def build_file1(args, build, ps2, gs, elfio, toml11):
     whole = vu / "whole-registered"
     if not whole.exists():
         run(sys.executable, ROOT / "tools/vu_whole_aot/generate.py", "--collection", vu, "--out", whole)
-    native = build / "native"
-    run("cmake", "-S", ROOT / "game/native", "-B", native, "-G", "Ninja",
-        "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF", env=env)
-    run("cmake", "--build", native, "--target", *NATIVE_CAMERA_TARGETS, "--parallel", args.jobs)
+    native = native_libraries(args, build, env)
     run("cmake", "-S", ROOT, "-B", build / "game", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         f"-DREO_LINUX_NATIVE_DIR={native}",
         f"-DPS2RECOMP_BUILD={build / 'ps2recomp'}", f"-DREO_RECOMP_CONFIG_ROOT={generated}",

@@ -1,12 +1,14 @@
 name: Linux build script
-# CI cannot compile the game (that needs the player's disc), but the step that breaks most
-# often can run without one: tools/linux/build.py --deps-only clones the pinned PS2Recomp,
-# paraLLEl-GS, Granite, ELFIO and toml11 sources and applies this repository's patch series
-# to them (git apply is all-or-nothing). A patch that no longer applies, a bad pin or a
-# broken import of the shared build modules fails here.
+# The Linux source build (tools/linux/build.py) without a disc, like Windows build script:
+# the shared game-generation tests, then --check, which clones the pinned PS2Recomp,
+# paraLLEl-GS, Granite, ELFIO and toml11 sources, applies this repository's patch series
+# (git apply is all-or-nothing) and compiles everything that needs no disc: the recompiler,
+# the graphics library and the native gameplay libraries. The game itself needs the
+# player's disc and is not built here. Prepare release also runs this (workflow_call).
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     branches: [develop, main]
     paths:
@@ -14,28 +16,34 @@ on:
       - 'tools/linux/**'
       - 'tools/macos/build.py'
       - 'tools/local_build/**'
+      - 'tools/parallel_gs_check/**'
+      - 'game/native/**'
       - '.github/workflows/linux-build-script.yml'
   push:
-    branches: [develop, main]
+    # Any branch, so the check runs before a pull request is opened.
     paths:
       - 'third_party/patches/**'
       - 'tools/linux/**'
       - 'tools/macos/build.py'
       - 'tools/local_build/**'
+      - 'tools/parallel_gs_check/**'
+      - 'game/native/**'
       - '.github/workflows/linux-build-script.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: linux-build-script-${{ github.event.pull_request.number || github.ref }}
+  # github.workflow is the caller's name under workflow_call, so a push never cancels the
+  # check a release is waiting for.
+  group: linux-build-script-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  dependencies:
-    name: Pinned dependencies and patches
+  check:
+    name: Dependencies, patches and disc-free builds
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out source
         # No submodules: the script clones third_party/PS2Recomp at its own pin.
@@ -46,7 +54,13 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Install the build tools
+        # docs/LINUX.md's Debian/Ubuntu list; the shader tools are only needed for the game.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build libvulkan-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev
       - name: Game generation tests
         run: python -B -m unittest discover -s tools/local_build -p 'test_*.py' -v
-      - name: Fetch and patch the pinned dependencies
-        run: python -B tools/linux/build.py --deps-only --build "$RUNNER_TEMP/build-linux"
+      - name: Build everything that needs no disc
+        run: python -B tools/linux/build.py --check --build "$RUNNER_TEMP/build-linux"

@@ -49,13 +49,15 @@ Full native game builds, owned-disc PCM/resource tests, interactive GPU/gameplay
 checks, scenario routes and final RC1 package validation remain separate. A green
 CI run establishes only the coverage above.
 
-**Linux build script** (`linux-build-script.yml`) runs on pull requests and pushes to
-`develop` and `main` that touch `third_party/patches/`, `tools/linux/`,
-`tools/macos/build.py` or `tools/local_build/`. It runs the `tools/local_build` tests
-(the game generation the build scripts share) and `tools/linux/build.py --deps-only`,
-which clones the pinned PS2Recomp, paraLLEl-GS, Granite, ELFIO and toml11 sources and
-applies the patch series, so a patch that no longer applies or a bad pin fails the pull
-request. It does not compile the game, which needs the player's disc.
+**Linux build script** (`linux-build-script.yml`) runs on `ubuntu-24.04` for pushes to any
+branch and pull requests that touch `third_party/patches/`, `tools/linux/`,
+`tools/macos/build.py`, `tools/local_build/`, `tools/parallel_gs_check/` or `game/native/`.
+It runs the `tools/local_build` tests (the game generation the build scripts share) and
+`tools/linux/build.py --check`, which clones the pinned PS2Recomp, paraLLEl-GS, Granite,
+ELFIO and toml11 sources, applies the patch series and compiles everything that needs no
+disc: the recompiler, the graphics library and the native gameplay libraries. A patch that
+no longer applies, a bad pin or a compile error fails it. It does not compile the game,
+which needs the player's disc.
 
 **Windows build script** (`windows-build-script.yml`) runs `tools/windows/build.py --check`
 on `windows-2025` for pushes to any branch and pull requests that touch the patches, the
@@ -63,6 +65,9 @@ Windows or Linux build scripts, `tools/parallel_gs_check/`, `game/native/` or `c
 downloads the pinned tools as a player's launcher would, applies the patches and compiles
 everything that needs no disc: the recompiler, the graphics library and the native
 gameplay libraries.
+
+**Prepare release** also runs both build-script workflows (`workflow_call`) on the release
+commit; nothing is assembled or published unless both pass.
 
 ## Releases
 
@@ -108,7 +113,8 @@ input as `build-inputs.zip` (the commit's source, `git archive`, named by `gameS
 `distribution.json`, the name 1.x updaters require), the server source, documents and a
 `package-manifest.json` inventory, with a `.sha256` file. The job unzips it and runs the
 launcher's headless UI check from it. It does not compile owned games or rerun gameplay;
-the release notes say so. **Windows build script** compiles everything that needs no disc.
+the release notes say so. The **Windows build script** and **Linux build script** jobs in
+the same run compile everything that needs no disc, and `assemble` waits for them.
 
 The publication job runs only for a run with **publish** ticked, after
 successful packaging and UI checks. It verifies that the tag still names the

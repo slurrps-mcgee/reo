@@ -3,7 +3,9 @@ name: Prepare release
 # (macOS-arm64 is off, see package-macos) and publishes them, with checksums, to one GitHub
 # release. Each holds the single-file launcher and this commit's game source as one archive;
 # the launcher compiles the game from the player's own disc (tools/windows|linux/build.py).
-# No package carries a game build.
+# No package carries a game build. Windows build script and Linux build script run too
+# (everything a player's build compiles without a disc); nothing is assembled or published
+# unless both pass.
 # Releases are manual only: Actions > Prepare release > Run workflow, with "publish"
 # ticked (v2.0.0-rc1 = prerelease, v2.0.0 = stable, which must be on main). Pushing a
 # tag, merging or pushing a branch publishes nothing. A publish run creates its tag on
@@ -246,9 +248,19 @@ jobs:
 #           build-ninja/release-macos/smoke.log
 #         if-no-files-found: warn
 
+  # The no-disc source builds a player's launcher runs (tools/<os>/build.py --check): the
+  # packages ship the game source, so a release waits until it compiles on both platforms.
+  build-check-windows:
+    name: Windows build script
+    uses: ./.github/workflows/windows-build-script.yml
+
+  build-check-linux:
+    name: Linux build script
+    uses: ./.github/workflows/linux-build-script.yml
+
   assemble:
     # Runs on dry runs too, so a validate-only run checks the complete asset set.
-    needs: [package, package-linux]
+    needs: [package, package-linux, build-check-windows, build-check-linux]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

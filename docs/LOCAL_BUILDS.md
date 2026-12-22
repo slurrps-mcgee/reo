@@ -57,8 +57,8 @@ python3 tools/linux/build.py --iso '<your ISO>'
 python tools/windows/build.py --iso '<your ISO>'
 ```
 
-`--check` builds everything that needs no disc (the **Windows build script** workflow runs
-it), and `--deps-only` stops after fetching and patching the dependencies (the **Linux
-build script** workflow runs it). `tools/windows/build.py --cross <llvm-mingw>`
+`--check` builds everything that needs no disc (the **Windows build script** and **Linux
+build script** workflows run it, on their own and inside **Prepare release**), and
+`--deps-only` stops after fetching and patching the dependencies. `tools/windows/build.py --cross <llvm-mingw>`
 cross-compiles the Windows game on Linux. [Building](BUILDING.md) covers the Visual Studio
 build and the other options.

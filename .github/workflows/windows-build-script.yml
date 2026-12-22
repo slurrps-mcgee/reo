@@ -4,10 +4,11 @@ name: Windows build script
 # compiler, checks their SHA-256, builds spirv-val, fetches and patches the pinned
 # dependencies, then compiles everything that needs no disc (--check): the recompiler,
 # the graphics library and the native gameplay libraries. The game itself needs the
-# player's disc and is not built here.
+# player's disc and is not built here. Prepare release also runs this (workflow_call).
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     branches: [develop, main]
     paths:
@@ -35,7 +36,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-build-script-${{ github.event.pull_request.number || github.ref }}
+  # github.workflow is the caller's name under workflow_call, so a push never cancels the
+  # check a release is waiting for.
+  group: windows-build-script-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
