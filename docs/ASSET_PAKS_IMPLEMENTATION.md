@@ -1,8 +1,9 @@
 # Asset packs: implementation and validation
 
-Implemented on `feature/asset-paks`, based on issue-26 fix `b021125`, in the isolated
-`C:/Users/Ninjacornix/reo-asset-paks` worktree. Unreleased. The original checkout's
-unrelated uncommitted work and the issue-26 worktree are preserved.
+> Implementation record of asset packs, written when they were added (1.x, before releases
+> built the game from source). Asset packs ship today; for using and making them see
+> [MODDING.md](MODDING.md), and for how they differ from texture packs see
+> [HOW_TO_BIBLE.md](HOW_TO_BIBLE.md#8-asset-packs-texture-packs-and-mods).
 
 ## Implementation
 
@@ -37,8 +38,8 @@ bypass virtual repacking.
 
 `extract_assets.py` exports native leaves with indices and read-back hashes;
 `pack_assets.py` packages changed copies only. Neither decodes formats or supplies
-game data. See `MODDING.md` for limits and authoring, and `PRERELEASE.md` for kit
-refresh arguments and the required rebuild marker.
+game data. See `MODDING.md` for limits and authoring, and the release checklist in
+[HOW_TO_BIBLE.md](HOW_TO_BIBLE.md#10-making-a-release) for the required rebuild marker.
 
 ## Validation performed
 
@@ -249,8 +250,8 @@ Evidence is in the original checkout's ignored `build-ninja/game-pak-build/`:
   The compact setup view was visually inspected and the long PAK hint wraps.
 
 These are opening and representative replacement checks, not full-campaign or
-network-compatibility claims. A final release still needs refreshed kits and the
-normal full cold-build/package verification described in `PRERELEASE.md`.
+network-compatibility claims. A final release still needs the normal build and package
+verification in [HOW_TO_BIBLE.md](HOW_TO_BIBLE.md#10-making-a-release).
 
 ## Executable string reference extraction (issue #25)
 
@@ -435,4 +436,5 @@ and this worktree's ignored `build-ninja/`):
   action rejects an older string-v1 native binary with the rebuild message.
 
 No release or issue comment was published by this follow-up. Final merged release
-packaging and cold-build validation remain required as described in `PRERELEASE.md`.
+packaging and build validation remain required, as the
+[release checklist](HOW_TO_BIBLE.md#10-making-a-release) describes.

@@ -2,7 +2,9 @@
 
 This is the working method used for every pull request in [CHANGES.md](CHANGES.md). The general
 rules (licensing, formatting, what never to commit) are in
-[../../CONTRIBUTING.md](../../CONTRIBUTING.md); this page is the practical side.
+[../../CONTRIBUTING.md](../../CONTRIBUTING.md); this page is the practical side. For how a feature reaches the running game (the function table,
+the bootstrap, the input bridge and the present shader) and four worked examples, read
+[the How To Bible](../HOW_TO_BIBLE.md#5-how-new-features-get-into-the-game) first.
 
 ## 1. Workflow
 
@@ -210,8 +212,11 @@ to play". Run it when the build, CMake or shaders change.
 - **Player-facing doc** for the feature ([../CONTROL_LAYOUT.md](../CONTROL_LAYOUT.md),
   [../MODERN_CAMERA.md](../MODERN_CAMERA.md), [../LINUX.md](../LINUX.md)).
 - **README**: the "What's new" table and the feature's section.
-- **CHANGELOG.md**: a line under *Unreleased*.
+- **CHANGELOG.md**: a line under *Unreleased*; **PATCH_NOTES.md** when players will notice it.
 - **[CHANGES.md](CHANGES.md)**: a section for the PR (why, how, checked).
+- **[The How To Bible](../HOW_TO_BIBLE.md)** when the change alters how the system works
+  (a new route into the game, a build or release step), and the [docs index](../README.md) for
+  a new document. Delete a document once it no longer describes the code.
 - **Launcher hints** next to the controls, and `Shell.reference.json`.
 
 Write about the player's character as "the character", never "he" or "she": it can be any of

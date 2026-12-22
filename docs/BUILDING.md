@@ -1,8 +1,9 @@
-> The precompiled prerelease has been withdrawn. Legacy native packaging is
-> disabled while the portable local-build package is completed. Generated game code,
-> instruction-derived GPU shader outputs and game captures stay local.
-
 # Building on Windows
+
+How the pieces fit together (launcher, game build, releases, updates) is in the
+[How To Bible](HOW_TO_BIBLE.md); this page is the Windows developer setup. Linux is in
+[LINUX.md](LINUX.md). Generated game code, GPU shader outputs and game captures always stay
+local and are never committed.
 
 Use a short checkout path, such as `C:\dev\reo`. Full recompilation is expensive; updating the launcher does not require rebuilding the game.
 
@@ -17,7 +18,7 @@ finds user SDK installations in `%USERPROFILE%\.dotnet`, `DOTNET_ROOT_X64` or
 the runtime alone cannot build the launcher.
 
 ```powershell
-git clone --recurse-submodules https://github.com/Ninjacornix/reo.git
+git clone --recurse-submodules https://github.com/slurrps-mcgee/reo.git
 cd reo
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
 ```
@@ -131,11 +132,13 @@ include publisher artwork or game captures. Private screenshot paths stay ignore
 
 ### Updater-compatible Windows releases
 
-Updates use distribution format 2 (`installMode: local-build`) and carry the game
-source (`build-inputs.zip`, named by `gameSource` in distribution.json) rather than a
+Windows packages use distribution format 2 (`installMode: local-build`) and carry the game
+source (`build-inputs.zip`, named by `gameSource` in `distribution.json`) rather than a
 game executable; the launcher compiles it with `tools/windows/build.py`. The archive
 keeps the name 1.x updaters require. Old format-1 packages are refused by the updater.
 GitHub's source archives are not installable updates.
-Prerelease installations also discover newer GitHub prereleases; stable
-installations remain on stable releases. Tags use numeric versions such as
-`v1.0.1`, with GitHub's prerelease flag indicating preview status.
+
+**Check for updates** reads this repository's releases (`slurrps-mcgee/reo`). Prerelease
+installations also see newer prereleases; stable installations stay on stable releases.
+Tags are numeric versions such as `v2.0.0`, with a suffix such as `-rc2` for prereleases.
+The whole update flow is in [the How To Bible](HOW_TO_BIBLE.md#7-in-launcher-updates).

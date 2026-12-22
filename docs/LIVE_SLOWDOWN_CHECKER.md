@@ -94,8 +94,8 @@ Outbreak.Launcher.exe --analyze-slowdown <incident-directory>
 
 Players need no Python, debugger installation, administrator account, or service.
 The native recorder is currently Windows-only. Other platforms show unavailable
-without preventing the normal launch. Development build-kit export explicitly
-includes the new authored header; an existing sealed kit is not updated in place.
+without preventing the normal launch. The recorder's header is part of the game source
+that release packages carry.
 No dependency source or patch series was modified for this implementation.
 
 ## Transport schema 1

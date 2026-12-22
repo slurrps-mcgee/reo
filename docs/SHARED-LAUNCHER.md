@@ -1,6 +1,10 @@
-# Common RC1 desktop launcher
+# Desktop launcher architecture
 
-The new desktop frontend is `launcher/desktop/Reo.Launcher.Desktop.csproj` (Avalonia,
+The overview of the launcher's two layers and which page lives in which file is in the
+[How To Bible](HOW_TO_BIBLE.md#4-the-launcher). This page covers how the desktop frontend was
+ported from the original WPF launcher (RC1), how to verify it, and how it is packaged.
+
+The desktop frontend is `launcher/desktop/Reo.Launcher.Desktop.csproj` (Avalonia,
 .NET 10). Windows, macOS and Linux compile the same view and C# handlers.
 `launcher/shared/Reo.Launcher.Core.csproj` links the original RC1 services, import,
 settings, graphics contracts, saves, mods, cheats and asset parsers. OS adapters
@@ -22,7 +26,7 @@ adapts WPF idioms to Avalonia without changing behaviour: `Visibility` (includin
 keyed styles as classes, `BeginAnimation` hold/revert semantics, `StatusText`, file dialogs and
 `MessageBox` (the Windows system dialog on Windows). RC1 custom controls are ported in
 `Controls/`: the lit DVD (`GameDiscView`), the keepcase scene (`GameCaseView` with RC1 motion,
-spotlight flicker, lighting and the 720-line cache), `BackgroundVideoPlayer` cross-fades,
+spotlight flicker and lighting, drawn at the display's resolution up to 1440 lines), `BackgroundVideoPlayer` cross-fades,
 `StickPlot`, the preview rotation and the storage progress window.
 
 Theme parity notes: WPF relative gradient points are written as percentages; RC1 keyed styles
@@ -115,7 +119,7 @@ release package and check it extracted ([CI](CI.md)); macOS is off for now.
 
 Windows/Linux runtime execution and side-by-side WPF image comparison require
 those platforms. File #2, physical pads/rumble, co-op gameplay, Mac audio-output
-selection, automatic lobby navigation, background-video transitions and update
-installation need further integration work. Update checking only reports matching
-platform packages. Router automation uses the Windows adapter; Mac/Linux hosts
+selection, automatic lobby navigation and background-video transitions need further
+integration work. Updates install from inside the launcher on Windows and Linux; update
+checking only offers the running platform's package. Router automation uses the Windows adapter; Mac/Linux hosts
 need manual router/firewall setup. The old WPF frontend is retired; shared services and native input/movie helpers remain.
