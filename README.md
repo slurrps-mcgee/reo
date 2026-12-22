@@ -26,7 +26,7 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | --- | --- | --- |
 | [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera | File #1, File #2 |
 | [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera | File #1, File #2 |
-| [Modern control layout](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
+| [Modern and Hybrid control layouts](#modern-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
 | [Button guide](#modern-controls-file-1): every button and each character's special action, for Original or Modern | Controls > Button map | File #1, File #2 |
 | [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) | File #1 |
@@ -93,9 +93,15 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > | D-pad | Calls: Go, Come on, Help, Thanks |
 > | Start / Back | Map / options (hold: ad-lib) |
 >
-> **Controls > Button map** explains every button for the chosen layout, Original or Modern,
-> and switches when you change it. Modern applies with the Third and First person camera while
-> you control the character; the Fixed camera, menus and cutscenes use the original buttons.
+> **Controls > Button map** explains every button for the chosen layout, Original, Modern or
+> Hybrid, and switches when you change it. Modern applies with the Third and First person camera
+> while you control the character; menus and cutscenes use the original buttons.
+>
+> **Hybrid** brings these buttons to the **Fixed camera**, without tank controls: the left stick
+> and the D-pad move the character toward the direction you push on screen (as in the PC version
+> of the Resident Evil remake), it keeps walking the same way through a camera cut until you let
+> go or push another way, the right stick makes the calls and R3 is the Wait call. With the Third
+> and First person camera Hybrid is the Modern layout.
 > Details: [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
 
 ## In-game settings (File #1)

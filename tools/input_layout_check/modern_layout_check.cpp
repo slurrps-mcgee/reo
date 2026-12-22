@@ -26,6 +26,47 @@ int main() {
         check(r.game.pressed == (L2 | UP) && r.game.right_x == 0x10 && r.game.left_y == 0x40 && r.camera == (L2 | UP),
               "original layout is unchanged");
     }
+    {   // Hybrid with the fixed camera: Modern's buttons, the D-pad moves, the right stick calls.
+        const auto hybrid = [](std::uint16_t pressed, Pad base = {}) {
+            State s; Options o; o.enabled = true; o.hybrid = true;
+            base.pressed = pressed;
+            return translate(base, s, o, false);
+        };
+        auto r = hybrid(RIGHT);
+        check(r.game.left_x == 0xff && r.game.left_y == 0x80 && (r.game.pressed & RIGHT) == 0,
+              "hybrid: D-pad right is a full stick push right, not a tank turn");
+        r = hybrid(UP | LEFT);
+        check(r.game.left_x == 0x00 && r.game.left_y == 0x00 && r.game.right_x == 0x80 && r.game.right_y == 0x80,
+              "hybrid: D-pad diagonals move diagonally and make no call");
+        Pad moving; moving.left_x = 0x10;
+        r = hybrid(DOWN, moving);
+        check(r.game.left_x == 0x10 && r.game.left_y == 0x80, "hybrid: the stick wins over the D-pad");
+        Pad call; call.right_y = 0x00;
+        r = hybrid(0, call);
+        check(r.game.right_y == 0x00 && r.game.left_y == 0x80, "hybrid: the right stick makes the calls (up: Go)");
+        r = hybrid(L2, call);
+        check(r.game.pressed == R1 && r.game.right_y == 0x80 && r.game.left_y == 0x00,
+              "hybrid: while aiming the right stick turns the aim and makes no call");
+        r = hybrid(L1, call);
+        check((r.game.pressed & L2) && r.game.right_y == 0x00, "hybrid: LB + right stick: the second set of calls");
+        r = hybrid(R3);
+        check((r.game.pressed & R3) && r.camera == 0, "hybrid: R3 is the Wait call, no camera button");
+        r = hybrid(L2 | R2);
+        check(r.game.pressed == (R1 | CROSS), "hybrid: LT aims and RT fires as in Modern");
+        {   // Sprint counts a D-pad walk as moving.
+            State s; Options o; o.enabled = true; o.hybrid = true;
+            Pad p; p.pressed = std::uint16_t(L3 | UP);
+            translate(p, s, o, false);
+            p.pressed = UP;
+            check((translate(p, s, o, false).game.pressed & CIRCLE) != 0, "hybrid: L3 sprints while the D-pad walks");
+        }
+        {   // A tap of LB is still the Wait call; LB used with the right stick is not.
+            State s; Options o; o.enabled = true; o.hybrid = true;
+            Pad lb; lb.pressed = L1; lb.right_y = 0x00; Pad none;
+            translate(lb, s, o, false);
+            check((translate(none, s, o, false).game.pressed & R3) == 0, "hybrid: LB with a right-stick call is no Wait tap");
+        }
+    }
     check(once(CROSS).game.pressed == CROSS, "A interacts (Cross)");
     check(once(CIRCLE).game.pressed == CIRCLE, "B cancels (Circle)");
     check(once(SQUARE).game.pressed == L1, "X reloads (L1)");
@@ -328,6 +369,23 @@ int main() {
               "fixed camera: Modern chosen, the Original controls apply, and the panel says so");
         m.camera = true;
         check(ms::modern_active(m) && ms::value_text(m, 14) == "Modern", "third or first person: Modern applies");
+        m.hybrid = true;
+        check(ms::modern_active(m) && !ms::hybrid_fixed(m) && ms::value_text(m, 14) == "Hybrid",
+              "Hybrid with a modern camera: Modern applies");
+        m.camera = false;
+        check(ms::modern_active(m) && ms::hybrid_fixed(m), "Hybrid with the Fixed camera: Modern buttons, screen-direction moves");
+        check(ms::parse("layout=hybrid").hybrid && ms::parse("layout=hybrid").modern &&
+                  ms::format(ms::parse("layout=hybrid")).find("layout=hybrid") != std::string::npos,
+              "layout=hybrid round-trips");
+        {   // The panel's Control layout row: Original -> Modern -> Hybrid -> Original, and back.
+            ms::Values c;
+            c = ms::changed(c, 14, 1); const bool toModern = c.modern && !c.hybrid;
+            c = ms::changed(c, 14, 1); const bool toHybrid = c.modern && c.hybrid;
+            c = ms::changed(c, 14, 1); const bool toOriginal = !c.modern && !c.hybrid;
+            c = ms::changed(c, 14, -1);
+            check(toModern && toHybrid && toOriginal && c.hybrid, "the panel cycles Original, Modern, Hybrid");
+        }
+        m.hybrid = false; m.camera = true;
         m.modern = false;
         check(!ms::modern_active(m) && ms::value_text(m, 14) == "Original", "Original chosen: Original");
         m.first_person = true;

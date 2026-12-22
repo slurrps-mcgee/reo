@@ -639,6 +639,7 @@ function(add_recomp_target TARGET_NAME OUTPUT_DIR GAME_DEFINE)
         list(APPEND _reo_handwritten_sources overrides/reo_fast_network.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_main_menu_quit.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_pause_modern_settings.cpp)
+        list(APPEND _reo_handwritten_sources overrides/reo_hybrid_movement.cpp)
         list(APPEND _reo_handwritten_sources overrides/reo_online_character_select.cpp)
         if(WIN32 AND REO_BUILD_GPU_GS)
             set(_reo_movie_game_sources

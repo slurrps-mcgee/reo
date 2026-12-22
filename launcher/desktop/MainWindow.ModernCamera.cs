@@ -39,7 +39,7 @@ public partial class MainWindow {
         ModernCameraModeHint.Text = mode switch {
             ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character. R3 (X) puts it behind the character; L3 (Z), or holding R3 with the Modern control layout, switches to first person.",
             ModernCameraOptions.FirstPerson => "Experimental: view from the character's eyes. Aiming can look rough while the game's arm and gun poses are being matched to the camera. While aiming, the hands and gun sit in the lower right. L3 (Z), or holding R3 with the Modern control layout, switches to third person.",
-            _ => "The game's original fixed camera angles. It plays with the Original controls, whatever the Control layout (a modern hybrid for it comes later). In game, PAUSE (Back) > MODERN SETTINGS switches camera without leaving play (File #1)."
+            _ => "The game's original fixed camera angles. It plays with the Original controls, or with the Hybrid control layout: Modern's buttons, moving toward the direction you push on screen instead of tank turns. In game, PAUSE (Back) > MODERN SETTINGS switches camera without leaving play (File #1)."
         };
         foreach (var control in new Avalonia.Controls.Control[] {
                      ModernCameraMouse, ModernCameraInvert, ModernCameraCrosshair, ModernCameraMouseSensitivity,

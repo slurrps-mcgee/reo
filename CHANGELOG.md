@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hybrid control layout** (File #1): Controls > Control layout and the in-game MODERN SETTINGS page now offer Original, Modern and **Hybrid**. With the Fixed camera, Hybrid uses Modern's buttons and drops tank controls: the D-pad becomes a full left-stick push, so it moves by screen direction through the game's own analog movement, the right stick makes the calls (and turns the aim while aiming), R3 is the Wait call, and the keyboard's movement keys move by screen direction too. Through a camera cut the walk is held while the stick stays within 35° of where it was (the game's own hold is 10°; `reo_hybrid_movement.cpp` on o2 `6621F0`). With the Third and First person camera Hybrid is Modern. `REO_CONTROL_LAYOUT=hybrid`, `layout=hybrid` in the live settings.
 - **File #2 is not available yet** in any launcher, including ones built from a checkout (`GameDefinition.FileTwoReady`, false until the 2.0 changes are ported): its case says "Not available yet", the setup guide and `--play file2` say why, and the patch notes and README say so.
 - **Version 2.0.0-alpha.1**: the next testing prerelease is `v2.0.0-alpha.1` (the `v2.0.0-rc1` patch notes section is now `v2.0.0-alpha.1`, with the aim fixes, RecompLauncher, the AppImage and the setup guide added).
 - **Release notes come only from PATCH_NOTES.md**: Prepare release has no notes box any more; the GitHub release uses the tag's `PATCH_NOTES.md` section (the launcher's Patch notes window shows the same file), and a tag without a section stops the run before anything is built.

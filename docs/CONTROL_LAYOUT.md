@@ -4,6 +4,9 @@
 
 - **Original** (default): the PS2 buttons, as mapped on the Button map tab.
 - **Modern**: a modern shooter layout, in the style of the Resident Evil 2 remake.
+- **Hybrid**: Modern's buttons for the **Fixed camera** too, without tank controls: the
+  character moves toward the direction you push on screen, as in the PC version of the
+  Resident Evil remake ([Hybrid layout](#hybrid-layout)).
 
 Modern applies to game controllers (Xbox, PlayStation and other pads), whichever input device
 is selected: on Linux the keyboard and controllers work together, so Modern applies even with
@@ -12,8 +15,9 @@ version (**Rebuild game** in Game files after updating).
 
 Modern applies only with the **Third or First person camera**. With the Fixed camera the game
 plays with the Original controls whatever this choice says; the choice is kept, so switching to a
-modern camera (in the launcher or the in-game settings) brings Modern back. A semi-modern hybrid
-for the fixed camera is planned.
+modern camera (in the launcher or the in-game settings) brings Modern back. **Hybrid** works with
+every camera: with the Fixed camera it is the [Hybrid layout](#hybrid-layout), with the Third or
+First person camera it is the Modern layout.
 
 Modern applies only while you control the character in File #1. The title screen, the menus,
 the in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
@@ -27,7 +31,10 @@ L2/R2.
 
 **Controls > Button map** explains, under the bindings, what each button does, how to do every
 move and each character's special action. It shows the layout chosen in **Control layout** and
-switches as soon as you change it.
+switches as soon as you change it. Hovering a binding on the controller picture shows what that
+button does in the chosen layout, and with Hybrid the keyboard note says the movement keys move by
+screen direction. The in-game **MODERN SETTINGS** page (PAUSE) cycles Control
+layout through Original, Modern and Hybrid.
 
 ## Original layout
 
@@ -123,6 +130,36 @@ until his stance steadies (about two seconds), then press RT. It is only on RB: 
 never charges it, also when auto aim hands the aim to the game on a locked target (the camera
 holds the countdown there), because its stance change made the hands hop each time the aim went
 back to free aim ([MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
+
+## Hybrid layout
+
+Hybrid is for the **Fixed camera**: the game's original angles with Modern's buttons and modern
+movement instead of tank controls. With the Third or First person camera it is exactly the
+Modern layout above.
+
+| Button | Action | Original button sent to the game |
+|---|---|---|
+| Left stick / D-pad | Move toward the direction you push **on screen**: up walks away from the camera, down toward it, left and right go left and right. No tank turns. Pushed away from where the character faces with B: quick turn | Left stick (the D-pad as a full push) |
+| L3 | Sprint, as in Modern | Circle while moving |
+| Right stick | Calls: up Go, down Come on, left Help, right Thanks. While aiming (LT or RB): turns the aim, as with Modern and the Fixed camera | Right stick |
+| R3 | Wait call. With LB held: the second set's Wait | R3 |
+| LB | While aiming: switch target. Tap on its own: Wait call. Held with the right stick or R3: the second set of calls | L1 / R3 / L2 |
+| LT, RB, RT, A, B, X, Y, Start, Back | As in Modern | As in Modern |
+
+**Camera cuts.** When the fixed camera cuts to another angle, the direction you were holding
+would point somewhere else in the new view. The game itself keeps the character walking straight
+through a cut only while the stick stays within about 10° of where it was, which a thumb rarely
+manages; Hybrid widens that to about 35°. Keep pushing roughly the same way and the character
+keeps walking the same way; let go of the stick, or push clearly another way, and the new
+camera's directions apply. A diagonal push (45°) is far enough to turn.
+
+**Keyboard.** The keyboard's movement keys (the D-pad bindings, WASD by default) also move by
+screen direction with Hybrid and the Fixed camera, on Windows and Linux.
+
+How it works: the D-pad is sent to the game as a full left-stick push, which the game's own
+analog movement (o2 `6621F0`) already turns into screen-relative movement; the game's D-pad path
+is the tank control. `recomp/overrides/reo_hybrid_movement.cpp` widens the game's camera-cut hold
+for the player's character (File #1). Partners and the other layouts are unchanged.
 
 ### Sprint
 

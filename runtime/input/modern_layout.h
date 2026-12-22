@@ -23,6 +23,13 @@
 //   D-pad    right stick  calls: up Go, down Come on, left Help, right Thanks
 //   Right stick: the modern camera; with the fixed camera, it turns the aim while aiming.
 //
+// Hybrid (REO_CONTROL_LAYOUT=hybrid) is Modern with the third and first person camera. With the
+// fixed camera (Options::hybrid) it keeps Modern's buttons, except:
+//   D-pad    left stick  moves like the stick, toward that direction on screen (no tank turns)
+//   Right stick          calls, as in the original game (while aiming it still turns the aim)
+//   R3       R3          the Wait call (there is no camera to recentre)
+// and recomp/overrides/reo_hybrid_movement.cpp keeps the direction through camera cuts.
+//
 // Original (or no REO_CONTROL_LAYOUT) leaves every sample unchanged.
 #include <cstdint>
 #include <cstdlib>
@@ -38,10 +45,13 @@ enum : std::uint16_t {
 struct Options {
     bool enabled = false;
     bool sprint_hold = false;  // REO_SPRINT=hold; toggle otherwise
+    bool hybrid = false;       // Hybrid with the fixed camera (modern_settings::hybrid_fixed)
+    // Without the live settings (checks): Hybrid counts as the fixed camera's.
     static Options from_environment() {
         Options o;
         const char* layout = std::getenv("REO_CONTROL_LAYOUT");
-        o.enabled = layout && !std::strcmp(layout, "modern");
+        o.hybrid = layout && !std::strcmp(layout, "hybrid");
+        o.enabled = o.hybrid || (layout && !std::strcmp(layout, "modern"));
         const char* sprint = std::getenv("REO_SPRINT");
         o.sprint_hold = sprint && !std::strcmp(sprint, "hold");
         return o;
@@ -114,14 +124,21 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     // LB without aiming: held, the second call set (L2 with the D-pad or R3); a tap on its own
     // (released before r3_hold_samples, nothing else used) is the Wait call (R3).
     const bool dpad = held(UP) || held(DOWN) || held(LEFT) || held(RIGHT);
+    // Hybrid, fixed camera: the D-pad is a full stick push in its direction (unless the stick
+    // moves already), so the game's camera-relative movement takes it instead of its tank turns.
+    if (o.hybrid && dpad && !deflected(in.left_x, in.left_y)) {
+        g.left_x = held(LEFT) ? 0x00 : held(RIGHT) ? 0xff : 0x80;
+        g.left_y = held(UP) ? 0x00 : held(DOWN) ? 0xff : 0x80;
+    }
     if (lb) {
         ++s.lb_samples;
-        if (aiming || dpad || held(R3)) s.lb_used = true;
+        if (aiming || (dpad && !o.hybrid) || held(R3) || (o.hybrid && deflected(in.right_x, in.right_y))) s.lb_used = true;
     } else {
         if (s.lb_samples && !s.lb_used && s.lb_samples < r3_hold_samples) s.wait_pulse = camera_pulse_samples;
         s.lb_samples = 0; s.lb_used = false;
     }
     if (lb && !aiming && held(R3)) out |= R3;
+    if (o.hybrid && held(R3)) out |= R3;  // no camera: R3 is the game's Wait call
     if (s.wait_pulse) { --s.wait_pulse; out |= R3; }
     bool quick_attack = false;
     if (rt && aiming) {
@@ -147,7 +164,7 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     }
     // Sprint: Circle while the left stick moves the character. Never in a stance or a quick
     // attack: there Circle is the special action (Mark's guard, Jim's play dead, ...).
-    const bool l3 = held(L3), moving = deflected(in.left_x, in.left_y);
+    const bool l3 = held(L3), moving = deflected(g.left_x, g.left_y);
     const bool stance = (out & (R1 | R2)) != 0;
     if (o.sprint_hold) s.sprinting = l3;
     else {
@@ -159,9 +176,15 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     s.previous_l3 = l3;
     if (stance && !o.sprint_hold) s.sprinting = false;
     if (s.sprinting && moving && !stance) out |= CIRCLE;
-    // Calls: the D-pad drives the game's right stick.
-    g.right_x = held(LEFT) ? 0x00 : held(RIGHT) ? 0xff : 0x80;
-    g.right_y = held(UP) ? 0x00 : held(DOWN) ? 0xff : 0x80;
+    // Calls: the D-pad drives the game's right stick; in Hybrid with the fixed camera the right
+    // stick itself does, except while aiming.
+    if (o.hybrid) {
+        g.right_x = aiming ? 0x80 : in.right_x;
+        g.right_y = aiming ? 0x80 : in.right_y;
+    } else {
+        g.right_x = held(LEFT) ? 0x00 : held(RIGHT) ? 0xff : 0x80;
+        g.right_y = held(UP) ? 0x00 : held(DOWN) ? 0xff : 0x80;
+    }
     // Fixed camera: while aiming, the right stick turns the aim (the left stick does in the
     // original game) unless the left stick already does.
     if (!camera_owns_right && aiming && !moving && deflected(in.right_x, in.right_y)) {
@@ -180,7 +203,7 @@ inline Result translate(const Pad& in, State& s, const Options& o, bool camera_o
     g.pressed = out;
     // R3: a tap recentres the camera behind the character; held, it switches the view once.
     // With LB held it is the game's R3 (above) and the camera ignores it.
-    if (held(R3) && !(lb && !aiming)) {
+    if (held(R3) && !(lb && !aiming) && !o.hybrid) {
         if (++s.r3_samples >= r3_hold_samples && !s.r3_used) { s.r3_used = true; s.view_pulse = camera_pulse_samples; }
     } else {
         if (s.r3_samples && !s.r3_used) s.recentre_pulse = camera_pulse_samples;
