@@ -7,8 +7,9 @@ public enum PatchNoteKind { Title, Release, Section, Bullet, Paragraph }
 
 public sealed record PatchNoteLine(PatchNoteKind Kind, string Text, int Indent = 0);
 
-// PATCH_NOTES.md at the repository root, embedded in the launcher. The launcher shows it
-// under Patch notes; the release workflow publishes the matching section as release notes.
+// PATCH_NOTES.md at the repository root, embedded in the launcher: this version's notes and
+// nothing else, rewritten for each release. The launcher shows it under Patch notes with its own
+// version as the heading; the release workflow publishes the whole file as the release notes.
 public static partial class PatchNotes {
     public const string ResourceName = "Outbreak.Launcher.PATCH_NOTES.md";
 
@@ -26,8 +27,15 @@ public static partial class PatchNotes {
     public static string Inline(string text) =>
         Link().Replace(text, "$1").Replace("**", "").Replace("`", "").Trim();
 
-    // A small Markdown subset: #, ## and ### headings, "- " or "* " bullets (two spaces
-    // per nesting level, wrapped continuation lines) and paragraphs.
+    // The window's lines: the launcher's version (Updates.BuildLabel) as the heading, then the notes.
+    public static IReadOnlyList<PatchNoteLine> ForVersion(string markdown, string version) {
+        var lines = new List<PatchNoteLine> { new(PatchNoteKind.Release, "v" + version.TrimStart('v')) };
+        lines.AddRange(Parse(markdown));
+        return lines;
+    }
+
+    // A small Markdown subset: # title, ## and ### section headings, "- " or "* " bullets (two
+    // spaces per nesting level, wrapped continuation lines) and paragraphs.
     public static IReadOnlyList<PatchNoteLine> Parse(string markdown) {
         var lines = new List<PatchNoteLine>();
         var paragraph = new StringBuilder();
@@ -49,7 +57,7 @@ public static partial class PatchNotes {
                 lines.Add(new(PatchNoteKind.Section, Inline(text[4..])));
             } else if (indent == 0 && text.StartsWith("## ")) {
                 Flush();
-                lines.Add(new(PatchNoteKind.Release, Inline(text[3..])));
+                lines.Add(new(PatchNoteKind.Section, Inline(text[3..])));
             } else if (indent == 0 && text.StartsWith("# ")) {
                 Flush();
                 lines.Add(new(PatchNoteKind.Title, Inline(text[2..])));

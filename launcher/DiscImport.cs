@@ -59,10 +59,58 @@ public static class DiscImport {
             var source = new FileInfo(settings.GetIso(game.Id));
             return Matches(Manifest(folder), source.FullName, source, game,
                            ExpectedElf(game.Id)) &&
-                   File.Exists(Path.Combine(folder, "data", game.ElfName));
+                   File.Exists(Path.Combine(folder, "data", game.ElfName)) ||
+                   BuildImport(folder, source.FullName, game, ExpectedElf(game.Id)) != null;
         } catch (Exception error)
             when (error is IOException or UnauthorizedAccessException or ArgumentException) {
             return false;
+        }
+    }
+    // A game build's own disc import (tools/local_build/import_iso.py: import.json with "identity" and
+    // "files"), used as it is when it holds this ISO, so a checkout and its runtime checks keep one
+    // copy of the disc. Checked like a launcher import: every file present and the ELF's hash.
+    static readonly Dictionary<string, ImportedDisc> buildImports = new(StringComparer.Ordinal);
+    internal static ImportedDisc? BuildImport(string folder, string iso, GameDefinition game, string expectedElf) {
+        if (folder.Length == 0 || !File.Exists(Path.Combine(folder, "import.json"))) return null;
+        try {
+            var source = new FileInfo(iso);
+            long modified = (source.LastWriteTimeUtc - DateTime.UnixEpoch).Ticks;
+            // Keyed on the receipt's contents, not its write time: Windows file times can stay the same
+            // across two writes a few milliseconds apart.
+            string text = File.ReadAllText(Path.Combine(folder, "import.json"));
+            var elfFile = new FileInfo(Path.Combine(folder, "data", game.ElfName));
+            if (!elfFile.Exists) return null;
+            string key = string.Join("\n", Path.GetFullPath(folder), source.FullName, source.Length, modified, expectedElf,
+                                     Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))),
+                                     elfFile.Length, elfFile.LastWriteTimeUtc.Ticks);
+            lock (buildImports) if (buildImports.TryGetValue(key, out var known)) return known;
+            using var receipt = JsonDocument.Parse(text);
+            var record = receipt.RootElement;
+            var identity = record.GetProperty("identity");
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (record.GetProperty("elfSha256").GetString() != expectedElf ||
+                !string.Equals(identity.GetProperty("source").GetString(), source.FullName, comparison) ||
+                identity.GetProperty("bytes").GetInt64() != source.Length ||
+                identity.GetProperty("mtimeNs").GetInt64() / 100 != modified)
+                return null;
+            string data = Path.Combine(folder, "data");
+            long bytes = 0; int count = 0;
+            foreach (var file in record.GetProperty("files").EnumerateArray()) {
+                string name = file.GetProperty("path").GetString() ?? "";
+                var info = new FileInfo(Path.Combine(data, name));
+                if (!SafeRelative(name) || !info.Exists) return null;
+                bytes += info.Length; count++;
+            }
+            string elf = Path.Combine(data, game.ElfName);
+            using (var stream = File.OpenRead(elf))
+                if (!Convert.ToHexString(SHA256.HashData(stream)).Equals(expectedElf, StringComparison.OrdinalIgnoreCase))
+                    return null;
+            var found = new ImportedDisc(Path.GetFullPath(folder), Path.GetFullPath(elf), count, bytes, true);
+            lock (buildImports) buildImports[key] = found;
+            return found;
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
+                                                 KeyNotFoundException or InvalidOperationException or FormatException) {
+            return null;
         }
     }
     static bool Complete(string folder, ImportManifest m, GameDefinition game) {
@@ -82,14 +130,15 @@ public static class DiscImport {
         !Path.IsPathRooted(name) && name.Length != 0 &&
         !name.Split(new[] { '/', '\\' })
              .Any(p => p is "" or "." or ".." || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0);
+    // buildImport: a game build's disc import (BuildImport) to use instead of importing again.
     public static Task<ImportedDisc> Ensure(string iso, GameDefinition game, string expectedElf,
                                             IProgress<ImportProgress>? progress = null,
                                             CancellationToken cancel = default,
-                                            string? home = null) =>
-        Task.Run(() => Extract(iso, game, expectedElf, progress, cancel, home), cancel);
+                                            string? home = null, string? buildImport = null) =>
+        Task.Run(() => Extract(iso, game, expectedElf, progress, cancel, home, buildImport), cancel);
     static ImportedDisc Extract(string iso, GameDefinition game, string expectedElf,
                                 IProgress<ImportProgress>? progress, CancellationToken cancel,
-                                string? home) {
+                                string? home, string? buildImport) {
         iso = Path.GetFullPath(iso);
         var source = new FileInfo(iso);
         progress?.Report(
@@ -98,6 +147,8 @@ public static class DiscImport {
         var verified = DiscValidation.Check(image, game, expectedElf, cancel);
         string elfHash = verified.Sha256;
         progress?.Report(new(1, 1, verified.Description, "Checking ISO"));
+        if (buildImport != null && BuildImport(buildImport, iso, game, expectedElf) is { } built)
+            return built with { Verification = verified.Description };
         string parent = Path.Combine(home ?? Path.Combine(Settings.Home, "imports"), game.Id);
         Directory.CreateDirectory(parent);
         using var lease = new FileStream(Path.Combine(parent, "import.lock"), FileMode.OpenOrCreate,

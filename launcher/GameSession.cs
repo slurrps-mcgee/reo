@@ -6,6 +6,21 @@ using System.Text.Json;
 
 namespace Outbreak.Launcher;
 public sealed class GameSession {
+    // Session log folders kept: the newest, as many as the Logs page lists. Older ones are removed
+    // when a game starts, so the sessions folder no longer grows with every play.
+    internal const int KeptSessions = 40;
+    internal static void PruneSessions(string folder, int keep) {
+        if (!Directory.Exists(folder)) return;
+        foreach (var old in new DirectoryInfo(folder).EnumerateDirectories()
+                     .Where(d => d.LinkTarget == null && SessionName(d.Name))
+                     .OrderByDescending(d => d.Name, StringComparer.Ordinal).Skip(Math.Max(0, keep))) {
+            // A folder still open elsewhere (another launcher's game) stays until next time.
+            try { old.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+    // yyyyMMdd-HHmmss-fff, the name Launch gives each session folder; nothing else is removed.
+    static bool SessionName(string name) => name.Length == 19 && name[8] == '-' && name[15] == '-' &&
+        name.Where((c, i) => i != 8 && i != 15).All(char.IsAsciiDigit);
     public Process? Process { get; private set; }
     public string? Logs { get; private set; }
     public ImportedDisc? Imported { get; private set; }
@@ -142,6 +157,7 @@ public sealed class GameSession {
             throw new IOException("Playing from PAK needs an updated game build. Rebuild or update the selected game.");
         if (randomizerConfiguration != null && !HasMarker(image, RandomizerSession.Capability))
             throw new IOException("This shared session needs the updated game build with stable randomizer support.");
+        PruneSessions(Path.Combine(Settings.Home, "sessions"), KeptSessions - 1);
         Logs = Path.Combine(Settings.Home, "sessions", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         Directory.CreateDirectory(Logs);
         if (selectedAssetPaks.Count > 0 && !HasMarker(image, AssetPaks.Capability))

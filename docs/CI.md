@@ -101,10 +101,18 @@ a dry run that packages and checks but creates nothing.
 | `publish` | Create the tag and the GitHub release. Off: validate-only dry run. |
 | `prerelease` | A testing prerelease (requires a suffix) or stable (no suffix, branch `main`). |
 
-The release notes are always the `PATCH_NOTES.md` section whose heading starts with the tag
-(`## v2.0.0-alpha.1 (testing prerelease)`), the same text the launcher's Patch notes window
-shows. CI appends the source commit and validation limits. There is no notes box: a tag with no
-section stops the run at its first step, before anything is built.
+The release notes are always the whole of `PATCH_NOTES.md`, the same text the launcher's
+Patch notes window shows under its own version. The file holds only the next release's notes and
+is rewritten for each release, without version headings (the release title and the launcher add
+the version; older versions' notes stay on their GitHub releases). CI appends the source commit
+and validation limits. There is no notes box. The run's first step (`release.py prepare`, with
+the workflow token to read releases) stops before anything is built when the file is empty or
+has a version heading, and a publish run also stops when the notes are the same as the newest
+published release's (a validate-only run only warns). Every package (the Windows zip, the Linux
+zip and the AppImage) ships `PATCH_NOTES.md`, and its launcher, built in the same job from the
+same commit, embeds that file, so players see only this release's notes. `release.py package`
+checks the notes on both platforms, and each job's `--headless-check` of the extracted package
+fails if the launcher's notes differ from the `PATCH_NOTES.md` beside it.
 
 The tag is created with the workflow token, so it does not start a second release
 run. GitHub refuses that token a tag on a commit whose workflow files differ from

@@ -89,7 +89,8 @@ is already there.
 python3 tools/linux/build.py --iso "/path/to/Resident Evil - Outbreak (USA) (v2.00).iso"
 ```
 
-Options: `--jobs N` (default: CPU count minus 2), `--build DIR` (default `build-linux/`),
+Options: `--jobs N` (default: threads minus 2, fewer when free memory is short: about 1.5 GB a
+job with 2 GB left free; the build prints the number it chose), `--build DIR` (default `build-linux/`),
 `--deps-only` (fetch and patch dependencies, then stop) and `--vulkan-min X.Y.Z`.
 
 When the runtime patches change (after a pull), the script undoes the series it applied
@@ -97,7 +98,8 @@ last time (a copy is kept in the dependency's git directory as `reo-linux-applie
 and applies the new one. If a patched dependency has edits of your own, it stops instead
 and leaves them in place.
 The result is `build-linux/game/recomp/reo_recomp`, plus `build-linux/native-build.json`,
-which the launcher reads to find the game.
+which the launcher reads to find the game. The disc is copied once into `build-linux/imports/`;
+a git worktree's build uses its main checkout's copy instead of making another (about 4 GB).
 
 All disc-derived code stays in git-ignored places: `build-linux/` and the
 `recomp/config/output*` links into it. Never commit them.
@@ -128,8 +130,11 @@ sends SIGTERM, and the game shuts down cleanly.
 ## Verified so far
 
 - `tools/linux/build.py` builds File #1 from the v2.00 disc with clang 22 on Fedora 44.
-- `Outbreak.Launcher --runtime-check DIR` launches the game through the launcher's real
-  game session. Vulkan paraLLEl-GS ran on RADV with the resident GPU present path, at a
+- `Outbreak.Launcher --runtime-check` launches the game through the launcher's real
+  game session. Every check uses `tmp/checks/` in the checkout (ignored by git; a worktree uses
+  its main checkout's), which holds the report and the last check's logs and screenshots, and
+  plays from the game build's disc copy; nothing goes into `build-linux/`. Each starts
+  with a fresh memory card and settings. Vulkan paraLLEl-GS ran on RADV with the resident GPU present path, at a
   steady 60 presents per second. A scripted route went through the menus and reached
   gameplay (`[TEST-ROUTE] reached gameplay`), and the game exited cleanly with code 0.
 - With `REO_CHECK_CAMERA=third` or `first`, the runtime check plays the same route with
@@ -145,7 +150,9 @@ sends SIGTERM, and the game shuts down cleanly.
   presses (up to four buttons at once, every 40-100 ms) passed with both control layouts.
 - `Outbreak.Launcher --headless-check DIR` checks the Play tab. Without a game build, a
   Linux checkout offers the ISO build. With `REO_CHECK_ISO_FILE1=/path/to/iso` set, it
-  also chooses the disc, presses **Build game** and waits until the game is ready. Add
+  also chooses the disc, presses **Build game** and waits until the game is ready (that run
+  keeps its data in `tmp/checks/headless-data`, reusing the disc import; DIR
+  receives only the report and screenshots). Add
   `REO_CHECK_REBUILD=1` to press **Rebuild game** afterwards as well.
 
 ## Known limits

@@ -936,7 +936,117 @@ the netcode check run as written; names compared with the launcher's `Shell.axam
 `IntegrationChecks.cs` and `GameSession.cs`. No code changed. Not done: following every manual
 step in the game.
 
-## PR #31: v2.0.0 review, Medium 1: latency, frame pacing and the camera-tied control layout
+## PR #31: builds and checks stay within memory and disk
+
+**Why:** on 2026-12-22 a 32 GB Linux machine ran out of memory while building and testing, and
+`build-linux/` had grown to 492 GB. Every runtime check made a new data folder with its own 4 GB
+copy of the disc (190 such folders), every build a new `parallel-gs-controls-<random>` folder, and
+both build scripts started threads minus 2 compile jobs whatever the free memory. Players had the
+same kind of growth: a session log folder per play, a Windows game copy per rebuild and a 10 GB
+game source copy per release, none ever removed.
+
+**How:**
+
+- `tools/linux/build.py`: `available_memory` (`MemAvailable`, or `GlobalMemoryStatusEx` on
+  Windows) and `choose_jobs`: threads minus 2, at most (free memory − 2 GiB) / 1.5 GiB, printed as
+  `Compile jobs: N (…)`; `--jobs` still overrides. `fresh_folder` gives the graphics check one
+  fixed, emptied folder and removes the old random ones. `tools/windows/build.py` uses both.
+- `IntegrationChecks`: `--runtime-check` and `--service-check` share `build-<os>/checks/`
+  (`Folder`; DIR where the checkout cannot be written, such as an AppImage), take `checks.lock`
+  (one check at a time) and `Reset` its data folder except the disc import, game cache, session
+  logs and server/tool setups, so each run starts with a fresh card and settings. DIR is optional
+  and receives only `report.json`. The check plays from the game build's disc copy: it sets the
+  import folder to `native-build.json`'s `data`, and `DiscImport.BuildImport` accepts an
+  `import_iso.py` import of the same ISO (identity, every file present, the ELF's hash).
+- `disc_imports` in `tools/linux/build.py` (used by the Windows script too): a git worktree
+  building into its default folder keeps the disc import in the main checkout's
+  `build-<os>/imports/`, so a checkout and its worktrees share one copy. `import_iso` accepts an
+  import another build finished first. `HeadlessChecks`: the `REO_CHECK_ISO_FILE1` run uses
+  `checks/headless-data` (reset except the import); other headless runs keep `DIR/data`.
+- `GameSession.PruneSessions` keeps the newest 40 session folders (only `yyyyMMdd-HHmmss-fff`
+  names). `GameImageCache` keeps the newest three game copies and never one whose game runs.
+  `SourceGameBuild.RemoveOlderSources` removes older releases' unpacked sources once the new
+  release's build succeeds. `DiscImportTests` removes its temporary folder.
+- New `launcher/cross-tests/FolderGrowthTests.cs`. Docs: LINUX, BUILDING, LOCAL_BUILDS,
+  SHARED-LAUNCHER, TESTING_FEATURES (new section and checklist row; no new folder per check),
+  ADDING_CHANGES (`--parallel 6`), HOW_TO_BIBLE, LIVE_SLOWDOWN_CHECKER, the launcher README,
+  CHANGELOG and PATCH_NOTES.
+- Documentation pass over every feature: CONTRIBUTING.md gains "Builds and checks within memory
+  and disk" and "What to update with a change"; the launcher README's page list adds the Audio,
+  Game options, Texture packs, Launcher and Developer pages, the current Graphics options and
+  controller navigation (and its broken "×" characters are fixed); ADDING_CHANGES section 5 adds
+  the launcher README page list and the test guide; the docs index and tools README follow.
+
+**Checked:** cross-tests (2189 passed, 5 new) and the headless launcher check (383). A full game
+build in a fresh worktree printed `Compile jobs: 12 (16 threads, 20.7 GiB free memory; --jobs
+overrides)` and left one `parallel-gs-controls` folder. Runtime checks: the fixed camera route
+passed; a second check started meanwhile stopped with "Another check is using …" and made no
+folder; then `REO_CHECK_CAMERA=third` with a report folder passed (300 camera frames). That folder
+held only `report.json`, the disc import was reused (same `import.json` time), the memory card
+was fresh, and `build-linux/checks` stayed at 4.0 GB. After the disc sharing: the worktree's
+build (1 minute, incremental) recorded the main checkout's import in `native-build.json`, its
+own two 4 GB copies were removed, and a runtime check passed playing from the main checkout's
+copy (`importedData` in `launch.json`) with `build-linux/checks` at 2 MB; cross-tests 2191 (2 new
+in `DiscImportTests`: a build's copy is used without another, a changed ISO's is not). Not run here: the Windows build script and
+the Windows game-cache path (CI compiles them) and the `REO_CHECK_ISO_FILE1` headless build.
+
+## PR #32: patch notes rewritten for each release
+
+**Why:** Prepare release for `v2.0.0-alpha.2` stopped at its first step: "PATCH_NOTES.md has no
+section for v2.0.0-alpha.2". The notes had to be a `## <tag>` section matching the version typed
+into the workflow, and after alpha.1 shipped nothing started an alpha.2 section (PR #31 had added
+its fixes under the released alpha.1 heading). Rather than keep every version in one file with a
+heading that must match the tag, the file now holds only the next release's notes.
+
+**How:**
+
+- `tools/release/release.py`: `release_notes` is the whole of `PATCH_NOTES.md`; it refuses an
+  empty file and any version heading (the release title and the launcher add the version).
+  `check_notes_are_new` (in `prepare`, before anything is built) reads the newest published
+  release other than this tag (`published_with`, its body up to `BUILT_FROM`) and stops a publish
+  run whose notes are the same; a validate-only run warns. `.github/workflows/release.yml` gives
+  that step the workflow token.
+- Launcher: `PatchNotes.ForVersion` heads the notes with the launcher's version
+  (`Updates.BuildLabel`), `##` and `###` are both section headings, and the Patch notes window
+  has **Older versions**, which opens the Releases page.
+- Both platforms take this release's notes: `package_platform` (the Windows and Linux packages;
+  the AppImage is made from the Linux one) runs the same notes check as `prepare`, and the
+  headless check, which Prepare release runs on each extracted package, fails when the
+  launcher's embedded notes differ from the `PATCH_NOTES.md` beside it.
+- Checks keep their data in `tmp/checks/`: `build-linux/` in the main checkout had grown from
+  5.7 to 11 GB with a branch cut before PR #31 (a `check-medium1` report folder with its own
+  4.2 GB data folder). `IntegrationChecks.Folder` is now `tmp/checks` in the checkout, ignored by
+  git (`/tmp/` in `.gitignore`; the check also writes `tmp/.gitignore` with `*`, so a branch
+  older than this one does not list it either), falling back to DIR where the checkout cannot be
+  written (the AppImage). A git worktree uses its main checkout's folder
+  (`PlatformPaths.MainCheckout` reads `.git` and `commondir`, like `disc_imports` in build.py).
+  It keeps the slow-to-make setups but only the last check's session logs (no `sessions` in
+  `Kept`), and its lock makes one check at a time per checkout and its worktrees. `RemoveOldFolder` deletes a
+  `build-<os>/checks` left by PR #31. The headless check's launcher data moves there as well
+  (`headless-<process id>`, removed by a later run; `headless-data` for the disc build), so its
+  DIR receives only the report and screenshots. The check prints `Check folder: …`.
+- Workflow: ADDING_CHANGES section 1, CONTRIBUTING and the How To Bible (section 9) give every
+  change six steps: branch, change, `CHANGELOG.md`, `PATCH_NOTES.md` only for a new release,
+  `README.md` for new features, PR.
+- `PATCH_NOTES.md` is alpha.2's notes: the two fixes from PR #31, Older versions, and the
+  rebuild note. Earlier versions' notes stay on their GitHub releases and in git history.
+- Docs: CI, the How To Bible (release section, Example B, the what-to-update table, the release
+  checklist), `.github/RELEASE_TEMPLATE.md`, README, REQUIREMENTS, the launcher README, the test
+  guide, ADDING_CHANGES, CONTRIBUTING and CHANGELOG.
+
+**Checked:** release tests (33, with whole-file notes, version headings refused, repeated notes
+found in the newest published release and refused when publishing, and both platform packages
+refusing stale notes and shipping this release's); `release.py prepare` with
+the workflow's settings for `v2.0.0-alpha.2`; launcher cross-tests (2193, 2 new in
+`PatchNotesTests`); the headless launcher check (the window's version heading, Older versions,
+and the embedded notes equal to the checkout's `PATCH_NOTES.md`). Check folder: a runtime check
+run from a worktree passed printing the main checkout's `tmp/checks`, removed the worktree's old
+`build-linux/checks`, and wrote nothing under `build-linux/`; `git status` listed no `tmp/` in
+either checkout; two headless checks passed (385) with only the report and screenshots in their
+folder, the second removing the first's `headless-<id>` data. Cross-tests: 2196 passed (3 new for
+`MainCheckout`).
+
+## PR #33: v2.0.0 review, Medium 1: latency, frame pacing and the camera-tied control layout
 
 Medium 1 of the v2.0.0 review sheet (latency and frame pacing), with what the user found
 testing PR #29: the 30 FPS cap always read 60, the modern cameras dip, the control layout

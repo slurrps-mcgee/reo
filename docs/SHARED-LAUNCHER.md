@@ -62,14 +62,22 @@ The opt-in integration checks use isolated save/account databases and actual nat
 processes. They must run on the target OS with its native game/server payload:
 
 ```sh
-dotnet run --project launcher/desktop -- --service-check build-launcher/server-check
-dotnet run --project launcher/desktop -- --runtime-check build-launcher/game-check
+dotnet run --project launcher/desktop -- --service-check
+dotnet run --project launcher/desktop -- --runtime-check
 ```
 
 The service check registers a temporary account against its own four workers,
 repeats registration and rejects a wrong credential. It does not access Keychain.
 The game check imports the owned ISO, follows the diagnostic route to gameplay,
 checks logs, and joins shutdown. It does not use existing saves.
+
+Both use `tmp/checks/` in the checkout, ignored by git (`IntegrationChecks.Folder`, printed as
+`Check folder: …`; a git worktree uses its main checkout's, `PlatformPaths.MainCheckout`): `report.json`, the server setup (made once and reused), and the last
+check's session logs and screenshots. The headless check keeps its launcher data there too. The game
+plays from the game build's disc copy (`data` in `native-build.json`, accepted by
+`DiscImport.BuildImport`), so a check copies no disc. Each run starts with a fresh memory card, settings and server state, and only one
+check runs at a time (a second one stops with a message). A folder after the option receives only
+`report.json`.
 
 On Windows, `--apply-update <plan.json>` runs the shared transactional installer
 before UI initialization. The parent passes its selected storage to the copied

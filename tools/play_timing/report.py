@@ -17,7 +17,7 @@ Definitions
   that wait: the runtime takes it right after the game's VBLANK_START handlers flip the display
   buffer, before the game thread returns from the wait, so it comes just before the flip time
   (0.05 ms in a 60 fps run). The first scanout after the flip time is the next vblank's, one
-  refresh later (reports before PR #31 used it, adding about 16.7 ms at 60 fps).
+  refresh later (reports before PR #33 used it, adding about 16.7 ms at 60 fps).
 - Input latency: from the first poll that saw a pad change (window thread, once per presented
   frame) to the present of the first picture drawn after the game got it (pad feeder, then the
   next update's logic). Not included: up to one poll interval before the poll saw the change,

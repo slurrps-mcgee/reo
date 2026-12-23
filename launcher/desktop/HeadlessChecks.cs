@@ -17,7 +17,15 @@ internal static class HeadlessChecks {
         string output=args[Array.IndexOf(args,"--headless-check")+1];
         Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
         AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().SetupWithoutStarting();
-        string dataHome=Path.Combine(Path.GetFullPath(output),"data");
+        // The launcher's data for the check lives in the check folder, tmp/checks (IntegrationChecks.Folder),
+        // not in DIR, which receives only report.json and the screenshots. REO_CHECK_ISO_FILE1 builds the
+        // game from the disc: that run holds the check lock and keeps headless-data, emptied each time
+        // but for the disc import. Other runs use headless-<process id>, removed by a later run.
+        string checkFolder=IntegrationChecks.Shared(PlatformPaths.FindRoot(AppContext.BaseDirectory),Path.GetFullPath(output));
+        bool disc=Environment.GetEnvironmentVariable("REO_CHECK_ISO_FILE1") is {Length:>0};
+        using var checkLock=disc?IntegrationChecks.Hold(checkFolder):null;
+        string dataHome=Path.Combine(checkFolder,disc?"headless-data":"headless-"+Environment.ProcessId);
+        if(disc)IntegrationChecks.Reset(dataHome,"imports");else IntegrationChecks.RemoveFinishedHeadless(checkFolder);
         Storage.Configure(PlatformPaths.FindRoot(AppContext.BaseDirectory),dataHome);
         Task.Run(()=>Storage.Initialize(PlatformPaths.FindRoot(AppContext.BaseDirectory),false,null,default,false)).GetAwaiter().GetResult();
                 var window=new MainWindow(["--data-home",dataHome,"--static-capture"]);
@@ -247,12 +255,22 @@ internal static class HeadlessChecks {
         Check(notes is {IsVisible:true}&&notes.Title=="Patch notes","Patch notes button did not open the patch notes window.");
         notesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
         Check(window.patchNotesWindow==notes,"Patch notes opened a second window.");
+        // The notes are this version's only (PATCH_NOTES.md is rewritten for each release): the
+        // launcher's version heads them, and Older versions opens the Releases page.
         var notesScroll=notes!.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s=>s.Name=="PatchNotesScroll");
-        Check(notesScroll!=null&&notesScroll.Extent.Height>notesScroll.Viewport.Height+100,"Patch notes are not shown in a scrolling view.");
-        Check(notes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text?.StartsWith("v"+Updates.DefaultVersion)==true),"Patch notes do not show this version's section.");
+        Check(notesScroll is {VerticalScrollBarVisibility:ScrollBarVisibility.Auto},"Patch notes are not shown in a scrolling view.");
+        Check((notesScroll!.Content as StackPanel)?.Children.FirstOrDefault() is TextBlock{Text:var heading}&&heading=="v"+Updates.BuildLabel(window.root),"Patch notes are not headed by this launcher's version.");
+        Check(notes.GetVisualDescendants().OfType<Button>().Any(b=>b.Name=="PatchNotesOlder"&&b.IsVisible),"Patch notes have no Older versions button.");
+        // Release packages (Windows, Linux, the AppImage) and a checkout have PATCH_NOTES.md beside the
+        // launcher: the window shows exactly that file, this release's notes and nothing older.
+        string shippedNotes=Path.Combine(window.root,"PATCH_NOTES.md");
+        if(File.Exists(shippedNotes))Check(PatchNotes.Load().Replace("\r\n","\n").Trim()==File.ReadAllText(shippedNotes).Replace("\r\n","\n").Trim(),"The launcher's patch notes are not the PATCH_NOTES.md shipped with it.");
         using(var bitmap=notes.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Patch-notes.png"));
-        notesScroll!.Offset=new Vector(0,notesScroll.Extent.Height);Dispatcher.UIThread.RunJobs();
-        Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
+        notes.Height=notes.MinHeight;Dispatcher.UIThread.RunJobs();
+        if(notesScroll!.Extent.Height>notesScroll.Viewport.Height){
+            notesScroll.Offset=new Vector(0,notesScroll.Extent.Height);Dispatcher.UIThread.RunJobs();
+            Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
+        }
         notes.Close();Dispatcher.UIThread.RunJobs();
         Check(window.patchNotesWindow==null,"Closing the patch notes window did not release it.");
         // Setup guide: the sidebar's ? button opens one window with File #1 and File #2 steps,

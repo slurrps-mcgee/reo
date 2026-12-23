@@ -8,21 +8,35 @@ the bootstrap, the input bridge and the present shader) and four worked examples
 
 ## 1. Workflow
 
+Every change goes through the same six steps:
+
+1. **Create a new branch** from an up-to-date `main`: `feature/<short-name>` for features,
+   `fix/<short-name>` for fixes.
+2. **Make the changes**, with the docs that describe them (section 5) and the checks that
+   cover them (section 4).
+3. **Log the changes in `CHANGELOG.md`**: a line under *Unreleased*.
+4. **Log the changes in `PATCH_NOTES.md` only when a new release is being done.** The file is
+   that release's notes and nothing else, with `##` sections and no version headings: the
+   release's PR rewrites it with what players will notice since the last release (the
+   `CHANGELOG.md` lines since then). Other PRs leave it alone.
+5. **Log new features in `README.md`**: a row in the "What's new" table and the feature's
+   section.
+6. **Create the PR** with three parts: what changes, the checks that ran (with numbers), and
+   what was *not* tested. Keep measured results apart from expectations.
+
+How the work is split and checked:
+
 1. **One small section per pull request.** Split a large request into sections, each with its
    own branch and PR. Open the next one only after the previous one is merged, so each review
    stays small and nothing drifts.
-2. **Branch from an up-to-date `main`**: `feature/<short-name>` for features,
-   `fix/<short-name>` for fixes.
-3. **File #1 first.** Build and verify a feature in File #1; port it to File #2 in a later PR.
+2. **File #1 first.** Build and verify a feature in File #1; port it to File #2 in a later PR.
    Code that reads game memory is guarded with `#if defined(REO_GAME_FILE2)` (or installed only
    in the File #1 block of `recomp/reo_bootstrap.cpp`) until it is ported, and the launcher
    text says "File #1" for it.
-4. **Measure before changing.** Reproduce the problem in a runtime check (section 4) and read
+3. **Measure before changing.** Reproduce the problem in a runtime check (section 4) and read
    the log or screenshots before writing a fix. Several fixes in this fork turned out different
    from the first guess (the "crash" when mashing buttons was a missing shader; the partner
    "AI flag" was not one).
-5. **Open the PR** with three parts: what changes, the checks that ran (with numbers), and what
-   was *not* tested. Keep measured results apart from expectations.
 
 ## 2. Where the code goes
 
@@ -119,8 +133,11 @@ python3 tools/publication_audit.py
 ### Building
 
 ```bash
-cmake --build build-linux/game --target reo_recomp --parallel 16
+cmake --build build-linux/game --target reo_recomp --parallel 6
 ```
+
+Keep `--parallel` within free memory: a compile job can use 1 to 1.5 GB. `tools/linux/build.py`
+picks the number itself (threads minus 2, fewer when memory is short) and prints it.
 
 ```bash
 dotnet publish launcher/desktop -c Release -r linux-x64 --self-contained -o build-launcher/linux-x64
@@ -133,17 +150,23 @@ The PS2 runtime (`third_party/PS2Recomp` and the `runtime/` files it compiles, s
 changing those files, rebuild it first:
 
 ```bash
-cmake --build build-linux/ps2recomp --target ps2_runtime --parallel 16
+cmake --build build-linux/ps2recomp --target ps2_runtime --parallel 6
 ```
 
 ### Runtime checks (the real game, scripted)
 
 ```bash
-build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/my-check
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
 The check starts the game through the launcher's real game session, follows a scripted route to
-gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Variables:
+gameplay and writes `report.json` to the check folder, `tmp/checks/` in the checkout (ignored by
+git), printed as `Check folder: …`; logs are in its `data/sessions/*/stderr.log`. Nothing goes
+into `build-linux/`. Every check, from the checkout or any of its worktrees (which use the main
+checkout's folder), reuses that folder and plays from the game build's disc copy (a new folder per run used
+to copy the 4 GB disc each time), starts with a fresh memory card and settings, keeps only the
+last check's logs and screenshots, and runs alone. A worktree's build uses its main
+checkout's disc copy (`build-linux/imports/`), so a worktree adds no copy either. Variables:
 
 | Variable | Effect |
 | --- | --- |
@@ -151,7 +174,7 @@ gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Var
 | `REO_CAMERA_PROFILE=1` | Print `[CAMERA-PROFILE]` every 600 frames: the modern camera hook's host time in ms (evaluation, third-person override, room-geometry segment tests, replay, outputs) |
 | `REO_CHECK_PLAY_SECONDS=10..120` | How long to keep playing (also with the fixed camera) |
 | `REO_CHECK_FPS=60` | Frame rate |
-| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `data/play/file1/gpu-shot-NN.bmp` (NN is about the second); shots taken before PR #31 have red and blue swapped |
+| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `tmp/checks/data/play/file1/gpu-shot-NN.bmp` (NN is about the second); shots taken before PR #33 have red and blue swapped |
 | `REO_GPU_SHOT_BURST=39.0:120` | Instead: 120 consecutive frames (at most 120) from 39 s after the game starts, to `gpu-burst-NNN.bmp`, for frame-to-frame motion |
 | `REO_TEST_CHARACTER=0-7`, `REO_ACTOR_LOG=1` | Play that character; log the player's action bytes when they change |
 | `REO_ACTOR_DUMP=39.5:46` | Write the player's whole character record (0x10E0 bytes, after a double time) each poll in that window to `data/play/file1/actor-dump.bin` |
@@ -222,13 +245,17 @@ to play". Run it when the build, CMake or shaders change.
 
 - **Player-facing doc** for the feature ([../CONTROL_LAYOUT.md](../CONTROL_LAYOUT.md),
   [../MODERN_CAMERA.md](../MODERN_CAMERA.md), [../LINUX.md](../LINUX.md)).
-- **README**: the "What's new" table and the feature's section.
-- **CHANGELOG.md**: a line under *Unreleased*; **PATCH_NOTES.md** when players will notice it.
+- **README** for a new feature: the "What's new" table and the feature's section (step 5).
+- **CHANGELOG.md**: a line under *Unreleased* (step 3).
+- **PATCH_NOTES.md** only in a release's PR (step 4): rewritten as that release's notes.
 - **[CHANGES.md](CHANGES.md)**: a section for the PR (why, how, checked).
 - **[The How To Bible](../HOW_TO_BIBLE.md)** when the change alters how the system works
   (a new route into the game, a build or release step), and the [docs index](../README.md) for
   a new document. Delete a document once it no longer describes the code.
-- **Launcher hints** next to the controls, and `Shell.reference.json`.
+- **Launcher hints** next to the controls, and `Shell.reference.json`; the page list in
+  [launcher/README.md](../../launcher/README.md) for a new page or section.
+- **[The test guide](../TESTING_FEATURES.md)**: steps and expected results for the feature, the
+  automated checks that cover it, and its row in the checklist.
 
 Write about the player's character as "the character", never "he" or "she": it can be any of
 the cast.

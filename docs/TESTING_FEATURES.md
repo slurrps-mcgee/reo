@@ -40,7 +40,7 @@ everything with File #1 unless a step says otherwise.
 - *From a checkout (Linux):*
 
   ```bash
-  cmake --build build-linux/game --target reo_recomp --parallel 16
+  cmake --build build-linux/game --target reo_recomp --parallel 6
   ```
 
   ```bash
@@ -82,20 +82,24 @@ python3 -m unittest discover -s tools/release -p 'test_*.py'
 ```
 
 **Runtime checks** start the real game through the launcher, follow a scripted route into
-gameplay and write `report.json` (`"passed": true` is a pass); logs are in
-`data/sessions/*/stderr.log` under the check's folder:
+gameplay and write `report.json` (`"passed": true` is a pass). Every check uses `tmp/checks/` in
+the checkout, ignored by git (a worktree uses its main checkout's), printed as `Check folder: …`,
+with the report and the last check's logs in `data/sessions/*/stderr.log`. The
+game plays from the disc copy the build made, so a check copies nothing:
 
 ```bash
-build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-name
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
-- Use a new folder name for each run.
+- Each check starts with a fresh memory card and settings and replaces the last `report.json`
+  and screenshots (`tmp/checks/data/play/file1/gpu-shot-*.bmp`). Run checks one after another: a second
+  check started while one runs stops with a message. No new folder is needed for a run.
 - Controllers plugged into the machine are ignored during a check. `REO_CHECK_CONTROLLERS=1` lets
   them reach the game.
 - `REO_CHECK_PLAY_SECONDS=10..120` sets how long it keeps playing. Give a check with a pad script
   enough time to finish the script.
 - Add `REO_GPU_SHOT_EVERY_SECONDS=1` for a screenshot each second
-  (`data/play/file1/gpu-shot-NN.bmp`).
+  (`tmp/checks/data/play/file1/gpu-shot-NN.bmp`).
 - Every variable is listed in
   [development/ADDING_CHANGES.md](development/ADDING_CHANGES.md#runtime-checks-the-real-game-scripted).
 - Pad script times count from the game's start. Gameplay starts at about 24.5 s, or about 44.6 s
@@ -140,6 +144,26 @@ Run this first; if any step fails, stop and look at that feature's section.
   REO_CHECK_ISO_FILE1=/path/to/file1.iso REO_CHECK_REBUILD=1 build-launcher/linux-x64/Outbreak.Launcher --headless-check build-linux/check-headless
   ```
 
+### Builds and checks stay within memory and disk (PR #31)
+
+- **Steps:** run `python3 tools/linux/build.py --iso <your ISO>` (Windows:
+  `python tools/windows/build.py --iso <your ISO>`). Run the same build again. Then run two
+  runtime checks one after another, and start a third while one is running.
+- **Expect:** the build prints `Compile jobs: N (T threads, X GiB free memory; --jobs overrides)`;
+  N is the thread count minus 2, or less when free memory is short (about 1.5 GB a job, 2 GB
+  left free). `build-linux/` has one `parallel-gs-controls` folder, not a new one per build.
+  Both checks print `Check folder: <checkout>/tmp/checks`, write `report.json` there and play
+  from the build's disc copy (no `imports` folder appears in it); `git status` does not list
+  `tmp/`; `build-linux/` does not grow and has no `checks` folder (an old one is removed); a
+  check run from a worktree prints the main checkout's `tmp/checks`; the third check stops with "Another
+  check is using …". In a git worktree, the build prints no disc import of its own and its
+  `native-build.json` `data` points into the main checkout's `build-linux/imports/`.
+  The check folder keeps only the last check's session logs; your own data folder's
+  `data/sessions` keeps the newest 40 runs.
+  On Windows, `data/game-cache` keeps the newest three game copies after rebuilds.
+- **Automated:** the launcher cross-tests (`FolderGrowthTests`: session logs, game copies and
+  release sources; `DiscImportTests`: a build's disc copy is used as the imported disc).
+
 ### RecompLauncher setup step (PR #25)
 
 - **Steps** (Linux):
@@ -156,17 +180,23 @@ Run this first; if any step fails, stop and look at that feature's section.
   - A second run with the same disc finishes at once.
 - To install through RecompLauncher itself, follow [RECOMPLAUNCHER.md](RECOMPLAUNCHER.md).
 
-### Patch notes and updates (PR #17, PR #21)
+### Patch notes and updates (PR #17, PR #21, PR #32)
 
 - **Steps:**
-  1. Press **Patch notes**.
+  1. Press **Patch notes**, then **Older versions**.
   2. With an older release installed, press **Check for updates**, then **Install**.
 - **Expect:**
-  - Patch notes shows the newest version's section from `PATCH_NOTES.md` first.
+  - Patch notes shows the launcher's version (for example `v2.0.0-alpha.2`, or `v2.0.0-dev` in a
+    checkout) as its heading, then the whole of `PATCH_NOTES.md`. **Older versions** opens the
+    Releases page in the browser.
   - The update offer names this project's newest release for your system. Install replaces the
     launcher in place on Windows and Linux and restarts it.
   - A failed install rolls back and leaves the old launcher working.
-- **Automated:** cross-tests (Linux update checks).
+- **Automated:** cross-tests (Linux update checks; `PatchNotesTests`: the version heading and no
+  version headings in the shipped notes), the headless launcher check (the window, its heading,
+  Older versions, and the same text as the `PATCH_NOTES.md` beside the launcher; run on the
+  extracted Windows, Linux and AppImage packages by Prepare release) and the release tests
+  (whole-file notes, repeated notes refused, both platform packages take this release's notes).
 
 ### File #2 shown as not available (PR #26)
 
@@ -256,7 +286,7 @@ Kevin.
   `REO_PAD_SCRIPT_AS_CONTROLLER=1`, `REO_CHECK_PLAY_SECONDS=30`, a `REO_PAD_SCRIPT` of D-pad presses
   (`RIGHT`, `UP`, `LEFT`, `DOWN`) and screenshots to see where the character walks.
 
-### The camera decides the control layout (PR #10, PR #31)
+### The camera decides the control layout (PR #10, PR #33)
 
 - **Steps:**
   1. **Controls > Camera mode: Third person**, then open **Control layout**.
@@ -304,7 +334,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-third
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   Then the same with `REO_CHECK_CAMERA=first`. `report.json` reports the camera's motion
@@ -376,7 +406,7 @@ Kevin.
   the page in screenshots:
 
   ```bash
-  REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.2" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-pause-settings
+  REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.2" build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
 ### Live camera switch (PR #9)
@@ -384,7 +414,7 @@ Kevin.
 - **Steps:** on the page, change Camera between Fixed, Third and First person.
 - **Expect:** the camera changes as soon as you return to play.
 
-### Photo mode (PR #29, PR #31)
+### Photo mode (PR #29, PR #33)
 
 - **Steps:**
   1. In Third or First person, open PAUSE > **MODERN SETTINGS** > **Photo mode** and press A.
@@ -396,7 +426,7 @@ Kevin.
   - The PAUSE screen goes away while the game stays paused.
   - The camera stays within a few metres of the character and in front of walls.
   - The PNG matches the picture, overlay and picture options included, without the hint, FPS
-    counter or HUD, in the same colours: skin and warm lights are not blue (before PR #31 red and
+    counter or HUD, in the same colours: skin and warm lights are not blue (before PR #33 red and
     blue were swapped).
   - B returns to the page, and the game's own view is back.
   - The Fixed camera has no Photo mode row.
@@ -404,7 +434,7 @@ Kevin.
   `saved photo-…png` and `left` in the log, and the PNG in `data/photos`:
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-photo
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
 ## 6. HUD, partners and game options
@@ -488,7 +518,7 @@ Kevin.
 - **Automated:** one runtime check per overlay:
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-overlay-curved
+  REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   Cross-tests check the settings, their limits and the preview.
@@ -505,7 +535,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-quit-game
+  REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   It passes when the game closes by itself within 30 s with exit code 0. `report.json` shows
@@ -513,19 +543,19 @@ Kevin.
 
 ## 9. Performance and diagnostics
 
-### Steady 30 in busy scenes at 60 fps (PR #14, PR #31)
+### Steady 30 in busy scenes at 60 fps (PR #14, PR #33)
 
 - **Steps:** **Graphics > FPS cap: 60 FPS** and **More options > FPS counter** on. Play a busy room,
   open and close the item menu.
 - **Expect:**
   - Busy moments hold a steady 30 for a few seconds instead of juddering between 60 and 30.
-  - The item menu stays at 60 while you move its cursor (measured for PR #31 at 1×: 58 to 60
+  - The item menu stays at 60 while you move its cursor (measured for PR #33 at 1×: 58 to 60
     updates a second, no holds). At 4× with a texture pack it may hold a steady 30 instead; note
     which, with the room.
   - `[GAME-RATE-STATS]` lines in `stderr.log` show `held-30` and `holds`.
 - **Automated:** `game_rate_check` (fast checks); a runtime check with `REO_CHECK_FPS=60`.
 
-### FPS counter and frame-time graph (PR #29, PR #31)
+### FPS counter and frame-time graph (PR #29, PR #33)
 
 - **Steps:** turn **Graphics > More options > FPS counter** on and play with **FPS cap: 30 FPS**,
   then with **60 FPS**.
@@ -533,7 +563,7 @@ Kevin.
   - The frame rate in the upper right and, under it, the last 120 frames as bars: green for
     smooth 60 fps frames, yellow up to a 30 fps frame, red for longer hitches.
   - The counter counts new pictures: at 30 FPS it reads about 30 with yellow bars at 33 ms (it
-    read 60 before PR #31); at 60 FPS about 60, and 30 while a busy scene holds 30.
+    read 60 before PR #33); at 60 FPS about 60, and 30 while a busy scene holds 30.
   - Windows, Third person at 30 FPS: the camera moves at 30 pictures a second, as the original
     game (no smoothed in-between frames); at 60 FPS and above it stays smooth.
 - **Automated:** `performance_check` (the picture count: held, alternating and warped frames); the
@@ -550,16 +580,16 @@ Kevin.
 
 - **Expect:** the report gives frame rate, 1% and 0.1% lows, frame time, pacing (late frames, time
   held at 30), render latency, input latency with stages, and a per-minute table. At 60 fps the
-  render latency p50 is about 16.5 ms (one refresh); reports from before PR #31 added a refresh to
+  render latency p50 is about 16.5 ms (one refresh); reports from before PR #33 added a refresh to
   every latency (about 33 ms).
 - Memory should level off over the session; a rising line means a leak.
 
-### Input a frame sooner (PR #14, PR #31)
+### Input a frame sooner (PR #14, PR #33)
 
 - **Expect:** in a recorded session at 60 fps, average input latency in light gameplay is about
-  16 ms with the PR #31 report. Older reports counted one refresh too many: 32 ms after PR #14,
+  16 ms with the PR #33 report. Older reports counted one refresh too many: 32 ms after PR #14,
   48 ms before it.
-- **Windows (PR #31):** the controller is read as each game update starts (it waited a
+- **Windows (PR #33):** the controller is read as each game update starts (it waited a
   free-running 16 ms before). Record a session with a controller and compare the input latency
   with a PR #30 build; buttons and sticks must still respond with no missed presses, also while
   the game loads.
@@ -567,7 +597,7 @@ Kevin.
 ### Third and first person below 30 FPS (known issue)
 
 - **Status:** known and not fixed yet; it gets its own investigation (the review sheet's High
-  frame-rate item). Measured for PR #31 with `REO_CHECK_FPS=60`: Third person ran 49 updates a
+  frame-rate item). Measured for PR #33 with `REO_CHECK_FPS=60`: Third person ran 49 updates a
   second against 55 with the Fixed camera, with twice the 30 Hz holds; the camera hook itself
   takes 0.2 ms a frame (`REO_CAMERA_PROFILE=1`), so the time goes to drawing the wider view
   (VIF1/VU1), at 1× resolution too.
@@ -635,8 +665,9 @@ Copy this table into a test report and fill in the last column.
 | --- | --- | --- | --- |
 | Launcher | Setup guide | Opens on first start; **?** opens it | |
 | Launcher | Build / Rebuild game | "Ready to play" after each | |
+| Launcher | Build jobs and check folders | Jobs fit free memory; checks use `tmp/checks/` (ignored by git), nothing in `build-linux/` | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
-| Launcher | Patch notes, updates | Newest notes; update installs and restarts | |
+| Launcher | Patch notes, updates | This version's notes, Older versions; update installs and restarts | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |
 | Launcher | Data folder copy (Linux) | `OutbreakRecomp` copied once to `OutbreakEnhanced` and kept | |
 | Launcher | Controller navigation | D-pad, A, B, LB and RB reach everything | |
@@ -664,7 +695,7 @@ Copy this table into a test report and fill in the last column.
 | Performance | 60 fps hold | Busy rooms a steady 30, back to 60; item menu at 60 (1×) | |
 | Performance | FPS counter and graph | Number and coloured bars, upper right; 30 cap reads 30 | |
 | Performance | Session recording | `report.py` prints the report; render latency p50 about 16.5 ms at 60 fps | |
-| Performance | Windows controller read (PR #31) | Presses respond, no misses, latency not worse | |
+| Performance | Windows controller read (PR #33) | Presses respond, no misses, latency not worse | |
 | Online | Host / join | No teleporting; skip votes shown | |
 | Quality of life | Skip intro, memory card, character select | Each as described | |
 | Release | Dry run packages | Unzip, build, play on Windows and Linux | |

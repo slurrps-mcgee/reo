@@ -331,7 +331,7 @@ keep normal speed. With the menu closed after 30 s, the hold ended and 60 came b
 steady 60 in those scenes still needs the VU1 work split across threads or the GPU-resident
 VU path (see above).
 
-Rechecked on 2026-12-22 (PR #31) at 1× without a pack, the menu opened 6.5 s after gameplay
+Rechecked on 2026-12-22 (PR #33) at 1× without a pack, the menu opened 6.5 s after gameplay
 starts and its cursor moved every 2 s: 58–60 updates a second, no holds, DMA-done wait p50
 10–11 ms and 2–3.5 ms of vsync slack. The menu doubled the VIF1 transfers (8,640 against
 4,507 in 40 s) but not their processing time (30.3 against 29.3 s). The 4× run with the pack

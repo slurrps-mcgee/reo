@@ -22,7 +22,8 @@ workflow.
 1. The launcher checks the chosen ISO and imports its game data.
 2. It unpacks the game source once into the data folder, named by the archive's SHA-256
    (`data/src/<8 hex digits>` on Windows, kept short; `data/game-source/<16>` on Linux).
-   A partial unpack is never used, and a new release unpacks beside the old one. Unpacked
+   A partial unpack is never used, and a new release unpacks beside the old one; once its
+   build succeeds, the older releases' copies are removed (each is about 10 GB once built). Unpacked
    files take the unpack time: ZIP times carry no time zone, and a file dated in the
    future would keep ninja from ever finishing. (Packages also store a time a day before
    the release commit, `release.py` `_zip_time`.)
@@ -33,7 +34,8 @@ workflow.
    build folder. Linux uses the system's clang, cmake, ninja and glslang.
 4. The script fetches the pinned dependencies (PS2Recomp, paraLLEl-GS, Granite, ELFIO,
    toml11, and on Windows Vulkan-Headers and SPIRV-Tools), applies `third_party/patches/`,
-   generates the game code from the disc and compiles it. It writes
+   generates the game code from the disc and compiles it, as many files at once as there are
+   threads minus 2, fewer when free memory is short (about 1.5 GB a job). It writes
    `build-<os>/native-build.json`, which the launcher reads to find the game.
 5. Launcher progress follows the script's stages and ninja steps. The full output is
    `build-<os>/launcher-build.log`; a failed build names it.

@@ -46,7 +46,7 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher |
 | Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar |
 | [Controller navigation in the launcher](#controller-navigation-in-the-launcher): D-pad, A, B, LB and RB | Everywhere in the launcher |
-| Patch notes window: what changed in each version | Launcher sidebar |
+| Patch notes window: what changed in this version, with **Older versions** for earlier ones | Launcher sidebar |
 | [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates |
 | Sharper game case artwork on screens above 1080p | Play |
 | [Manual releases](#manual-releases) | GitHub Actions |
@@ -237,7 +237,8 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
 > Windows and a Linux zip, plus a Linux AppImage for RecompLauncher (macOS will follow
 > later), and the launcher's **Patch notes** button shows what
-> changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
+> changed in that version ([PATCH_NOTES.md](PATCH_NOTES.md), rewritten for each release;
+> earlier versions' notes are on their releases). Every package compiles the game from
 > source on the player's computer; no game build is published. **Check for updates** in the
 > launcher reads this repository's releases, and **Install** updates the launcher in place on
 > Windows and Linux, then restarts it. See [docs/CI.md](docs/CI.md#releases) and
@@ -332,6 +333,10 @@ also uses. The first start of this version copies it to `OutbreakEnhanced`, once
 settings, saves and imported discs, and shows the progress. The game is then compiled again,
 because a compiled build cannot be copied. `OutbreakRecomp` is left as it is, so a 1.x or
 upstream installation on the same computer keeps working with its own settings and saves.
+
+The folder does not grow without limit: the launcher keeps the newest 40 session logs, on
+Windows the three newest copies of the game, and after an update only the new version's game
+source.
 
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 

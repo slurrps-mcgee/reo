@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import struct
 import tempfile
 
@@ -142,5 +143,11 @@ def import_iso(source, cache, report=lambda text: None, cancelled=lambda: False,
         raise ValueError("The ISO changed during import")
     (staging / "import.json").write_text(json.dumps({"format": 1, "identity": identity,
         "elfSha256": expected, "files": files}, indent=2), encoding="utf-8")
-    staging.rename(destination)
+    try:
+        staging.rename(destination)
+    except OSError:
+        # Another build (a worktree sharing this cache) finished the same import first: use it.
+        if not (destination / "import.json").is_file():
+            raise
+        shutil.rmtree(staging)
     return destination / "data"

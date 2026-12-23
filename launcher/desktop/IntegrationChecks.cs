@@ -4,8 +4,16 @@ namespace Outbreak.Launcher.Desktop;
 internal static class IntegrationChecks {
     internal static async Task<int> Run(string[] args) {
         bool service=args.Contains("--service-check");string flag=service?"--service-check":"--runtime-check";
-        string output=Path.GetFullPath(args[Array.IndexOf(args,flag)+1]);Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
-        string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);Storage.Configure(root,Path.Combine(output,"data"));
+        string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);
+        // DIR is optional and receives only report.json; without it the report goes in the shared folder.
+        int at=Array.IndexOf(args,flag);
+        string? given=at+1<args.Length&&!args[at+1].StartsWith("--",StringComparison.Ordinal)?Path.GetFullPath(args[at+1]):null;
+        string shared=Shared(root,given),output=given??shared;
+        using var held=Hold(shared);
+        RemoveOldFolder(root,given);
+        Console.WriteLine("Check folder: "+shared);
+        Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
+        Reset(Path.Combine(shared,"data"),Kept);Storage.Configure(root,Path.Combine(shared,"data"));
         using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(4));
         try {
             if(service) {
@@ -22,6 +30,8 @@ internal static class IntegrationChecks {
             }
             var record=PlatformPaths.NativeRecord(root)??throw new IOException("Native game record missing.");
             var settings=new Settings{Exe=record["executable"],Iso=record["iso"],InputDeviceId="keyboard",CoopMode="offline",AntiAliasing=false,GpuMovies=false,LauncherBackgroundMovies=false};
+            // The game build's own disc import serves the check (DiscImport.BuildImport): no second copy.
+            if(record.TryGetValue("data",out var buildData))settings.ImportedFile1=Path.GetDirectoryName(buildData)!;
             // Opt-in: REO_CHECK_CAMERA=third|first plays the route with the modern camera on.
             string? camera=Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") is "third" or "first" ? Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") : null;
             if(camera!=null){settings.ModernCamera.Enabled=true;settings.ModernCamera.View=camera;}
@@ -80,6 +90,62 @@ internal static class IntegrationChecks {
                 File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,reachedGameplay=true,camera=camera??"fixed",cameraFrames,largestOutwardStep=Math.Round(outwardStep,1),logs=game.Logs,executable=game.Process!.StartInfo.FileName,exitCode=game.Process.ExitCode}));return 0;
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
+    }
+    // Every runtime, service and headless check keeps its data in tmp/checks in the checkout,
+    // ignored by git: report.json, the last check's session logs and screenshots, and what is slow
+    // to make again (Kept). A git worktree uses its main checkout's folder, so a checkout and its
+    // worktrees share one folder and run one check at a time (Hold), as they share one disc copy
+    // (build.py disc_imports). Checks used to write under build-<os>/, which grew by gigabytes (a
+    // new data folder with a disc copy for every report folder). The game plays from the build's
+    // disc copy.
+    internal static string Folder(string root)=>Path.Combine(PlatformPaths.MainCheckout(root),"tmp","checks");
+    // Kept between checks: what is slow to make again. Session logs and screenshots are the last
+    // check's only.
+    static readonly string[] Kept={"imports","game-cache","tools","toolchains","server-python","server-python-runtime"};
+    // Folder(root), or DIR where the checkout cannot be written (a launcher started from its
+    // read-only AppImage). tmp/.gitignore keeps the folder out of git on any branch, also one older
+    // than the /tmp/ line in .gitignore.
+    internal static string Shared(string root,string? given) {
+        string folder=Folder(root);
+        try {
+            Directory.CreateDirectory(folder);
+            string ignore=Path.Combine(Path.GetDirectoryName(folder)!,".gitignore");
+            if(Path.Exists(Path.Combine(PlatformPaths.MainCheckout(root),".git"))&&!File.Exists(ignore))File.WriteAllText(ignore,"*\n");
+            return folder;
+        }
+        catch(Exception error) when(given!=null&&error is IOException or UnauthorizedAccessException){return given;}
+    }
+    // build-<os>/checks, where checks kept their data before (PR #31): removed, unless DIR is in it.
+    internal static void RemoveOldFolder(string root,string? given) {
+        string old=Path.Combine(root,OperatingSystem.IsWindows()?"build-windows":OperatingSystem.IsMacOS()?"build-macos":"build-linux","checks");
+        if(!Directory.Exists(old)||given!=null&&(given+Path.DirectorySeparatorChar).StartsWith(old+Path.DirectorySeparatorChar,StringComparison.Ordinal))return;
+        try{Directory.Delete(old,true);Console.WriteLine("Removed the old check folder "+old);}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+    }
+    // headless-<process id> folders of headless checks that have ended.
+    internal static void RemoveFinishedHeadless(string checks) {
+        foreach(var folder in new DirectoryInfo(checks).EnumerateDirectories("headless-*")) {
+            if(!int.TryParse(folder.Name["headless-".Length..],out int id)||id==Environment.ProcessId)continue;
+            try{using var process=Process.GetProcessById(id);if(!process.HasExited)continue;}
+            catch(Exception error) when(error is ArgumentException or InvalidOperationException){}
+            try{folder.Delete(true);}catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        }
+    }
+    // One check at a time (runtime, service or headless disc build): they share this folder, and two
+    // games at once double the memory.
+    internal static FileStream Hold(string shared) {
+        Directory.CreateDirectory(shared);
+        try{return new FileStream(Path.Combine(shared,"checks.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+        catch(IOException){throw new IOException("Another check is using "+shared+". Wait for it to finish, then start again.");}
+    }
+    // Each check starts from a clean state: a fresh memory card, settings, server state and working
+    // folder (where REO_GPU_SHOT_EVERY_SECONDS screenshots land). Only the kept names stay.
+    internal static void Reset(string data,params string[] kept) {
+        if(!Directory.Exists(data))return;
+        foreach(var entry in new DirectoryInfo(data).EnumerateFileSystemInfos()) {
+            if(Array.IndexOf(kept,entry.Name)>=0)continue;
+            if(entry is DirectoryInfo folder&&folder.LinkTarget==null)folder.Delete(true);else entry.Delete();
+        }
     }
     // Main menu > QUIT GAME (reo_main_menu_quit.cpp): the route moves to the row and confirms, and the
     // game must end on its own, cleanly, within 30 seconds.
