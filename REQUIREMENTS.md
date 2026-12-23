@@ -29,7 +29,9 @@ source libraries. Everything is kept in the data folder beside the launcher, or 
 selected storage folder. Nothing is installed system-wide or added to PATH. **No compiler
 installation, environment variables or terminal commands are required.** Windows limits
 program paths, so keep the launcher folder short; the Play page says when a folder is too
-deep.
+deep. The game is built in `data\src\<8 characters>\build-windows\` (the program is
+`game\recomp\reo_recomp.exe` there, the full log `launcher-build.log`); every folder Build game
+uses is listed in [Where Build game puts the game](README.md#where-build-game-puts-the-game).
 
 Without a Vulkan driver (for example on older Intel HD graphics), the Play page offers
 **Try anyway (very slow)**: the processor draws the game and OpenGL 3.3 shows it, at
@@ -53,7 +55,10 @@ roughly a sixth of normal speed even on a fast PC.
 `~/.local/share/OutbreakEnhanced/game-source/` (or your selected storage folder) and runs
 `tools/linux/build.py` with your system's compilers. The first build needs internet
 access for the pinned source libraries and takes roughly 15–25 minutes on a 16-core
-machine. Details and known limits: [docs/LINUX.md](docs/LINUX.md).
+machine. The game is built in `game-source/<16 characters>/build-linux/` in that folder (the
+program is `game/recomp/reo_recomp` there, the full log `launcher-build.log`); every folder
+Build game uses is listed in [Where Build game puts the game](README.md#where-build-game-puts-the-game).
+Details and known limits: [docs/LINUX.md](docs/LINUX.md).
 
 ## Install with RecompLauncher
 

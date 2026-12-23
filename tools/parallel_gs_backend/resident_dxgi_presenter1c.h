@@ -54,6 +54,7 @@ class ResidentDxgiPresenter {
     std::chrono::steady_clock::time_point lastMovieFrame_{};
     reo::performance::Meter performance_;
     reo::performance::FrameTimes frameTimes_;  // the FPS counter's graph
+    reo::performance::PictureCounter pictures_;  // what the FPS counter counts
     reo::display_sync::Adaptive adaptiveSync_;
     HMONITOR syncMonitor_ = nullptr;
     double refreshHz_ = 0;
@@ -835,7 +836,9 @@ private:
         const bool counter = reo::performance::enabled() && !reo::photo_mode::active();  // not in photos
         const auto counterNs = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
-        if (counter) frameTimes_.record(counterNs);
+        // A new picture: a new game frame, or a repeat the camera warp drew anew (prepareWarp ran).
+        const bool fresh = pictures_.observe(warpLastFbp_, warpApplied_);
+        if (counter && fresh) frameTimes_.record(counterNs);
         const bool graph = bindMenu(cmd, counter ? &frameTimes_ : nullptr);
         static const uint32_t color = (colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f) << 8u) |
                                       (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
@@ -844,7 +847,7 @@ private:
         static const reo_gpu_present::PictureBlock picture = reo_gpu_present::pictureBlock();
         parameters.picture = picture;
         if (counter) {
-            const auto reading = performance_.sample(counterNs, submitted_,
+            const auto reading = performance_.sample(counterNs, pictures_.pictures(),
                 reo::performance::updates.load(std::memory_order_relaxed));
             parameters.fps = reading.fps | 0x80000000u;
             parameters.frameMs = reading.frameMs | (graph ? 0x80000000u : 0u);
@@ -1011,6 +1014,9 @@ private:
         std::vector<uint8_t> result(info.size);
         std::memcpy(result.data(), bytes, result.size());
         device_.unmap_host_buffer(*buffer, Vulkan::MEMORY_ACCESS_READ_BIT);
+        // Callers get RGBA; the DXGI target is BGRA.
+        if (target_->get_create_info().format == VK_FORMAT_B8G8R8A8_UNORM)
+            reo::photo_mode::bgra_to_rgba(result);
         return result;
     }
     void retireSource() {

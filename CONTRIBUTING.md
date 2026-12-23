@@ -59,7 +59,8 @@ machine from running out of memory or disk:
    [the test guide](docs/TESTING_FEATURES.md).
 3. Log the changes in `CHANGELOG.md`, under *Unreleased*.
 4. Log the changes in `PATCH_NOTES.md` only when a new release is being done: that PR rewrites
-   the file as the release's notes (what players will notice, `##` sections, no version headings).
+   the file as the release's notes (what players will notice, `##` sections, no version headings),
+   and section 1 of the test guide ("This release") with the tests for them.
 5. Log new features in `README.md`: the "What's new" table and the feature's section.
 6. Create the PR (below).
 

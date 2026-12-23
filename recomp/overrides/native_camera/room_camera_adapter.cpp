@@ -28,6 +28,7 @@
 #include <atomic>
 #include <bit>
 #include <cmath>
+#include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -421,6 +422,29 @@ class Binding;
 Binding* binding = nullptr;           // one runtime per process
 thread_local std::vector<Event>* recording = nullptr;  // original 0x1AF780 observations (shadow)
 
+// REO_CAMERA_PROFILE=1: where the modern camera hook's host time goes, every 600 native frames
+// ([CAMERA-PROFILE] averages in ms; segment = the game's room-geometry test o2 0x5795E0).
+struct CameraProfile {
+    const bool on = [] { const char* v = std::getenv("REO_CAMERA_PROFILE"); return v && v[0] == '1'; }();
+    double hook = 0, evaluate = 0, third_person = 0, segment = 0, replay = 0, outputs = 0;
+    std::uint64_t frames = 0, segments = 0;
+    void report() {
+        if (!on || ++frames % 600) return;
+        const double n = 600.0;
+        std::fprintf(stderr, "[CAMERA-PROFILE] frames=%llu hook=%.3f evaluate=%.3f third_person=%.3f segment=%.3f "
+                     "(%.1f tests/frame) replay=%.3f outputs=%.3f\n", (unsigned long long)frames, hook / n, evaluate / n,
+                     third_person / n, segment / n, double(segments) / n, replay / n, outputs / n);
+        hook = evaluate = third_person = segment = replay = outputs = 0; segments = 0;
+    }
+};
+CameraProfile camera_profile;
+struct ProfileSpan {
+    double* slot;
+    std::chrono::steady_clock::time_point start;
+    explicit ProfileSpan(double& s) : slot(camera_profile.on ? &s : nullptr) { if (slot) start = std::chrono::steady_clock::now(); }
+    ~ProfileSpan() { if (slot) *slot += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); }
+};
+
 class Binding final {
 public:
     class Sink final : public s::CameraDisplaySink {
@@ -716,6 +740,7 @@ public:
     // Filters -1/0 as the actor surface probe at o2 0x623884 passes them.
     bool segment(R5900Context* ctx, const Guest& g, t::Vector start, t::Vector end, t::Vector& hit) {
         [[maybe_unused]] auto* rdram = ram;  // SDK context-write bank macros
+        ProfileSpan timed(camera_profile.segment); camera_profile.segments += camera_profile.on;
         const auto saved = *ctx;
         const auto sp = GPR_U32(ctx, 29);
         if (sp < 0x400 || (sp & 15)) return false;
@@ -1746,12 +1771,14 @@ void camera_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
     }
     const auto saved = *ctx;
     const auto entry_sp = GPR_U32(ctx, 29);
+    ProfileSpan timed_hook(camera_profile.hook);
     reo_source_instrumentation::EntryScope scope(rt, ctx);
     Guest g(ram);
     bool projected = false;
     s::RoomCameraStatus status = s::RoomCameraStatus::unavailable;
     std::optional<s::Fog> fog;
     try {
+        ProfileSpan timed(camera_profile.evaluate);
         projected = b->project(g);
         if (projected) {
             s::FogState fog_state; fog_state.selected = g.get<std::int8_t>(fog_selected_at);
@@ -1796,10 +1823,11 @@ void camera_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
             }
             return;
         }
-        b->third_person_override(g, ctx);
-        b->replay(g, ctx);
-        b->write_outputs(g, *fog);
+        { ProfileSpan timed(camera_profile.third_person); b->third_person_override(g, ctx); }
+        { ProfileSpan timed(camera_profile.replay); b->replay(g, ctx); }
+        { ProfileSpan timed(camera_profile.outputs); b->write_outputs(g, *fog); }
         ++b->counts.native_completed;
+        camera_profile.report();
         *ctx = saved; ctx->pc = GPR_U32(ctx, 31); ctx->in_delay_slot = false;
         return;
     }

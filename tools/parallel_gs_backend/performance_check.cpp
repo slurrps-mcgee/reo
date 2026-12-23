@@ -48,6 +48,24 @@ int main() try {
     times.record(1050000000ull + FrameTimes::count * 10000000ull + 20000000000ull);  // a 20 s stall
     times.pack(packed);
     require((packed[FrameTimes::words - 1] >> 16) == 65535u);
+    // Pictures, not presents: each display buffer held for two refreshes (30 FPS cap, 30 Hz hold)
+    // counts once; alternating buffers (60) count every time; a warp-redrawn repeat counts.
+    PictureCounter pictures;
+    require(pictures.observe(0x40, false) && !pictures.observe(0x40, false));
+    require(pictures.observe(0x80, false) && !pictures.observe(0x80, false) && pictures.pictures() == 2);
+    for (int i = 0; i < 60; ++i) pictures.observe(i & 1 ? 0x40 : 0x80, false);
+    require(pictures.pictures() == 61);  // the first matches the buffer already shown
+    require(pictures.observe(0x40, true) && pictures.pictures() == 62);
+    Meter thirty;
+    PictureCounter held;
+    uint64_t presented = 0;
+    for (int i = 0; i <= 61; ++i) {  // one second of 60 Hz presents, each game frame shown twice
+        held.observe((i / 2) & 1 ? 0x40 : 0x80, false);
+        ++presented;
+        thirty.sample(uint64_t(i) * 16666667ull + 1, held.pictures(), 0);
+    }
+    const auto halved = thirty.sample(62ull * 16666667ull + 1, held.pictures(), 0);
+    require(halved.fps >= 290 && halved.fps <= 315 && halved.frameMs >= 320 && halved.frameMs <= 345 && presented == 62);
     std::cout << "PASS " << checks << " performance checks\n";
     return 0;
 } catch (const std::exception& error) {

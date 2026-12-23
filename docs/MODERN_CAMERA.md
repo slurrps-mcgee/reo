@@ -13,8 +13,8 @@ Launcher: **Controls > Camera**, choose the **Camera mode**:
 | Camera mode | Effect |
 |---|---|
 | Fixed (original angles) | The game's own fixed camera angles (default) |
-| Third person | Over-the-shoulder camera that follows the character; L3 (Z), or holding R3 with the Modern control layout, switches to first person |
-| First person | View from the character's eyes; L3 (Z), or holding R3 with the Modern control layout, switches to third person |
+| Third person | Over-the-shoulder camera that follows the character, played with the Modern control layout; holding R3, or Z on the keyboard, switches to first person |
+| First person | View from the character's eyes, played with the Modern control layout; holding R3, or Z on the keyboard, switches to third person |
 
 Third and first person apply to the selected game when its installed build contains
 the native camera (otherwise a line in the tab says so and the original camera is
@@ -213,11 +213,13 @@ values onto its parameters at the next update (distance, shoulder side and offse
 fields of view, follow, move while aiming, crosshair, invert, stick and mouse speeds, auto aim
 and the view).
 
-The panel's **Camera** row switches between Fixed, Third person and First person during play
-(File #1). The launcher always installs the camera for File #1 builds that contain it
+The panel's **Camera** row switches between Fixed, Third person and First person during play.
+The launcher always installs the camera for File #1 builds that contain it
 (`REO_CAMERA_MOD=tps`, with `REO_CAMERA_VIEW=fixed` when Fixed is chosen); while Fixed is
 selected the camera hook runs the game's own room camera and gives the right stick and mouse
-back to the game. The panel recommends the Original control layout with the Fixed camera.
+back to the game. Switching camera switches the control layout with it: Modern for Third and
+First person, Original or Hybrid (the last one used with it) for Fixed
+([CONTROL_LAYOUT.md](CONTROL_LAYOUT.md)).
 
 ## Modern TPS facing
 

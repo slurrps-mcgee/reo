@@ -10,11 +10,14 @@
 // REO_PHOTO_DIR (the launcher's <data>/photos) as photo-YYYYMMDD-HHMMSS.png.
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace reo::photo_mode {
 
@@ -29,6 +32,14 @@ inline std::atomic<bool> on{false};
 // Bumped at every start: the camera starts again from the game's current view.
 inline std::atomic<std::uint32_t> session{0};
 inline bool active() { return on.load(std::memory_order_relaxed); }
+
+// The presenters copy their swapchain image, which is often BGRA (the Windows DXGI target always;
+// Linux when the surface lists BGRA first). Photos and REO_GPU_SHOT_EVERY_SECONDS shots are
+// written as RGBA, so a BGRA copy has its red and blue swapped first (without this, skin and the
+// game's warm light came out blue).
+inline void bgra_to_rgba(std::vector<std::uint8_t>& pixels) {
+    for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) std::swap(pixels[i], pixels[i + 2]);
+}
 
 // The controller while photo mode has it (pad2ButtonBit order, active-high; sticks 0..255 with
 // 128 at rest and up at 0).

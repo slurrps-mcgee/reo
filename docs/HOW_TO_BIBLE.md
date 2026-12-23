@@ -110,6 +110,7 @@ One Python script per platform does the whole job: `tools/linux/build.py` and `t
 - `PrepareSource` unpacks it into the data folder under `src/<hash>/` (Linux: `game-source/<hash>/`), keyed by the archive’s SHA-256, so a new release gets a fresh copy. After that copy builds, `RemoveOlderSources` deletes the older releases’ copies.
 - `StampUnpacked` sets every unpacked file to the current time. Zip files store local times with no time zone, and files dated in the future made Ninja think the build was never finished.
 - `Build` runs the platform’s `build.py` against the player’s ISO and turns Ninja’s `[12/3400]` lines into the progress bar. The full log goes to `build-<os>/launcher-build.log`.
+- The build lives in that unpacked source: `build-windows/` or `build-linux/`, with the program at `game/recomp/reo_recomp(.exe)`, the record `native-build.json` and the build's disc copy in `imports/` (Windows also keeps its downloaded tools in `build-windows/tools/` and Python in `data/tools/`, and runs a copy of the program from `data/game-cache/`). The README's [Where Build game puts the game](../README.md#where-build-game-puts-the-game) is the player-facing table.
 - On Windows the data folder path must be 150 characters or fewer, because Windows refuses programs in paths over 259 characters.
 
 A Linux source checkout builds in place; a Windows checkout keeps its Visual Studio build (see `docs/BUILDING.md`).
@@ -170,7 +171,7 @@ a new control needs nothing extra as long as it is focusable and a tab stop.
 
 The game reads its settings from environment variables. When the player presses Play, `GameSession.cs` starts the compiled game with variables such as `REO_INTERNAL_RESOLUTION`, `REO_DISPLAY_ASPECT`, `REO_POST_AA` and `REO_MC0_ROOT` (memory card folder).
 
-Settings that can change during play travel both ways. `LiveSettings.cs` packs the camera, control and HUD choices into one line in `REO_MODERN_SETTINGS`, for example `camera=1,view=third,layout=modern,sprint=toggle,chatter=normal`, and gives the game a file path in `REO_LIVE_SETTINGS`. The in-game panel (`runtime/input/modern_settings.h`, PAUSE > MODERN SETTINGS or RB; in File #1 drawn as a PAUSE page by `recomp/overrides/reo_pause_modern_settings.cpp`) writes changes to that file, and the launcher reads them back when the game exits.
+Settings that can change during play travel both ways. `LiveSettings.cs` packs the camera, control and HUD choices into one line in `REO_MODERN_SETTINGS`, for example `camera=1,view=third,layout=modern,fixed_layout=hybrid,sprint=toggle,chatter=normal` (`layout` is the layout the camera plays, `fixed_layout` the Fixed camera's own choice), and gives the game a file path in `REO_LIVE_SETTINGS`. The in-game panel (`runtime/input/modern_settings.h`, PAUSE > MODERN SETTINGS or RB; in File #1 drawn as a PAUSE page by `recomp/overrides/reo_pause_modern_settings.cpp`) writes changes to that file, and the launcher reads them back when the game exits.
 
 ## 5. How new features get into the game
 
@@ -236,7 +237,7 @@ The Modern control layout does not touch any game function. The game still reads
 1. `recomp/overrides/reo_hw_bridge.cpp` feeds the game its controller state. Each sample passes through `pad2ApplyLayout`.
 2. `pad2ApplyLayout` calls `reo::modern_layout::translate` in `runtime/input/modern_layout.h`, which rewrites the modern buttons into the original ones: LT becomes R1 (aim stance), RT becomes Cross (attack), B while aiming becomes the special action, L3 toggles sprint.
 3. It only does this during play. In menus and scenes the game gets the original layout, so menus keep working.
-4. It is on when the launcher sets `REO_CONTROL_LAYOUT=modern` (`launcher/ControlLayout.cs`), with `REO_SPRINT=hold` or toggle.
+4. It is on when the launcher sets `REO_CONTROL_LAYOUT=modern` (`launcher/ControlLayout.cs`), with `REO_SPRINT=hold` or toggle. The camera decides the layout: the Third and First person cameras play Modern and the Fixed camera Original or Hybrid, in the launcher (`ControlLayout.Sync`, `Offered`) and in game (`modern_settings::modern_active`).
 
 This is the cheapest kind of feature: no game addresses, so it cannot break the game’s logic, and it works the same in File #1 and File #2.
 
@@ -588,6 +589,7 @@ python3 tools/linux/build.py --check
 | `docs/development/CHANGES.md` | Developers | The pull request, what it did and how it was tested |
 | `docs/<FEATURE>.md` | Developers and modders | A feature doc for anything with settings, formats or limits |
 | `REQUIREMENTS.md` | Players | Only when requirements or setup change |
+| `docs/TESTING_FEATURES.md` | Testers | Steps, what to expect and the checks for a new feature or fix, and its checklist row; in a release's PR, section 1 ("This release") is rewritten |
 
 ## 10. Making a release
 
@@ -597,11 +599,12 @@ A release is one manual workflow run: a dry run first, then the same run with **
 - [ ] Pick the version. Testing builds take a suffix (`v2.0.0-alpha.1`, then `-alpha.2`); stable builds have none (`v2.0.0`) and must be run from `main`. Updates go by version order, where `alpha` comes before `beta`, `beta` before `rc`, and `rc` before the stable version, so never go back to an earlier word.
 - [ ] Set `DefaultVersion` in `launcher/Updates.cs` to the version without its suffix (`2.0.0` for `v2.0.0-alpha.1`) and merge it. `release.py` refuses to package a tag whose number does not match.
 - [ ] In a PR for the release, rewrite `PATCH_NOTES.md` as this release's notes: what players will notice since the last release (the `CHANGELOG.md` lines since then), with `##` sections and no version headings. It is both the launcher's Patch notes and the GitHub release notes; a publish run with the last release's notes is refused.
+- [ ] In the same PR, rewrite section 1 of [TESTING_FEATURES.md](TESTING_FEATURES.md) ("This release") with the release's changes and links to the tests for each, so testers can try the downloaded release.
 - [ ] The release adds the `<!-- reo:requires-rebuild -->` marker itself (every package compiles the game from source).
 - [ ] Add the matching entries to `CHANGELOG.md` and `docs/development/CHANGES.md`.
 - [ ] Delete any old draft release or tag with the same name. A tag left by an earlier attempt blocks a new one.
 - [ ] Run a dry run: Actions, **Prepare release**, Run workflow, enter the `tag`, leave **publish** off.
-- [ ] Download both zips from the run’s artifacts and try them: unzip, open the launcher, import, play.
+- [ ] Download both zips from the run’s artifacts and try them: unzip, open the launcher, import, play, then follow the test guide's section 1, smoke test and checklist.
 - [ ] Run it again with **publish** ticked (and **prerelease** ticked for an `-alpha` tag).
 - [ ] Open the release page and check both zips, the checksums and the notes.
 - [ ] On an installed older version, press **Check for updates**, then **Install**, and confirm the launcher restarts on the new version.

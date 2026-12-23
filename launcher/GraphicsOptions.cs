@@ -24,6 +24,10 @@ internal sealed record GraphicsOptions(bool Fullscreen, OutputSize Output, bool 
             // FPS cap above 60: camera-smoothed frames between game updates up to the cap
             // (unlimited = the renderer maximum, 360); 0 = one frame per guest vblank.
             ["REO_DISPLAY_RATE"] = settings.ResolvedFpsCap switch { 0 => "360", > 60 and var cap => Number(cap), _ => "0" },
+            // FPS cap 30 is the original game: each frame shown as it was drawn, without the modern
+            // camera's warped in-between frames (which give 60 fps camera motion at 30 Hz logic,
+            // online with a cap of 60 or more).
+            ["REO_CAMERA_WARP"] = settings.ResolvedFpsCap == 30 ? "0" : "1",
             ["REO_DISPLAY_FILTER"] = settings.ResolvedImageScaling == "nearest" ? "nearest" : "linear",
             ["REO_UPSCALE_FILTER"] = settings.ResolvedImageScaling is "bicubic" or "lanczos"
                 ? settings.ResolvedImageScaling : "off",

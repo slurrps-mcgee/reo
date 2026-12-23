@@ -2,7 +2,9 @@ namespace Outbreak.Launcher;
 
 // Controls > Control layout: Original (the PS2 buttons as mapped on the Button map tab), Modern
 // (runtime/input/modern_layout.h: LT aim, RT fire, A interact, L3 sprint, R3 camera...) or Hybrid
-// (Modern's buttons also with the fixed camera, moving by screen direction without tank turns).
+// (Modern's buttons for the fixed camera, moving by screen direction without tank turns).
+// The camera decides which are on offer: the Third and First person cameras play Modern, the
+// Fixed camera Original or Hybrid (whichever was chosen for it last, Settings.FixedCameraLayout).
 // Modern translates controllers only, whatever the input device: the keyboard (which works
 // alongside controllers on Linux) keeps its own bindings.
 public static class ControlLayout {
@@ -13,13 +15,30 @@ public static class ControlLayout {
     // Modern's buttons (Modern or Hybrid).
     public static bool UsesModernButtons(string? layout) => Resolved(layout) != Original;
 
+    // The Fixed camera's layout: the last one chosen for it; a saved Modern from before the camera
+    // decided the layout becomes Hybrid (Modern's buttons for the fixed camera).
+    public static string FixedChoice(Settings settings) =>
+        settings.FixedCameraLayout is Original or Hybrid ? settings.FixedCameraLayout
+        : Resolved(settings.ControlLayout) == Original ? Original : Hybrid;
+    public static string ForCamera(Settings settings, bool modernCamera) => modernCamera ? Modern : FixedChoice(settings);
+    // Whether a layout can be chosen with this camera.
+    public static bool Offered(string layout, bool modernCamera) => modernCamera ? layout == Modern : layout != Modern;
+    // After a camera or layout change: ControlLayout is the layout the camera plays, and
+    // FixedCameraLayout remembers the Fixed camera's choice for when it comes back.
+    public static void Sync(Settings settings) {
+        settings.FixedCameraLayout = FixedChoice(settings);
+        settings.ControlLayout = ForCamera(settings, settings.ModernCamera.Enabled);
+    }
+
     // Game switches: REO_CONTROL_LAYOUT=modern|hybrid and REO_SPRINT=toggle|hold. The game translates
     // only controller input, so these are set for any input device (Linux plays a controller
     // with Keyboard selected).
-    public static Dictionary<string, string> Environment(Settings settings, string deviceKind) {
+    // modernCamera: the Third or First person camera is running (a build without the camera plays
+    // the fixed one, and so the Fixed camera's layout).
+    public static Dictionary<string, string> Environment(Settings settings, string deviceKind, bool modernCamera) {
         _ = deviceKind;
         var environment = new Dictionary<string, string>();
-        string layout = Resolved(settings.ControlLayout);
+        string layout = ForCamera(settings, modernCamera);
         if (layout == Original) return environment;
         environment["REO_CONTROL_LAYOUT"] = layout;
         environment["REO_SPRINT"] = settings.SprintToggle ? "toggle" : "hold";
@@ -30,13 +49,11 @@ public static class ControlLayout {
     public const string ModernSummary =
         "Modern: LT aim · RT attack (alone: quick attack at the nearest enemy) · LT + B special action · RB forward stance · " +
         "A interact · B cancel · X reload · Y items · Start map · Back options (hold: ad-lib) · L3 sprint · R3 camera · D-pad calls. " +
-        "Applies with the third and first person camera; the fixed camera plays with the Original controls (Hybrid brings " +
-        "these buttons to it). Keyboard keys keep " +
-        "their own bindings. Every button is explained under How to play on the Button map tab, below the bindings.";
+        "Keyboard keys keep their own bindings. Every button is explained under How to play on the Button map tab, below the bindings.";
     public const string HybridSummary =
-        "Hybrid: Modern's buttons with the fixed camera too · the left stick and D-pad move toward the direction you push " +
+        "Hybrid: Modern's buttons for the fixed camera · the left stick and D-pad move toward the direction you push " +
         "on screen, no tank turns, and you keep walking the same way through a camera cut until you let go or push another " +
-        "way · right stick calls · R3 Wait. With the third and first person camera it is the same as Modern. Keyboard keys " +
+        "way · right stick calls · R3 Wait. Keyboard keys " +
         "keep their own bindings (the movement keys also move by screen direction). Every button is explained under How to play on the Button map tab, below the bindings.";
     public const string OriginalSummary =
         "Original: the PS2 buttons as mapped on the Button map tab; every button is explained under How to play, below the bindings.";

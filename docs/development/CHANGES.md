@@ -1045,3 +1045,112 @@ run from a worktree passed printing the main checkout's `tmp/checks`, removed th
 either checkout; two headless checks passed (385) with only the report and screenshots in their
 folder, the second removing the first's `headless-<id>` data. Cross-tests: 2196 passed (3 new for
 `MainCheckout`).
+
+## PR #33: v2.0.0 review, Medium 1: latency, frame pacing and the camera-tied control layout; v2.0.0-alpha.3 notes and the full test guide
+
+Medium 1 of the v2.0.0 review sheet (latency and frame pacing), with what the user found
+testing PR #29: the 30 FPS cap always read 60, the modern cameras dip, the control layout
+should follow the camera, and feature explanations should drop their "File #1" label.
+
+- **FPS counter counts pictures**: the counter counted presents, and the presenter presents at
+  every guest vblank whatever the game does, so the 30 FPS cap (each frame shown for two
+  refreshes) read 60. `reo::performance::PictureCounter` (`runtime/gs/performance.h`) counts a
+  present when its display buffer (`warp::scanout_fbp`) differs from the last one, or on
+  Windows when the camera warp redrew the repeat (`warpApplied_`). Both presenters feed it to
+  `Meter` and `FrameTimes`. The FPS cap was saved correctly all along (the user's settings had
+  30). `performance_check` covers held, alternating and warped frames (24 checks).
+- **30 FPS cap is the original game on Windows**: `GraphicsOptions` sets `REO_CAMERA_WARP=0` at
+  the 30 cap; with the warp a modern camera showed 60 pictures a second at 30 updates. Caps of
+  60 and above keep it. Linux has no warp, and 120/150/Unlimited present nothing extra there
+  (`presentRepeat` is Windows-only); the FPS cap tooltip now says so.
+- **Modern camera dips, measured** (`REO_CHECK_FPS=60`, 1×, 40 s, J's Bar): Fixed 55.1 updates a
+  second, 168 held at 30, DMA-done wait p50 10.9 ms, 2.65 ms of game CPU an update; Third
+  person 49.3, 360 held, 11.3 ms, 3.53 ms, so the dips happen without 4× or a pack. The new
+  `REO_CAMERA_PROFILE=1` probe (`room_camera_adapter.cpp`, `[CAMERA-PROFILE]` every 600 frames;
+  runtime checks pass it through) puts the camera hook at 0.18–0.25 ms a frame, most of it the
+  room-geometry segment tests (about 6 a frame). The time goes to drawing the wider view
+  (VIF1/VU1 about 7.5 ms a transfer against 6.5 with the fixed camera), so the fix belongs to
+  the sheet's High frame-rate item; nothing here changes it.
+- **The camera decides the control layout**: `ControlLayout.Offered`, `ForCamera`, `FixedChoice`
+  and `Sync`, and `Settings.FixedCameraLayout`. The Controls page enables only the layouts the
+  chosen camera offers (Modern alone and locked with Third or First person; Original and Hybrid
+  with Fixed), shows why under the picker (`ControlLayoutCameraNote`), and the camera page calls
+  `ShowControlLayoutForCamera` on every change. A saved Modern with Fixed becomes Hybrid.
+  `ControlLayout.Environment` takes the camera that actually runs (a build without the modern
+  camera plays the Fixed camera's layout). `LiveSettings` sends `fixed_layout=` and keeps it.
+  In game, `modern_settings::Values::fixed_hybrid` replaces `modern` and `hybrid`:
+  `modern_active` is `camera || fixed_hybrid`, the Control layout row switches Original and
+  Hybrid with Fixed and stays Modern otherwise ("Third/First person use Modern" while it is
+  selected), and the Camera row switches the layout with it. `ControlLayoutTests`,
+  `KeyboardInputTests`, the headless check and `modern_layout_check` (142) cover it.
+- **Flip to present (sheet item 1)**: the runtime takes the scanout right after the game's
+  VBLANK_START handlers flip the display buffer (`dispatchVblankStartAndCapture`), 0.05 ms p50
+  before the game thread returns from its frame wait, and presents 0.2 ms later. The "about
+  15 ms" came from `tools/play_timing/report.py` taking the first scanout after the flip time,
+  the next vblank's; its render and input latency were one refresh too long (PR #14's 48.4 and
+  32.1 ms are about 31.7 and 15.4). It now takes the scanout of the vblank that ended the wait
+  (within 2 ms before the flip). The FIFO swapchain with 3 images stays: a shorter queue would
+  block the GS worker thread, and the display side cannot be timed without present timing.
+- **Windows pad feeder (sheet item 2)**: `pad2WaitForVblank` waits for the game's vblank counter
+  (`0x294170`, File #2 `0x34d0c8`, as `reo_game_rate::vblanks_at`) from 13 ms after the last pass,
+  polling every millisecond up to 20 ms, instead of a free-running 16 ms sleep; without guest RAM
+  it sleeps 16 ms as before. Compiled by Windows CI; not run on Windows.
+- **Item menu at 60 fps (sheet item 3), measured at 1× only**: with the menu open and the cursor
+  moving (60 fps check, 1×, no pack): 58–60 updates a second, no holds, 2–3.5 ms of vsync slack.
+  The menu doubles the VIF1 transfers (8,640 against 4,507 in 40 s) while processing time stays
+  about the same (30.3 against 29.3 s), so its uploads are small and batching them would save
+  little. No code change. PR #14 measured the menu at 4× with a pack (39% late frames, then a
+  steady 30); that case is not rechecked yet: the 4× run stopped before the game window opened
+  because the desktop had locked, so the sheet item stays open until it is.
+- **No "File #1" labels on feature explanations**: Shell.axaml hints (Game options, photo mode,
+  pause on focus loss, HUD, partner chatter, two Developer rows, the FPS cap tooltip), the Fixed
+  camera hint, README (Games column, headings and their anchors), PATCH_NOTES, CHANGELOG's 2.0
+  entries, CONTROL_LAYOUT.md, MODERN_CAMERA.md and TESTING_FEATURES.md. The supported disc,
+  File #2 not being available, build scripts, code comments and the reverse-engineering notes
+  keep it. The Game options note says the settings are on the in-game MODERN SETTINGS page.
+  `Shell.reference.json` follows.
+
+- **Photos in their true colours**: the user's photos came out blue. Both presenters copy their
+  swapchain image for photos and `REO_GPU_SHOT_EVERY_SECONDS` shots: Windows' DXGI target is
+  always `VK_FORMAT_B8G8R8A8_UNORM`, and Linux takes the surface's first BGRA or RGBA format
+  (BGRA on AMD with Mesa), while `reoSavePhoto` and `reoWriteBmp` read RGBA. The presenters now
+  hand back RGBA: `reo::photo_mode::bgra_to_rgba` (`runtime/input/photo_mode.h`) swaps red and
+  blue when the copied image is BGRA. Screenshots from earlier runtime checks have the two swapped.
+
+- **Merged with main** (PR #31 and PR #32): the conflicts were CHANGELOG (both sets of entries
+  kept), README (this branch's What's new table without the Games column, with PR #32's Patch
+  notes row), ADDING_CHANGES (the screenshot row in `tmp/checks/`, with the colour note),
+  PATCH_NOTES and this file. References to this PR, written as PR #31 before the memory work took
+  that number, now say PR #33.
+- **v2.0.0-alpha.3 notes**: `PATCH_NOTES.md` is rewritten as alpha.3's notes (controls, graphics,
+  fixes, launcher, known issues, the rebuild), as PR #32's workflow asks of a release's PR.
+- **The test guide covers everything** (`docs/TESTING_FEATURES.md`, about 1,060 lines): section 1
+  *This release* (alpha.3's changes linked to their tests, and the first update from alpha.2);
+  section 4 *Every launcher page and setting*, page by page from `Shell.axaml` and the launcher
+  README (display, rendering, audio, controls, memory cards, co-op, cheats, mods, launcher,
+  developer and log settings, the bug capture and `--play`); section 13 *Every bug fix*, from
+  each PR here, with steps for button mashing (PR #9), non-English paths, a bad texture pack zip,
+  a graphics driver failure and a background bug capture (PR #16). Also the update from the
+  previous release, name and license notices (PR #28), feature texts, Cancel setup, every camera
+  setting, every MODERN SETTINGS row, the first-person aim view, HUD values staying on the
+  player, and the checklist (58 rows). Sections are renumbered; nothing linked to their anchors.
+  The release checklist (How To Bible, its docs checklist, ADDING_CHANGES step 4, CONTRIBUTING)
+  rewrites section 1 with each release's notes; the docs index describes the guide; the launcher
+  README drops a "File #1" qualifier.
+- **Where Build game puts the game** (asked for after the PR opened): a README table under *Where
+  your data lives*, from `SourceGameBuild.SourceRoot` (`src/<first 8 of the archive id>` on
+  Windows, `game-source/<16>` on Linux), `build.py`'s default `build-<os>/` and its
+  `game/recomp/reo_recomp(.exe)`, `launcher-build.log`, `disc_imports` (a package's build keeps its
+  own `imports/`), the Windows downloads (`PortablePython` in `data/tools/`, `build.py --tools`
+  defaulting to `build-windows/tools/`), `DiscImport`'s `imports/file1/` and `GameImageCache`'s
+  `game-cache/` (Windows only). Checked against an alpha.2 release build on Linux
+  (`~/.local/share/OutbreakEnhanced/game-source/ae591d97358f2f7a/build-linux/`, whose
+  `native-build.json` names that program). REQUIREMENTS, LINUX, LOCAL_BUILDS, the How To Bible,
+  the launcher README and the test guide link to it.
+
+**Checked:** cross-tests, `--headless-check` (388), `check_reference.py`, `modern_layout_check`
+(144), `performance_check` (24), the game built on Linux, 60 fps runtime checks at 1× (fixed,
+third person, item menu), the 30 FPS cap with the counter on (`fps=30.0 frame_ms=33.3`), and the
+photo mode check (the photo and the screenshots in warm colours, red above blue). Not checked:
+the item menu at 4× with a pack, Windows (the feeder, the warp at the 30 cap, the picture count
+with the warp, photo colours), File #2, and display-side latency.

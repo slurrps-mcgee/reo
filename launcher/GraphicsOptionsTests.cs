@@ -59,19 +59,21 @@ internal static class GraphicsOptionsTests {
                           game + " image scaling " + scaling + " with clamped sharpening reaches the presenter");
                 }
                 check(launch.Environment["REO_GAME_RATE"] == "30" && launch.Environment["REO_DISPLAY_RATE"] == "0" &&
-                          launch.Environment["REO_VU_WHOLE_FIRST"] == "1",
-                      game + " defaults to the original 30 FPS: 30 Hz logic, one frame per vblank");
+                          launch.Environment["REO_CAMERA_WARP"] == "0" && launch.Environment["REO_VU_WHOLE_FIRST"] == "1",
+                      game + " defaults to the original 30 FPS: 30 Hz logic, one frame per vblank, no warped frames");
                 foreach (var (cap, logic, display) in new[] { (30, "30", "0"), (60, "60", "0"), (120, "60", "120"),
                                                               (150, "60", "150"), (0, "60", "360") }) {
                     settings.FpsCap = cap;
                     var capped = GraphicsOptions.From(settings).Environment;
-                    check(capped["REO_GAME_RATE"] == logic && capped["REO_DISPLAY_RATE"] == display,
+                    check(capped["REO_GAME_RATE"] == logic && capped["REO_DISPLAY_RATE"] == display &&
+                              capped["REO_CAMERA_WARP"] == (cap == 30 ? "0" : "1"),
                           game + " FPS cap " + (cap == 0 ? "unlimited" : cap.ToString()) + " reaches the game");
                 }
                 settings.CoopMode = "host"; settings.FpsCap = 150;
                 check(GraphicsOptions.From(settings).Environment["REO_GAME_RATE"] == "30" &&
-                          GraphicsOptions.From(settings).Environment["REO_DISPLAY_RATE"] == "150",
-                      game + " online sessions keep 30 Hz logic so peers share one update rate");
+                          GraphicsOptions.From(settings).Environment["REO_DISPLAY_RATE"] == "150" &&
+                          GraphicsOptions.From(settings).Environment["REO_CAMERA_WARP"] == "1",
+                      game + " online sessions keep 30 Hz logic so peers share one update rate, with warped camera frames");
                 settings.CoopMode = "offline"; settings.FpsCap = 45;
                 check(settings.ResolvedFpsCap == 30, game + " an unsupported saved FPS cap falls back to 30");
                 settings.FpsCap = null; settings.GameRate60 = true;

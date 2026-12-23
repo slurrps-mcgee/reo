@@ -96,10 +96,11 @@ internal static class KeyboardInputTests {
               "File #1 installs the camera even with Fixed chosen (starting fixed) so the in-game panel can switch it; otherwise Fixed sets nothing");
         // In-game Modern settings panel (LiveSettings.cs, runtime/input/modern_settings.h).
         var live=new Settings{ControlLayout=ControlLayout.Modern,ModernCamera=new(){Enabled=true}};
-        check(LiveSettings.Format(live,true)=="camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,layout=modern,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal","the game gets the launcher's choices in the panel's text");
+        check(LiveSettings.Format(live,true)=="camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,layout=modern,fixed_layout=hybrid,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal","the game gets the launcher's choices in the panel's text (a saved Modern is Hybrid for the Fixed camera)");
         check(LiveSettings.Apply(live,"camera=1,view=first,distance=999,shoulder=30,side=left,height=180,fov=60,aim_fov=35,follow=0,move_aiming=0,crosshair=0,invert_y=1,stick=150,mouse=50,auto_aim=0,layout=original,sprint=hold\n")&&
               live.ModernCamera is {Enabled:true,View:"first",Distance:600,Shoulder:30,ShoulderSide:"left",Height:180,Fov:60,AimFov:35,Follow:false,MoveWhileAiming:false,Crosshair:false,InvertY:true,StickSpeed:150,MouseSensitivity:50,AutoAim:false}&&
-              live.ControlLayout==ControlLayout.Original&&!live.SprintToggle,"choices saved by the game are kept (clamped), the camera stays on");
+              live.ControlLayout==ControlLayout.Modern&&live.FixedCameraLayout==ControlLayout.Original&&!live.SprintToggle,
+              "choices saved by the game are kept (clamped), the camera stays on and plays Modern, Original is kept for the Fixed camera");
         check(new Settings().PartnerChatter=="normal"&&new Settings() is {HudVirus:false,HudHealth:false,HudWeapon:false}&&
               JsonSerializer.Deserialize<Settings>("{\"PartnerChatter\":\"shout\"}")!.ResolvedChatter=="normal",
               "the HUD is off and partners speak as in the original game by default; an unknown chatter value reads as Normal");

@@ -164,11 +164,23 @@ internal static class HeadlessChecks {
             using var bitmap=window.CaptureRenderedFrame();Check(bitmap!=null,"Page did not render: "+page);bitmap!.Save(Path.Combine(output,page+".png"));
         }
         // Controls > Button map: the guide follows the Control layout (ControlLayout.Buttons/Moves/Specials).
+        // The camera decides the layouts on offer: Fixed offers Original and Hybrid, Third and First
+        // person only Modern (ControlLayout.Offered), selected for them.
         window.ShowPage("Controller");Dispatcher.UIThread.RunJobs();
-        var layoutPicker=Control<ComboBox>("ControlLayoutPicker");int savedLayout=layoutPicker.SelectedIndex;
+        var layoutPicker=Control<ComboBox>("ControlLayoutPicker");var cameraMode=Control<ComboBox>("ModernCameraMode");
+        int savedCamera=cameraMode.SelectedIndex;string? savedFixed=window.settings.FixedCameraLayout;
+        cameraMode.SelectedIndex=0;Dispatcher.UIThread.RunJobs();int savedLayout=layoutPicker.SelectedIndex;
         Check(layoutPicker.ItemCount==ControlLayout.Layouts.Length,"The Control layout picker does not list every layout.");
-        foreach(var (index,name) in new[]{(0,"original"),(1,"modern"),(2,"hybrid")}) {
-            layoutPicker.SelectedIndex=index;Dispatcher.UIThread.RunJobs();
+        Check(layoutPicker.IsEnabled&&layoutPicker.Items[0] is ComboBoxItem{IsEnabled:true}&&layoutPicker.Items[1] is ComboBoxItem{IsEnabled:false}&&
+              layoutPicker.Items[2] is ComboBoxItem{IsEnabled:true},"The Fixed camera does not offer only Original and Hybrid.");
+        layoutPicker.SelectedIndex=2;Dispatcher.UIThread.RunJobs();
+        layoutPicker.SelectedIndex=1;Dispatcher.UIThread.RunJobs();
+        Check(window.settings.ControlLayout=="hybrid"&&layoutPicker.SelectedIndex==2,"Modern can be chosen with the Fixed camera.");
+        foreach(var (cameraIndex,index,name) in new[]{(0,0,"original"),(1,-1,"modern"),(0,2,"hybrid")}) {
+            cameraMode.SelectedIndex=cameraIndex;Dispatcher.UIThread.RunJobs();
+            if(index>=0){layoutPicker.SelectedIndex=index;Dispatcher.UIThread.RunJobs();}
+            else Check(!layoutPicker.IsEnabled&&layoutPicker.SelectedIndex==1&&(Control<TextBlock>("ControlLayoutCameraNote").Text??"").Contains("Modern"),
+                       "Third person does not select Modern without a choice.");
             string title=name=="hybrid"?"Hybrid":name=="modern"?"Modern":"Original";
             Check((Control<TextBlock>("ControlGuideTitle").Text??"").Contains(title),"The Button map guide does not follow the layout: "+name);
             Check(window.settings.ControlLayout==name,"The Control layout is not saved: "+name);
@@ -184,7 +196,15 @@ internal static class HeadlessChecks {
             Control<Control>("ControlGuidePanel").BringIntoView();Dispatcher.UIThread.RunJobs();
             using var guide=window.CaptureRenderedFrame();guide!.Save(Path.Combine(output,"Controller-guide-"+name+".png"));
         }
+        // Back on the Fixed camera its own choice returns.
+        layoutPicker.SelectedIndex=0;Dispatcher.UIThread.RunJobs();
+        cameraMode.SelectedIndex=2;Dispatcher.UIThread.RunJobs();
+        Check(window.settings.ControlLayout=="modern","First person does not select Modern.");
+        cameraMode.SelectedIndex=0;Dispatcher.UIThread.RunJobs();
+        Check(window.settings.ControlLayout=="original"&&layoutPicker.SelectedIndex==0,"The Fixed camera does not bring back its layout.");
         layoutPicker.SelectedIndex=savedLayout;Dispatcher.UIThread.RunJobs();
+        cameraMode.SelectedIndex=savedCamera;Dispatcher.UIThread.RunJobs();
+        window.settings.FixedCameraLayout=savedFixed;
         // Game options (below Audio) owns "Start at the main menu"; switching it off keeps the intros.
         window.ShowPage("GameOptions");Dispatcher.UIThread.RunJobs();
         var skipIntro=Control<CheckBox>("SkipIntro");
