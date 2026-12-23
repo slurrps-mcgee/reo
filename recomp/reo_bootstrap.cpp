@@ -51,6 +51,7 @@ extern "C" void glfwInitHint(int hint, int value);
 
 #include "overrides/reo_game_clock_observer.h"
 #include "overrides/reo_performance.h"
+#include "runtime/input/photo_mode.h"
 #include "overrides/reo_cri_server_observer.h"
 #include "overrides/reo_cd_async.h"
 #if defined(REO_GAME_FILE1) && defined(REO_BUILD_NATIVE_GAMEPLAY_SAVE) && REO_BUILD_NATIVE_GAMEPLAY_SAVE
@@ -383,6 +384,7 @@ static void print_banner(const GameDef& g) {
 }
 
 static void reoWriteBmp(const char* path, const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h);
+static void reoSavePhoto(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h);
 
 #ifdef _WIN32
 
@@ -1097,6 +1099,58 @@ static void reoWriteBmp(const char* path, const std::vector<uint8_t>& rgba, uint
     fclose(f);
 }
 
+// Photo mode (runtime/input/photo_mode.h): the presented picture as a PNG in REO_PHOTO_DIR (the
+// launcher's <data>/photos; "photos" beside the game without it). stb_image_write is compiled
+// into raylib.
+extern "C" int stbi_write_png_to_func(void (*func)(void*, void*, int), void* context, int w, int h, int comp,
+                                      const void* data, int stride_bytes);
+static void reoSavePhoto(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t h) {
+    std::vector<uint8_t> rgb(size_t(w) * h * 3);
+    for (size_t i = 0, n = size_t(w) * h; i < n; ++i) {
+        rgb[i * 3 + 0] = rgba[i * 4 + 0];
+        rgb[i * 3 + 1] = rgba[i * 4 + 1];
+        rgb[i * 3 + 2] = rgba[i * 4 + 2];
+    }
+    std::vector<uint8_t> png;
+    const auto append = [](void* context, void* data, int size) {
+        auto* out = static_cast<std::vector<uint8_t>*>(context);
+        out->insert(out->end(), static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + size);
+    };
+    bool ok = stbi_write_png_to_func(append, &png, int(w), int(h), 3, rgb.data(), int(w) * 3) != 0 && !png.empty();
+#ifdef _WIN32
+    // The narrow environment cannot hold every profile path (a non-ASCII user name).
+    const wchar_t* dir = _wgetenv(L"REO_PHOTO_DIR");
+    const fs::path folder = dir && *dir ? fs::path(dir) : fs::path(L"photos");
+#else
+    const char* dir = std::getenv("REO_PHOTO_DIR");
+    const fs::path folder = dir && *dir ? fs::path(dir) : fs::path("photos");
+#endif
+    std::string name;
+    if (ok) {
+        std::error_code error;
+        fs::create_directories(folder, error);
+        const std::time_t now = std::time(nullptr);
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &now);
+#else
+        localtime_r(&now, &local);
+#endif
+        fs::path path;
+        for (unsigned copy = 1; copy < 100; ++copy) {
+            name = reo::photo_mode::file_name(local, copy);
+            path = folder / name;
+            if (!fs::exists(path, error)) break;
+        }
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+        file.close();
+        ok = !file.fail();
+    }
+    std::fprintf(stderr, "[PHOTO-MODE] %s %s %ux%u\n", ok ? "saved" : "could not save", name.c_str(), w, h);
+    reo::photo_mode::finish(ok, name);
+}
+
 int main(int argc, char* argv[]) {
     reo::slowdown::configure("reo-slowdown-v1 " __DATE__ " " __TIME__);
 
@@ -1316,6 +1370,21 @@ int main(int argc, char* argv[]) {
                               std::chrono::milliseconds(int64_t(interval * 1000));
             };
         }
+    }
+
+    // Photo mode: A saves the next presented picture (beside any diagnostic shots above).
+    {
+        auto requested = std::move(gpuConfig.diagnosticOutputRequested);
+        auto output = std::move(gpuConfig.diagnosticOutput);
+        gpuConfig.diagnosticOutputRequested = [requested](uint64_t tick) {
+            return reo::photo_mode::capture_due() || (requested && requested(tick));
+        };
+        gpuConfig.diagnosticOutput = [requested, output](uint64_t tick, const std::vector<uint8_t>& bytes,
+                                                         uint32_t width, uint32_t height) {
+            if (reo::photo_mode::capture_due() && bytes.size() == size_t(width) * height * 4 && width && height)
+                reoSavePhoto(bytes, width, height);
+            if (requested && output && requested(tick)) output(tick, bytes, width, height);
+        };
     }
 
     gpuConfig.descriptorBuffer = false;

@@ -12,6 +12,8 @@ namespace reo::linux_input {
 void capture();
 void rumble(uint32_t motors);
 DualShock2State read(int port, bool keyboard = true);
+// Whether the game window had the focus at the window thread's last poll.
+bool windowFocused();
 // Pad feeder: returns right after the first poll at or after not_before (so the game gets a
 // press as soon as the window thread sees it), or at limit if none comes. Before the first
 // poll it returns at not_before + 3 ms, the feeder's old 16 ms period.

@@ -87,6 +87,11 @@ internal static class PlatformRuntime {
             int index=Array.IndexOf(Ps2,source);return index<0?16:index;
         }));
     }
+    // Diagnostic routes play by script: a controller plugged into the machine (a held button, a
+    // drifting stick or an Elite paddle) would stop the route at the title, so on Linux only the
+    // keyboard and the script reach the game unless REO_CHECK_CONTROLLERS=1 (optIn) asks for
+    // controllers. Windows checks already select the keyboard (InputDeviceId). Null: keep every device.
+    internal static string? ScriptedInputDevice(string? optIn)=>OperatingSystem.IsLinux()&&optIn!="1"?"keyboard":null;
     internal static void PublishLive(string logs,Settings settings) {
         string target=Path.Combine(logs,"live-settings.txt"),temporary=target+"."+Guid.NewGuid().ToString("N");
         try { File.WriteAllText(temporary,AudioLevels.From(settings).LaunchValue+"\n"+(settings.ShowSubtitles?"1":"0")+"\n");File.Move(temporary,target,true); }

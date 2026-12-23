@@ -73,7 +73,6 @@ public static partial class Updates {
         return Updatable(root) ? Path.Combine(root, "release.json") : null;
     }
     public const string DefaultVersion = "2.0.0";
-    public const string DisplayName = "2.0.0 RC1";
     // The exact build: a release's tag (v1.0.20-rc0 shows as 1.0.20-rc0), or a developer build.
     // Windows packages carry distribution.json; Linux/macOS release packages, which are
     // source trees with a prebuilt launcher, carry release.json.

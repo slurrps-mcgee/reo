@@ -45,7 +45,8 @@ The system and processor words in each name are how RecompLauncher picks the fil
   SHA-256 in `release.py`, with a zstd SquashFS.
 
 `attach` checks the AppImage again before it goes into a release: the pinned runtime, the same
-files as the zip, and the manifest.
+files as the zip, and the manifest. It does not check the executable bit, which `appimage` sets
+and checks: workflow artifacts and release assets carry no file modes.
 
 The controller bridge `libReo.Platform.so` is built in an `ubuntu:22.04` container, and CI fails
 if it needs a glibc newer than 2.35. So the launcher runs on Ubuntu 22.04, Debian 12

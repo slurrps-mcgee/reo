@@ -34,6 +34,10 @@ internal static class IntegrationChecks {
             // Opt-in: REO_CHECK_CHATTER=normal|less|off (partner chatter), REO_CHECK_HUD=1 (every HUD element).
             if(Environment.GetEnvironmentVariable("REO_CHECK_CHATTER") is {} chatter&&Array.IndexOf(Settings.ChatterChoices,chatter)>=0)settings.PartnerChatter=chatter;
             if(Environment.GetEnvironmentVariable("REO_CHECK_HUD")=="1")settings.HudVirus=settings.HudHealth=settings.HudWeapon=true;
+            // Opt-in: REO_CHECK_FPS_COUNTER=1 (Graphics > FPS counter, with its frame-time graph).
+            if(Environment.GetEnvironmentVariable("REO_CHECK_FPS_COUNTER")=="1")settings.PerformanceOverlay=true;
+            // Opt-in: REO_CHECK_PAUSE_ON_FOCUS_LOSS=1 (Game options > Pause when the window loses focus).
+            if(Environment.GetEnvironmentVariable("REO_CHECK_PAUSE_ON_FOCUS_LOSS")=="1")settings.PauseOnFocusLoss=true;
             // Opt-in: REO_CHECK_OVERLAY=scanlines|crt|curved-crt|lcd (screen overlay, strength REO_CHECK_OVERLAY_STRENGTH),
             // REO_CHECK_CONTRAST / REO_CHECK_SATURATION in percent (Graphics > Picture screenshots).
             if(Environment.GetEnvironmentVariable("REO_CHECK_OVERLAY") is {} overlay&&Array.IndexOf(Settings.ScreenOverlays,overlay)>=0)settings.ScreenOverlay=overlay;

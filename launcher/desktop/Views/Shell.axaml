@@ -437,7 +437,7 @@
                     <Slider x:Name="OverlayStrength" ValueChanged="ColorChanged" Minimum="10" Maximum="100" Value="50" SmallChange="1" LargeChange="10" Margin="0,4,0,14" AutomationProperties.Name="Overlay strength" Classes="AudioSlider" />
                     <Expander Header="More options" Margin="0,4,0,6" Classes="ModOptionsDropdown">
                       <StackPanel>
-                        <CheckBox x:Name="PerformanceOverlay" IsCheckedChanged="SaveSettings" Content="FPS counter" FontSize="14" ToolTip.Tip="Shows the in-game FPS counter. Applies on the next launch." />
+                        <CheckBox x:Name="PerformanceOverlay" IsCheckedChanged="SaveSettings" Content="FPS counter" FontSize="14" ToolTip.Tip="Shows the in-game FPS counter with a graph of the last two seconds of frame times. Applies on the next launch." />
                         <CheckBox x:Name="AsyncVif" IsCheckedChanged="SaveSettings" Content="Parallel geometry worker" FontSize="14" />
                         <CheckBox x:Name="GpuMovies" IsCheckedChanged="SaveSettings" Content="Decode movies on the graphics card" FontSize="14" />
                       </StackPanel>
@@ -578,6 +578,26 @@
                 <CheckBox x:Name="SkipIntro" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Start at the main menu" AutomationProperties.LabeledBy="{Binding ElementName=SkipIntroLabel}" Classes="ToggleSwitch" ToolTip.Tip="Skips the startup logos and the title screen." />
               </Grid>
               <compat:Rc1TextBlock Text="On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="SINGLE PLAY" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="PauseOnFocusLossLabel" Text="Pause when the window loses focus" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="PauseOnFocusLoss" IsCheckedChanged="SaveSettings" Grid.Column="1" AutomationProperties.Name="Pause when the window loses focus" AutomationProperties.LabeledBy="{Binding ElementName=PauseOnFocusLossLabel}" Classes="ToggleSwitch" ToolTip.Tip="Opens the PAUSE screen when you switch to another window during single play." />
+              </Grid>
+              <compat:Rc1TextBlock Text="On: switching to another window during single play opens the game's PAUSE screen, so nothing happens while you are away. If a door, a cutscene or another screen is up at that moment, PAUSE opens when it ends. Online games keep running. File #1. Applies to your next launch." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
+              <compat:Rc1TextBlock Text="PHOTO MODE" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
+              <Grid MinHeight="48">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <compat:Rc1TextBlock x:Name="PhotosLabel" Text="Photos" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button x:Name="OpenPhotosButton" Content="Open folder" Grid.Column="1" Click="OpenPhotos" AutomationProperties.LabeledBy="{Binding ElementName=PhotosLabel}" ToolTip.Tip="Opens the folder photo mode saves its photos in." />
+              </Grid>
+              <compat:Rc1TextBlock Text="In game: PAUSE (Back) &gt; MODERN SETTINGS &gt; Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, picture options included, as a PNG in this folder; B goes back. File #1." FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0" Classes="Hint" />
               <compat:Rc1TextBlock Text="AIMING" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,28,0,18" />
               <Grid MinHeight="48">
                 <Grid.ColumnDefinitions>

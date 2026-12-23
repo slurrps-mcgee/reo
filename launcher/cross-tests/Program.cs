@@ -41,8 +41,9 @@ try{await PlatformServicesTests.Run(Check);}catch(Exception e){failures.Add("Pla
 if(OperatingSystem.IsWindows())try{UpdateTests.Run(Check);}catch(Exception e){failures.Add("Updates: "+e);}
 try{LinuxUpdateTests.Run(Check);}catch(Exception e){failures.Add("LinuxUpdates: "+e);}
 try{RecompLauncherTests.Run(Check,root);}catch(Exception e){failures.Add("RecompLauncher: "+e);}
-try{DataFolderMoveTests.Run(Check);}catch(Exception e){failures.Add("DataFolderMove: "+e);}
+try{DataFolderCopyTests.Run(Check);}catch(Exception e){failures.Add("DataFolderCopy: "+e);}
 try{KeyboardInputTests.Run(Check);}catch(Exception e){failures.Add("KeyboardInput: "+e);}
+try{GamepadNavigatorTests.Run(Check);}catch(Exception e){failures.Add("GamepadNavigator: "+e);}
 try{ControlLayoutTests.Run(Check);}catch(Exception e){failures.Add("ControlLayout: "+e);}
 try{await OnlineUnlockTests.Run(Check);}catch(Exception e){failures.Add("OnlineUnlocks: "+e);}
 try{GraphicsOptionsTests.Run(Check);}catch(Exception e){failures.Add("GraphicsOptions: "+e);}

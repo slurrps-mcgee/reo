@@ -77,6 +77,7 @@
     <Compile Include="../GameControllerArtwork.cs" Link="Shared/GameControllerArtwork.cs" />
     <Compile Include="../Controller.cs" Link="Shared/Controller.cs" />
     <Compile Include="../InputDevices.cs" Link="Shared/InputDevices.cs" />
+    <Compile Include="../GamepadNavigator.cs" Link="Shared/GamepadNavigator.cs" />
     <Compile Include="../ControllerRumble.cs" Link="Shared/ControllerRumble.cs" />
     <Compile Include="../ControllerHealth.cs" Link="Shared/ControllerHealth.cs" />
     <Compile Include="../RawInputPads.cs" Link="Shared/RawInputPads.cs" />

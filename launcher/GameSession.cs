@@ -205,6 +205,8 @@ public sealed class GameSession {
             Set("REO_COOP_FAST_NETWORK", "1");
         if (onlineEnvironment.Count > 0)
             Set("REO_NETCODE_METRICS_FILE", Path.Combine(Logs!, "network-metrics.jsonl"));
+        if (Settings.PausesOnFocusLoss(settings, onlineEnvironment.Count > 0))
+            Set("REO_PAUSE_ON_FOCUS_LOSS", "1");
         // Developer recordings come first so diagnostic routes below keep their own settings.
         foreach (var pair in settings.Developer.Environment(Logs!, onlineEnvironment.Count > 0, selectedGame.Id))
             Set(pair.Key, pair.Value);
@@ -306,6 +308,8 @@ public sealed class GameSession {
             Set("REO_TEST_ROUTE", diagnosticRoute is "gameplay-pickup" or "gameplay-preview" or "gameplay-enemies" or "gameplay-enemy-combat" ? "gameplay" : diagnosticRoute);
             if (settings.CheatsEnabled || selectedMods.Count > 0)
                 Set("REO_CHEAT_DIAG", "1");
+            if (PlatformRuntime.ScriptedInputDevice(Environment.GetEnvironmentVariable("REO_CHECK_CONTROLLERS")) is { } device)
+                Set("REO_LINUX_INPUT_DEVICE", device);
         }
         // Main menu > QUIT GAME check: screenshots of the menu on request.
         if (diagnosticRoute == "quit-game" && Environment.GetEnvironmentVariable("REO_GPU_SHOT_EVERY_SECONDS") is { Length: > 0 } shots)

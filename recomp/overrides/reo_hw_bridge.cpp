@@ -2722,6 +2722,64 @@ bool pad2InPlay(uint8_t* rd) {
            byte(0x4baded) < 4;
 #endif
 }
+// Whether the game window has the keyboard focus (Linux: as of the window thread's last poll).
+bool pad2WindowFocused() {
+#ifdef _WIN32
+    DWORD pid = 0;
+    if (HWND fg = GetForegroundWindow())
+        GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+#elif defined(__linux__) && !defined(__APPLE__)
+    return reo::linux_input::windowFocused();
+#else
+    return true;
+#endif
+}
+// Game options > Pause when the window loses focus (REO_PAUSE_ON_FOCUS_LOSS=1; the launcher sets
+// it for single play only). Once the window loses focus, the next moment the player is in
+// control (pad2InPlay) Select is pressed to open the game's PAUSE screen, which stops single
+// play. It is pressed again at most twice if PAUSE does not open, and not at all once PAUSE is
+// up, until the window has the focus again. File #1: File #2's PAUSE and play states are not
+// mapped yet.
+uint16_t pad2PauseOnFocusLoss(uint8_t* rd, double now, bool focused) {
+#if defined(REO_GAME_FILE2)
+    (void)rd; (void)now; (void)focused;
+    return 0;
+#else
+    static const bool on = [] {
+        const char* v = std::getenv("REO_PAUSE_ON_FOCUS_LOSS");
+        return v && !strcmp(v, "1");
+    }();
+    static bool armed = false;
+    static unsigned attempts = 0;
+    static double pressUntil = 0, retryAt = 0;
+    if (!on || !rd) return 0;
+    if (focused) {
+        if (!armed) std::fprintf(stderr, "[FOCUS-PAUSE] window has focus t=%.3f; armed\n", now);
+        armed = true;
+        attempts = 0;
+        pressUntil = retryAt = 0;
+        return 0;
+    }
+    if (now < pressUntil) return pad2ButtonBit("SELECT");
+    if (!armed) return 0;
+    if (pad2PauseOpen(rd)) {
+        std::fprintf(stderr, "[FOCUS-PAUSE] PAUSE open t=%.3f\n", now);
+        armed = false;
+        return 0;
+    }
+    if (!pad2InPlay(rd) || now < retryAt) return 0;
+    if (++attempts > 3) {
+        std::fprintf(stderr, "[FOCUS-PAUSE] PAUSE did not open t=%.3f; giving up until focus returns\n", now);
+        armed = false;
+        return 0;
+    }
+    std::fprintf(stderr, "[FOCUS-PAUSE] window lost focus t=%.3f; pressing Select (attempt %u)\n", now, attempts);
+    pressUntil = now + 0.2;
+    retryAt = now + 1.0;
+    return pad2ButtonBit("SELECT");
+#endif
+}
 // The player's aim is up: aim stance (character record +8 == 2) with the weapon
 // raised (+9 == 1, after the raise substate 0). A quick attack waits for it before Cross.
 bool pad2AimReady(uint8_t* rd) {
@@ -2882,6 +2940,7 @@ void pad2FeederLoop() {
             pressed |= pad2SkipIntro(routeRam, now);
             pressed |= pad2NetworkVeil(routeRam, now);
             pressed |= pad2AutomaticAccount(routeRam, now);
+            pressed |= pad2PauseOnFocusLoss(routeRam, now, pad2WindowFocused());
             // Live input (runtime/input: keyboard and XInput, same bit order), only while this
             // process owns the foreground window so typing elsewhere does not press buttons.
             if (ReoHwBridge* br = ReoHwBridge::instance()) {
@@ -2933,12 +2992,12 @@ void pad2FeederLoop() {
                 if (held & 2u) pressed |= reo_pad_tap::R1;
                 if (held & 1u) pressed |= reo_pad_tap::CROSS;
             }
-            // Modern settings panel on the PAUSE screen: RB opens it; while open it takes the
-            // controller (and the keyboard) from the game.
+            // Modern settings panel on the PAUSE screen: RB opens it; while open, and in its photo
+            // mode, it takes the controller (and the keyboard) from the game.
             {
                 bool blockSticks = false;
                 pressed = reo::modern_settings::tick(pad2PauseOpen(routeRam), pressed, hostPad.left_x, hostPad.left_y,
-                                                     blockSticks);
+                                                     blockSticks, hostPad.right_x, hostPad.right_y);
                 if (blockSticks) hostPad.left_x = hostPad.left_y = hostPad.right_x = hostPad.right_y = 0x80;
             }
             g_pad2.lastPressed = pressed;

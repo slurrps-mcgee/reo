@@ -329,4 +329,29 @@ public:
         return reading_;
     }
 };
+// The FPS counter's graph (present_menu.glsl frameTimeGraph): the time between the last 120
+// presents (two seconds at 60 fps), in tenths of a millisecond (at most 6553.5 ms). pack()
+// writes them oldest first, two to a word (low half first), after the overlay words of the
+// presenter's menu buffer. A sample not measured yet is 0 and draws no bar.
+class FrameTimes {
+public:
+    static constexpr uint32_t count = 120, words = count / 2;
+    void record(uint64_t nowNs) {
+        if (lastNs_ != 0 && nowNs > lastNs_) {
+            const double tenths = double(nowNs - lastNs_) * 1e-5;
+            samples_[next_] = uint16_t(std::lround(std::min(tenths, 65535.0)));
+            next_ = (next_ + 1) % count;
+        }
+        lastNs_ = nowNs;
+    }
+    void pack(uint32_t* out) const {
+        for (uint32_t i = 0; i < words; ++i)
+            out[i] = uint32_t(samples_[(next_ + 2 * i) % count]) |
+                     (uint32_t(samples_[(next_ + 2 * i + 1) % count]) << 16);
+    }
+private:
+    uint16_t samples_[count] = {};
+    uint32_t next_ = 0;
+    uint64_t lastNs_ = 0;
+};
 }

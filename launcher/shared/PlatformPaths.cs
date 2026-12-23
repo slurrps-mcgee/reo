@@ -12,7 +12,7 @@ public static class PlatformPaths {
         get { string? data=Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA"); return string.IsNullOrWhiteSpace(data)?null:data; }
     }
     // RE: Outbreak Enhanced keeps its own data folder, apart from the upstream port's OutbreakRecomp,
-    // which Storage moves here once (Storage.MoveLegacyHome).
+    // which Storage copies here once (Storage.CopyLegacyHome) and leaves in place.
     public const string DataFolderName="OutbreakEnhanced", LegacyDataFolderName="OutbreakRecomp";
     public static string DataHome(string root) {
         if (RecompLauncherData is {} managed) return managed;

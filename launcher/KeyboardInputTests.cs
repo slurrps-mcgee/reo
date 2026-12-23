@@ -61,6 +61,10 @@ internal static class KeyboardInputTests {
         PlatformRuntime.ConfigureLinux(start,settings,controller);
         check(start.Environment["REO_LINUX_INPUT_DEVICE"]=="auto","Linux keyboard selection still reads controllers");
         check(start.Environment["REO_LINUX_RUMBLE"]=="0","Linux game follows the launcher's rumble switch");
+        check(OperatingSystem.IsLinux()?PlatformRuntime.ScriptedInputDevice(null)=="keyboard"&&PlatformRuntime.ScriptedInputDevice("0")=="keyboard"
+                                       :PlatformRuntime.ScriptedInputDevice(null)==null,
+              "scripted runtime checks ignore connected controllers on Linux");
+        check(PlatformRuntime.ScriptedInputDevice("1")==null,"REO_CHECK_CONTROLLERS=1 lets the check read controllers");
     }
     static void ModernCameraKeyboard(Action<bool,string> check) {
         var bindings=InputMapping.KeyboardDefaults();
@@ -109,6 +113,10 @@ internal static class KeyboardInputTests {
         check(skip["REO_SKIP_INTRO"]=="1"&&skip.Count==1&&IntroSkip.Environment("file2",true).Count==1,"start at the main menu skips the boot screens in the game, without fast-forwarding");
         check(IntroSkip.Environment("file1",false).Count==0&&!JsonSerializer.Deserialize<Settings>("{}")!.SkipIntro&&!new Settings().SkipIntro,"the intros play by default (start at the main menu is off) and off sets nothing");
         check(JsonSerializer.Deserialize<Settings>("{\"SkipIntro\":true}")!.SkipIntro,"a saved start at the main menu choice is kept");
+        check(!new Settings().PauseOnFocusLoss&&!JsonSerializer.Deserialize<Settings>("{}")!.PauseOnFocusLoss,"pause when the window loses focus is off by default");
+        var focusPause=JsonSerializer.Deserialize<Settings>("{\"PauseOnFocusLoss\":true}")!;
+        check(focusPause.PauseOnFocusLoss&&Settings.PausesOnFocusLoss(focusPause,false)&&!Settings.PausesOnFocusLoss(focusPause,true),
+              "a saved focus pause is kept and applies to single play only");
         check(JsonSerializer.Deserialize<Settings>("{}")!.ModernCamera is {Enabled:false,MouseLook:true,Crosshair:true,ShoulderSide:"right"},"older settings default to the original camera with mouse look ready");
         check(JsonSerializer.Deserialize<Settings>("{}")!.ModernCamera.Mode=="fixed","older settings default to the Fixed camera mode");
         check(JsonSerializer.Deserialize<Settings>("{\"ModernCamera\":{\"Enabled\":true,\"View\":\"first\"}}")!.ModernCamera.Mode=="first","settings from the on/off switch read as the matching camera mode");

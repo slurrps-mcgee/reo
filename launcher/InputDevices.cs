@@ -51,6 +51,22 @@ public sealed partial class Controller {
         }
     }
     public PadProfile Profile => SelectedDevice.Kind == "xbox" ? config.Xbox : config.PlayStation;
+    // Launcher navigation (GamepadNavigator): every connected controller at once, whichever device
+    // is selected for play, unmapped (A accepts on every layout). Buttons are combined; the stick
+    // pushed furthest wins.
+    public Pad NavigationState() {
+        ushort buttons = 0;
+        short lx = 0, ly = 0;
+        void Add(Pad pad) {
+            buttons |= pad.Buttons;
+            if (Math.Abs((int)pad.LX) > Math.Abs((int)lx)) lx = pad.LX;
+            if (Math.Abs((int)pad.LY) > Math.Abs((int)ly)) ly = pad.LY;
+        }
+        foreach (uint slot in xbox.Keys.ToArray())
+            if (readXbox(slot) is { } state) Add(state);
+        foreach (var pad in dualSense.Values) Add(pad.Pad);
+        return new(buttons, LX: lx, LY: ly);
+    }
     public void Select(string id) {
         config.InputDeviceId = id;
         RawState = State = new();

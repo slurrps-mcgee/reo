@@ -44,6 +44,7 @@ void main() {
     if (any(lessThan(texel, vec2(0))) || any(greaterThanEqual(texel, vec2(extent.source)))) {
         hostColor = vec4(0,0,0,1);
         hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
+        hostColor = frameTimeGraph(hostColor, extent.destination, extent.fps, extent.frameMs);
         hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
         hostColor = menuOverlay(hostColor, extent.destination);
         return;
@@ -74,6 +75,7 @@ void main() {
     }
     hostColor = finishPicture(picture, extent.linear, extent.picture, gl_FragCoord.xy, screen, drawn);
     hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
+    hostColor = frameTimeGraph(hostColor, extent.destination, extent.fps, extent.frameMs);
     hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
     hostColor = menuOverlay(hostColor, extent.destination);
 }

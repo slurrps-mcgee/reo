@@ -148,7 +148,9 @@ bool openControllers() {
 
 void capture() {
     const bool active = IsWindowFocused();
-    const bool sdl = openControllers();
+    // Keyboard only (REO_LINUX_INPUT_DEVICE=keyboard, scripted runtime checks): controllers are
+    // never opened, so one plugged in cannot reach the game.
+    const bool sdl = config().device != -2 && openControllers();
     {
         static int lastCount = -1, lastActive = -1;
         int count = 0;
@@ -288,6 +290,11 @@ void waitForPoll(std::chrono::steady_clock::time_point not_before,
 
 // Applied to the controllers by capture() on the window thread.
 void rumble(uint32_t value) { motors.store(value, std::memory_order_relaxed); }
+
+bool windowFocused() {
+    std::lock_guard lock(mutex);
+    return focused;
+}
 
 DualShock2State read(int port, bool includeKeyboard) {
     std::lock_guard lock(mutex);

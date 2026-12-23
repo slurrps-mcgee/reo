@@ -204,6 +204,13 @@ as a panel over the pause menu. The settings:
 - **Controls**: Control layout, Sprint (L3).
 - **HUD (experimental)**: Virus gauge always on, Health, Weapon and ammo (see below).
 - **Partners**: Partner chatter, Normal, Less or Off (see below).
+- **Photo**: Photo mode (File #1, with the Third or First person camera). A starts it: the PAUSE
+  screen goes away while the game stays paused, the left stick moves the camera along the view,
+  the right stick looks (Invert vertical look applies), LB and RB go down and up, within 6 m of
+  the character and in front of walls. A saves the picture as shown, with the picture options and
+  screen overlay but without the hint, FPS counter or HUD, as `photo-YYYYMMDD-HHMMSS.png` in the
+  data folder's `photos` folder (Game options > Photo mode > Open folder); B returns to the page
+  (`runtime/input/photo_mode.h`).
 
 Up/Down choose, Left/Right change, A toggles, B or RB closes; when the rows do not fit, the panel
 scrolls and its title says so. Changes apply at

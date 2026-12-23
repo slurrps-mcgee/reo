@@ -70,6 +70,7 @@ public partial class MainWindow : Window {
         UpdateScreenFitHint();
         Fullscreen.IsChecked = settings.Fullscreen;
         SkipIntro.IsChecked = settings.SkipIntro;
+        PauseOnFocusLoss.IsChecked = settings.PauseOnFocusLoss;
         AutoAim.IsChecked = settings.ModernCamera.AutoAim;
         InitializeGameplayOptions();
         PerformanceOverlay.IsChecked = settings.PerformanceOverlay;
@@ -240,6 +241,7 @@ public partial class MainWindow : Window {
         UpdateScreenFitHint();
         settings.Fullscreen = Fullscreen.IsChecked == true;
         settings.SkipIntro = SkipIntro.IsChecked == true;
+        settings.PauseOnFocusLoss = PauseOnFocusLoss.IsChecked == true;
         settings.ModernCamera.AutoAim = AutoAim.IsChecked == true;
         settings.HudVirus = HudVirus.IsChecked == true;
         settings.HudHealth = HudHealth.IsChecked == true;
@@ -293,6 +295,7 @@ public partial class MainWindow : Window {
             UpdateInputUi();
         bool running = game.Running;
         PollCaptureHotkey(running);
+        PollGamepadNavigation(running);
         if (currentPage == "Graphics") RefreshGraphicsPreviewActivity();
         if (running != previousRunning)
             RefreshBackgroundVideos();
@@ -477,6 +480,7 @@ public partial class MainWindow : Window {
             Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
     }
     void OpenSaves(object? sender, RoutedEventArgs e) => OpenFolder(settings.CardFolder(root));
+    void OpenPhotos(object? sender, RoutedEventArgs e) => OpenFolder(LiveSettings.PhotoFolder);
     void OpenLogs(object? sender, RoutedEventArgs e) => OpenFolder(
         CurrentLogPath.Length > 0 ? Path.GetDirectoryName(CurrentLogPath)!
                                   : game.Logs ?? Path.Combine(Settings.Home, "sessions"));

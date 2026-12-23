@@ -157,26 +157,36 @@ gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Var
 | `REO_CONTROL_LAYOUT=modern` | Modern control layout |
 | `REO_PAD_SCRIPT="31.0:START:0.3,32.2:DOWN:0.2"` | Press buttons: `seconds:BUTTON:hold seconds`, comma separated; `LUP`/`LDOWN`/`LLEFT`/`LRIGHT` push the left stick fully, `RUP`/`RDOWN`/`RLEFT`/`RRIGHT` the right stick half way |
 | `REO_PAD_SCRIPT_AS_CONTROLLER=1` | Send the script through the control layout as a controller |
+| `REO_CHECK_CONTROLLERS=1` | Let controllers plugged into the machine reach the game (ignored by default) |
+| `REO_CHECK_FPS_COUNTER=1` | Show the FPS counter and its frame-time graph (`[PERFORMANCE-OVERLAY]` lines in the log) |
+| `REO_CHECK_PAUSE_ON_FOCUS_LOSS=1` | Game options > Pause when the window loses focus (`[FOCUS-PAUSE]` lines in the log) |
 | `REO_CHECK_HUD=1`, `REO_CHECK_CHATTER=normal\|less\|off` | Turn on the HUD or set partner chatter |
 | `REO_CHECK_OVERLAY=scanlines\|crt\|curved-crt\|lcd`, `REO_CHECK_OVERLAY_STRENGTH=10..100` | Screen overlay (Graphics > Picture) |
 | `REO_CHECK_CONTRAST=50..150`, `REO_CHECK_SATURATION=0..200` | Contrast and saturation in percent |
 | `REO_CHECK_QUIT_GAME=1` | Instead of gameplay: choose QUIT GAME on the main menu; passes when the game closes by itself with exit code 0 |
 
-Useful scripts (File #1, gameplay starts at about 24.5 s):
+Useful scripts (File #1, gameplay starts at about 24.5 s; with `REO_GPU_SHOT_EVERY_SECONDS`
+it starts about 20 s later, at about 44.6 s: check the first `[TEST-ROOM-SOAK] t=` line):
 
 - Equip Kevin's .45 Auto (Original layout):
   `31.0:START:0.3,32.2:DOWN:0.2,33.0:DOWN:0.2,34.0:CROSS:0.15,35.0:CROSS:0.15,36.2:START:0.2`.
   With the Modern layout as a controller, use `TRIANGLE` for the first `START`.
 - Open the in-game panel: `31.0:SELECT:0.2,33.0:R1:0.2`.
+- Photo mode (with `REO_CHECK_CAMERA=third`, `REO_PAD_SCRIPT_AS_CONTROLLER=1` and
+  `REO_GPU_SHOT_EVERY_SECONDS=1`, so gameplay starts at about 44.6 s): `49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,`
+  `53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15` opens PAUSE,
+  the panel, goes up to Photo mode, turns, moves, takes a photo and goes back. Look for
+  `[PHOTO-MODE] started`, `saved photo-...png` and `left` in the log, the PNG in
+  `data/photos`, and the screenshots.
 - Stress input: generate a long random script (several buttons at once every 40 to 100 ms)
   and check the game is still running at the end.
 
 The test route presses buttons by itself when no input is given; stray aims and shots in the log
 can come from it.
-A controller plugged into the machine can stop the route at the title screen
-(`input retry limit` in the log, state `020202`). Hide it for the run, for example
-`SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00` for an Xbox Elite 2 (vendor/product ids from
-`/proc/bus/input/devices`).
+Controllers plugged into the machine are ignored during a check (the launcher passes
+`REO_LINUX_INPUT_DEVICE=keyboard`; Windows checks select the keyboard), because a held button or a
+drifting stick stops the route at the title screen (`input retry limit` in the log, state
+`020202`). Set `REO_CHECK_CONTROLLERS=1` to play a check with a controller.
 
 ### Recording a played session
 
