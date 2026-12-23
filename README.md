@@ -23,33 +23,34 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 
 # What's new
 
-| Feature | Where | Games |
-| --- | --- | --- |
-| [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera | File #1, File #2 |
-| [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera | File #1, File #2 |
-| [Modern and Hybrid control layouts](#modern-and-hybrid-controls-file-1), sprint toggle or hold | Controls > Control layout | File #1 |
-| [Button guide](#modern-and-hybrid-controls-file-1): every button and each character's special action, for Original, Modern or Hybrid | Controls > Button map | File #1, File #2 |
-| [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-and-hybrid-controls-file-1) | Game options > Aiming | File #1 |
-| [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) | File #1 |
-| [Photo mode](#photo-mode-file-1): a free camera while paused, photos saved as PNG | PAUSE > MODERN SETTINGS > Photo mode | File #1 |
-| [Pause when the window loses focus](#game-options-page) | Game options > Single play | File #1 |
-| [HUD](#hud-file-1-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
-| [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
-| [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
-| [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
-| [Picture options and screen overlays](#picture-options-and-screen-overlays): contrast, saturation, Scanlines, CRT, Curved CRT, LCD grid | Graphics > Picture | File #1, File #2 |
-| [FPS counter with a frame-time graph](#fps-counter-and-frame-time-graph), now on Linux too | Graphics > More options | File #1, File #2 |
-| [QUIT GAME](#quit-game-file-1) on the main menu | Main menu | File #1 |
-| [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
-| [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page | File #1 |
-| [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher | File #1 |
-| Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar | File #1, File #2 |
-| [Controller navigation in the launcher](#controller-navigation-in-the-launcher): D-pad, A, B, LB and RB | Everywhere in the launcher | |
-| Patch notes window: what changed in each version | Launcher sidebar | |
-| [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates | |
-| Sharper game case artwork on screens above 1080p | Play | File #1, File #2 |
-| [Manual releases](#manual-releases) | GitHub Actions | |
-| [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | | File #1, File #2 |
+| Feature | Where |
+| --- | --- |
+| [Camera modes](#choose-your-camera): Fixed, Third person, First person | Controls > Camera |
+| [Follow camera, smooth aiming, crosshair, FOV](#choose-your-camera) | Controls > Camera |
+| [Modern and Hybrid control layouts](#modern-and-hybrid-controls), sprint toggle or hold | Controls > Control layout |
+| [The control layout follows the camera](#modern-and-hybrid-controls): Third and First person play Modern, Fixed offers Original or Hybrid | Controls > Control layout, PAUSE > MODERN SETTINGS |
+| [Button guide](#modern-and-hybrid-controls): every button and each character's special action, for Original, Modern or Hybrid | Controls > Button map |
+| [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-and-hybrid-controls) | Game options > Aiming |
+| [In-game settings panel](#in-game-settings) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) |
+| [Photo mode](#photo-mode): a free camera while paused, photos saved as PNG | PAUSE > MODERN SETTINGS > Photo mode |
+| [Pause when the window loses focus](#game-options-page) | Game options > Single play |
+| [HUD](#hud-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD |
+| [Partner chatter](#quieter-partners): Normal, Less, Off | Game options > Partners |
+| [Game options page](#game-options-page), Start at the main menu | Game options |
+| [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics |
+| [Picture options and screen overlays](#picture-options-and-screen-overlays): contrast, saturation, Scanlines, CRT, Curved CRT, LCD grid | Graphics > Picture |
+| [FPS counter with a frame-time graph](#fps-counter-and-frame-time-graph), now on Linux too, counting new pictures (the 30 FPS cap reads 30) | Graphics > More options |
+| [QUIT GAME](#quit-game) on the main menu | Main menu |
+| [Native Linux build](#native-linux-build) with SDL controllers, mouse look and Rebuild game | Play, Game files |
+| [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page |
+| [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher |
+| Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar |
+| [Controller navigation in the launcher](#controller-navigation-in-the-launcher): D-pad, A, B, LB and RB | Everywhere in the launcher |
+| Patch notes window: what changed in each version | Launcher sidebar |
+| [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates |
+| Sharper game case artwork on screens above 1080p | Play |
+| [Manual releases](#manual-releases) | GitHub Actions |
+| [Online and quality-of-life improvements](#online-and-quality-of-life-improvements-from-igorgumreo) | |
 
 How each of these was built, PR by PR, is in
 [docs/development/CHANGES.md](docs/development/CHANGES.md). How the whole project works,
@@ -70,19 +71,21 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > - **Smooth**: aiming glides in and out over the shoulder, the camera glides back after a
 >   wall pushes it in, and first person no longer shakes with the walk.
 > - **Crosshair** at the screen centre with the modern camera (can be turned off); the gun points
->   at it between the game's aim poses (File #1), and the aim no longer stutters near walls.
+>   at it between the game's aim poses, and the aim no longer stutters near walls.
 > - **Ceiling and floor**: the camera stops at 40° up and down while aiming, and before it looks
 >   into the body in first person.
 > - **Settings**: distance, height, shoulder side and offset, field of view and aiming field
 >   of view, camera follows, move while aiming, mouse and stick speed, invert.
 > - **First-person aiming** puts the hands and gun in the lower right, keeps the middle of the
 >   screen clear, and the hands raise and lower with the camera.
-> - **Switching**: **L3**, or holding **R3** with the Modern layout, switches third and first
->   person. In File #1 the in-game settings (below) switch between all three during play.
+> - **Switching**: holding **R3** (or **Z** on the keyboard) switches third and first person;
+>   the in-game settings (below) switch between all three during play.
+> - **Controls**: the Third and First person cameras play with the Modern layout, the Fixed camera
+>   with Original or Hybrid; choosing a camera selects its layout ([below](#modern-and-hybrid-controls)).
 >
 > Details: [docs/MODERN_CAMERA.md](docs/MODERN_CAMERA.md).
 
-## Modern and Hybrid controls (File #1)
+## Modern and Hybrid controls
 
 > **Controls > Control layout > Modern** gives controllers a modern shooter layout, in the
 > style of the Resident Evil 2 remake. Every original action has its own Modern input:
@@ -101,24 +104,29 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > | Start / Back | Map / options (hold: ad-lib) |
 >
 > **Controls > Button map** explains every button for the chosen layout, Original, Modern or
-> Hybrid, and switches when you change it. Modern applies with the Third and First person camera
-> while you control the character; menus and cutscenes use the original buttons.
+> Hybrid, and switches when you change it.
 >
-> **Hybrid** brings these buttons to the **Fixed camera**, without tank controls: the left stick
+> **The camera decides the layout.** Choosing the Third or First person camera selects Modern,
+> the only layout they offer, while you control the character; menus and cutscenes use the
+> original buttons. The **Fixed camera** offers **Original** or **Hybrid**, and choosing it brings
+> back whichever you used with it last. This works the same in the launcher and on the in-game
+> MODERN SETTINGS page.
+>
+> **Hybrid** brings Modern's buttons to the Fixed camera, without tank controls: the left stick
 > and the D-pad move the character toward the direction you push on screen (as in the PC version
 > of the Resident Evil remake), it keeps walking the same way through a camera cut until you let
-> go or push another way, the right stick makes the calls and R3 is the Wait call. With the Third
-> and First person camera Hybrid is the Modern layout.
+> go or push another way, the right stick makes the calls and R3 is the Wait call.
 > Details: [docs/CONTROL_LAYOUT.md](docs/CONTROL_LAYOUT.md).
 
-## In-game settings (File #1)
+## In-game settings
 
 > Press **Back** (Select) for the game's PAUSE screen and choose **MODERN SETTINGS** (or press
 > **RB**): a page in the game's own window and font changes the camera (Fixed, Third or First person, and its settings), Auto aim, the
 > control layout, sprint, the HUD and partner chatter while you play. Changes apply at once,
-> and the launcher keeps them when the game exits.
+> and the launcher keeps them when the game exits. Switching the camera there switches the
+> control layout with it: Modern for Third and First person, Original or Hybrid for Fixed.
 
-## Photo mode (File #1)
+## Photo mode
 
 > On the same page, **Photo mode** (with the Third or First person camera) hides the PAUSE
 > screen and lets you move the camera while the game stays paused: the **left stick** moves,
@@ -127,13 +135,13 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > screen overlay, but without the hint, FPS counter or HUD, as a PNG; **B** goes back. The
 > photos are in your data folder's `photos` folder: **Game options > Photo mode > Open folder**.
 
-## HUD (File #1, experimental)
+## HUD (experimental)
 
 > **Game options > HUD** adds a lower-right HUD, in the style of the Code: Veronica X enhanced
 > port, with three separate toggles: the virus gauge always on, health as a ring coloured by
 > condition, and the equipped weapon with its loaded and carried rounds.
 
-## Quieter partners (File #1)
+## Quieter partners
 
 > **Game options > Partners > Partner chatter**: Normal, Less (at most one ad-lib from each
 > computer-controlled partner every 20 seconds) or Off. Your own lines, scripted dialogue
@@ -143,9 +151,10 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 
 > A **Game options** page below Audio gathers the gameplay settings: **Start at the main
 > menu** (off by default, so the logos, intro movie and title screen play), **Pause when the
-> window loses focus** (File #1, off by default: switching to another window during single
+> window loses focus** (off by default: switching to another window during single
 > play opens the PAUSE screen; online games keep running), the photos folder, Auto aim, the
-> HUD, partner chatter, and a note on the in-game settings.
+> HUD and partner chatter. The note at the bottom says where these settings are in game: the
+> MODERN SETTINGS page on the PAUSE screen.
 
 ## HD texture packs and 4K output
 
@@ -190,7 +199,9 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 
 > **Graphics > More options > FPS counter** shows the frame rate in the upper right and, under
 > it, the last 120 frames as bars: green for smooth 60 fps frames, yellow up to a 30 fps frame,
-> red for longer hitches, with guides at 16.7 and 33.3 ms. It now works on Linux too.
+> red for longer hitches, with guides at 16.7 and 33.3 ms. It now works on Linux too. It counts
+> the new pictures shown, not the screen's refreshes: with the 30 FPS cap, or while a busy scene
+> holds 30, it reads 30 (a frame the camera warp redraws counts as new).
 
 ## Controller navigation in the launcher
 
@@ -199,13 +210,13 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > list or dialog or goes back to Play, and **LB** / **RB** change section. Sliders change with
 > left and right. The controller goes back to the game while it runs.
 
-## QUIT GAME (File #1)
+## QUIT GAME
 
 > The main menu has a sixth row, **QUIT GAME**, under OPTIONS. It closes the game the same
 > way as closing its window. It uses the place of the PS2's HDD INSTALL row and is drawn in
 > the menu's own lettering, so it fades, slides in and lights up like the other rows.
 
-## Native Linux build (File #1)
+## Native Linux build
 
 > Build and play File #1 natively on Linux x86-64, with the same Vulkan renderer as on
 > Windows (X11, or XWayland on Wayland desktops). Download the Linux zip from the Releases

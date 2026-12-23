@@ -38,7 +38,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - Quick shot: RT alone fires as soon as the weapon is raised.
 - Controls guide: Controls > Button map explains what each button does, how to do every move and each character's special action, for the layout you chose.
 - The Modern layout also works with the keyboard; keys keep their bindings. Title screens and menus keep the original buttons.
-- Controls respond a frame sooner on Linux (about 32 ms instead of 48 ms at 60 fps).
+- Controls respond a frame sooner on Linux: a press reaches the screen about 16 ms sooner at 60 fps. Windows now reads the controller just as each game update starts too.
 - Linux controllers go through SDL2, so more pads work (for example newer Xbox Elite Series 2 firmware), with rumble.
 
 ### Camera
@@ -52,16 +52,18 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - The camera stops at 40° up and down while aiming (50° up and 45° down in first person), so it no longer looks into your character; it eases back when an aim starts past the limit.
 - The crosshair stays at the exact centre of the screen and never shows with the Fixed camera.
 - Auto aim (Game options, on by default): LT aims at the targeted enemy and the camera turns onto it; LB switches to the next enemy.
-- The Fixed camera plays with the Original or the Hybrid layout; Modern needs the Third or First person camera.
+- The camera decides the control layout, in the launcher and on the in-game MODERN SETTINGS page: choosing Third or First person selects Modern, the only layout they offer, and choosing Fixed offers Original or Hybrid and brings back the one you used with it last. A saved Modern with the Fixed camera becomes Hybrid.
 
 ### Graphics
 
-- HD texture packs (new Texture packs page, File #1): load PCSX2-format packs from a .zip or a folder, and choose and order them per game.
+- HD texture packs (new Texture packs page): load PCSX2-format packs from a .zip or a folder, and choose and order them per game.
 - 4K output: Bicubic and Lanczos scaling, a Sharpening choice and PS2 dithering Off. The 4x internal resolution is the 1440p / 4K choice.
 - Picture options: Contrast and Saturation next to Brightness and Gamma, and screen overlays (Scanlines, CRT, Curved CRT, LCD grid) with a strength slider.
 - On, Off and Adaptive vertical sync.
 - 60 fps: busy scenes no longer stutter. When the game cannot keep 60, it holds a steady 30 for a few seconds instead of alternating every few frames.
 - The FPS counter (Graphics > More options) now has a frame-time graph under it: the last 120 frames as bars, green when smooth, yellow and red for slow frames.
+- The FPS counter counts the new pictures shown instead of the screen's refreshes, so the 30 FPS cap reads 30 (it read 60), and a busy scene holding 30 shows as 30.
+- The 30 FPS cap is the original game again on Windows: each frame is shown as drawn, without the modern camera's smoothed in-between frames. 60 and above keep them.
 
 ### Game options and HUD
 
@@ -69,9 +71,10 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - HUD (experimental): the virus gauge, health as a ring coloured by condition, and the equipped weapon with its rounds, each a separate toggle.
 - Partner chatter: Normal, Less or Off in single play.
 - In-game settings on the PAUSE screen (MODERN SETTINGS, or RB), in the game's own menu style: camera, controls, HUD and partner chatter, applied at once and kept when the game exits.
-- QUIT GAME on the File #1 main menu, in place of the PS2's HDD INSTALL row.
-- Photo mode (File #1): PAUSE > MODERN SETTINGS > Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, with your picture options and screen overlay, as a PNG in the photos folder (Game options > Photo mode > Open folder); B goes back.
-- Pause when the window loses focus (Game options, File #1, off by default): switching to another window during single play opens the PAUSE screen. Online games keep running.
+- QUIT GAME on the main menu, in place of the PS2's HDD INSTALL row.
+- Photo mode: PAUSE > MODERN SETTINGS > Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, with your picture options and screen overlay, as a PNG in the photos folder (Game options > Photo mode > Open folder); B goes back.
+- Photos are saved in the colours shown on screen; they came out blue (red and blue were swapped).
+- Pause when the window loses focus (Game options, off by default): switching to another window during single play opens the PAUSE screen. Online games keep running.
 
 ### Online
 

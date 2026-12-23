@@ -37,9 +37,9 @@ public partial class MainWindow {
         string mode = SelectedCameraMode();
         bool enabled = mode != ModernCameraOptions.Fixed;
         ModernCameraModeHint.Text = mode switch {
-            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character. R3 (X) puts it behind the character; L3 (Z), or holding R3 with the Modern control layout, switches to first person.",
-            ModernCameraOptions.FirstPerson => "Experimental: view from the character's eyes. Aiming can look rough while the game's arm and gun poses are being matched to the camera. While aiming, the hands and gun sit in the lower right. L3 (Z), or holding R3 with the Modern control layout, switches to third person.",
-            _ => "The game's original fixed camera angles. It plays with the Original controls, or with the Hybrid control layout: Modern's buttons, moving toward the direction you push on screen instead of tank turns. In game, PAUSE (Back) > MODERN SETTINGS switches camera without leaving play (File #1)."
+            ModernCameraOptions.ThirdPerson => "Over-the-shoulder camera that follows the character, played with the Modern control layout. R3 (X) puts it behind the character; holding R3, or Z on the keyboard, switches to first person.",
+            ModernCameraOptions.FirstPerson => "Experimental: view from the character's eyes, played with the Modern control layout. Aiming can look rough while the game's arm and gun poses are being matched to the camera. While aiming, the hands and gun sit in the lower right. Holding R3, or Z on the keyboard, switches to third person.",
+            _ => "The game's original fixed camera angles, played with the Original controls or the Hybrid control layout (Modern's buttons, moving toward the direction you push on screen instead of tank turns): choose under Control layout. In game, PAUSE (Back) > MODERN SETTINGS switches camera without leaving play."
         };
         foreach (var control in new Avalonia.Controls.Control[] {
                      ModernCameraMouse, ModernCameraInvert, ModernCameraCrosshair, ModernCameraMouseSensitivity,
@@ -80,6 +80,7 @@ public partial class MainWindow {
             Follow = ModernCameraFollow.IsChecked == true,
             MoveWhileAiming = ModernCameraMoveAiming.IsChecked == true
         }.Clamped();
+        ShowControlLayoutForCamera();  // the camera picks the layout: Modern, or the Fixed camera's choice
         SaveInputPreferences();
     }
 

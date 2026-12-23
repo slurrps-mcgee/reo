@@ -6,8 +6,26 @@ public partial class MainWindow {
 
     void InitializeControlLayout() {
         controlLayoutUpdating = true;
-        ControlLayoutPicker.SelectedIndex = Math.Max(0, Array.IndexOf(ControlLayout.Layouts, ControlLayout.Resolved(settings.ControlLayout)));
         SprintPicker.SelectedIndex = settings.SprintToggle ? 0 : 1;
+        controlLayoutUpdating = false;
+        ShowControlLayoutForCamera();
+    }
+
+    // The camera decides the layouts on offer (ControlLayout.Offered): Third and First person play
+    // Modern, so the picker shows it and cannot change; the Fixed camera offers Original and Hybrid.
+    // Called after the camera changes here or in game.
+    void ShowControlLayoutForCamera() {
+        ControlLayout.Sync(settings);
+        bool modernCamera = settings.ModernCamera.Enabled;
+        controlLayoutUpdating = true;
+        for (int i = 0; i < ControlLayout.Layouts.Length && i < ControlLayoutPicker.Items.Count; i++)
+            if (ControlLayoutPicker.Items[i] is ComboBoxItem item)
+                item.IsEnabled = ControlLayout.Offered(ControlLayout.Layouts[i], modernCamera);
+        ControlLayoutPicker.SelectedIndex = Array.IndexOf(ControlLayout.Layouts, settings.ControlLayout);
+        ControlLayoutPicker.IsEnabled = !modernCamera;
+        ControlLayoutCameraNote.Text = modernCamera
+            ? "The third and first person cameras play with the Modern layout. Choose the Fixed camera for Original or Hybrid."
+            : "The fixed camera plays with Original or Hybrid. Choosing the third or first person camera switches to Modern.";
         controlLayoutUpdating = false;
         UpdateControlLayoutHint();
     }
@@ -82,9 +100,11 @@ public partial class MainWindow {
 
     void ControlLayoutChanged(object? sender, SelectionChangedEventArgs e) {
         if (!initialized || controlLayoutUpdating) return;
-        settings.ControlLayout = SelectedControlLayout();
+        string chosen = SelectedControlLayout();
+        // Only the Fixed camera has a choice; anything not on offer goes back to what the camera plays.
+        if (!settings.ModernCamera.Enabled && ControlLayout.Offered(chosen, false)) settings.FixedCameraLayout = chosen;
         settings.SprintToggle = SprintPicker.SelectedIndex != 1;
-        UpdateControlLayoutHint();
+        ShowControlLayoutForCamera();
         SaveInputPreferences();
     }
 }

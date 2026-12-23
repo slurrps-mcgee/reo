@@ -67,6 +67,7 @@
 #include <cstdio>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <cstdlib>
 #include <algorithm>
 #include <chrono>
@@ -2681,13 +2682,13 @@ struct Pad2Layout {
     uint8_t right_x = 0x80, right_y = 0x80;  // right stick for the camera
 };
 // Live: the in-game Modern settings panel (runtime/input/modern_settings.h) can switch the
-// layout, the camera and the sprint mode during play. Modern needs the Third or First person
-// camera (the Fixed camera plays with the Original controls); Hybrid also works with the Fixed
-// camera, moving by screen direction.
+// layout, the camera and the sprint mode during play. The camera decides the layout: the Third
+// and First person cameras play Modern, the Fixed camera Original or Hybrid (Modern's buttons,
+// moving by screen direction).
 reo::modern_layout::Options pad2LayoutOptions() {
     const auto live = reo::modern_settings::get();
     reo::modern_layout::Options o;
-    o.enabled = reo::modern_settings::modern_active(live);  // Original with Modern and the Fixed camera
+    o.enabled = reo::modern_settings::modern_active(live);  // Modern camera: Modern; Fixed: Hybrid or Original
     o.hybrid = reo::modern_settings::hybrid_fixed(live);
     o.sprint_hold = live.sprint_hold;
     return o;
@@ -2859,10 +2860,48 @@ Pad2Layout pad2ApplyLayout(const reo::DualShock2State& controller, reo::DualShoc
     reo_pad_tap::game_aim.store(result.game_aim, std::memory_order_relaxed);
     return out;
 }
+#if defined(_WIN32)
+// The game's total vblank counter (as reo_bootstrap.cpp's reo_game_rate::vblanks_at): it counts
+// up at each vblank, which is when the game's next update starts.
+#if defined(REO_GAME_FILE2)
+constexpr uint32_t kPad2GameVblanks = 0x34d0c8;
+#else
+constexpr uint32_t kPad2GameVblanks = 0x294170;
+#endif
+// Windows reads XInput on this thread. Instead of a free-running 16 ms sleep, whose phase made a
+// press wait about 8 ms on average for the read and then for the next update, the pass waits for
+// the game's next vblank (polled every millisecond from 13 ms after the last pass), so the pad is
+// read just as the update that uses it starts, as Linux does after its window thread's poll.
+// Passes stay 13-20 ms apart: the Modern layout counts its taps and holds in passes of about
+// 16 ms. Without the counter (before the game runs) it is the 16 ms sleep.
+void pad2WaitForVblank(std::chrono::steady_clock::time_point pass) {
+    using clock = std::chrono::steady_clock;
+    const auto read = []() -> std::optional<uint32_t> {
+        std::lock_guard<std::mutex> l(g_pad2.m);
+        if (!g_pad2.rdram) return std::nullopt;
+        const uint32_t at = kPad2GameVblanks & ps2RamBackingMask();
+        if (at + 4 > ps2RamBackingBytes) return std::nullopt;
+        uint32_t value;
+        reo_source_instrumentation::copyBytesForBank(g_pad2.rdram, &value, g_pad2.rdram + at, 4);
+        return value;
+    };
+    const auto notBefore = pass + std::chrono::milliseconds(13), limit = pass + std::chrono::milliseconds(20);
+    const auto start = read();
+    if (!start) {
+        std::this_thread::sleep_until(pass + std::chrono::milliseconds(16));
+        return;
+    }
+    std::this_thread::sleep_until(notBefore);
+    for (auto seen = read(); clock::now() < limit; seen = read()) {
+        if (seen && *seen != *start) return;  // a vblank since the last pass: the update starts now
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+#endif
 void pad2FeederLoop() {
     try {
         uint32_t frame = 0;
-#if defined(__linux__) && !defined(__APPLE__)
+#if (defined(__linux__) && !defined(__APPLE__)) || defined(_WIN32)
         auto pass = std::chrono::steady_clock::now();
 #endif
         while (!g_pad2.stop.load()) {
@@ -2873,6 +2912,9 @@ void pad2FeederLoop() {
             // Modern layout counts its taps and holds in passes of about 16 ms.
             reo::linux_input::waitForPoll(pass + std::chrono::milliseconds(13),
                                           pass + std::chrono::milliseconds(20));
+            pass = std::chrono::steady_clock::now();
+#elif defined(_WIN32)
+            pad2WaitForVblank(pass);
             pass = std::chrono::steady_clock::now();
 #else
             std::this_thread::sleep_for(std::chrono::milliseconds(16));

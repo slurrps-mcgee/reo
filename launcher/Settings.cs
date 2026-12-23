@@ -132,9 +132,12 @@ public sealed partial class Settings {
     public PadProfile PlayStation { get; set; } = new();
     public PadProfile Xbox { get; set; } = new();
     public Dictionary<string, int> Keyboard { get; set; } = InputMapping.KeyboardDefaults();
-    // Controls > Control layout (ControlLayout.cs): "original" or "modern"; Modern's L3 sprint
+    // Controls > Control layout (ControlLayout.cs): the layout the camera plays ("original",
+    // "modern" or "hybrid"; ControlLayout.Sync keeps it in step with the camera), and the Fixed
+    // camera's own choice, "original" or "hybrid" (null: from ControlLayout). Modern's L3 sprint
     // toggles on a click (or runs only while held).
     public string ControlLayout { get; set; } = Outbreak.Launcher.ControlLayout.Original;
+    public string? FixedCameraLayout { get; set; }
     public bool SprintToggle { get; set; } = true;
     // Game options > HUD (File #1, drawn over the picture during play; runtime/hud/hud.h): the
     // virus gauge always shown, health and the equipped weapon with its ammo in the lower right.

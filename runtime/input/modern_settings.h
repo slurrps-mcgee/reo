@@ -1,5 +1,5 @@
 #pragma once
-// Modern settings, live in game (File #1): the launcher's controller, camera, HUD and partner
+// Modern settings, live in game: the launcher's controller, camera, HUD and partner
 // choices (Controls > Control layout, Controls > Camera, Game options > Aiming, HUD, Partners),
 // changeable on the game's PAUSE screen (Back / Select): its MODERN SETTINGS row
 // (recomp/overrides/reo_pause_modern_settings.cpp, request_open()) or RB opens the panel, which
@@ -12,7 +12,10 @@
 // REO_MODERN_SETTINGS (from the launcher) and the saved file use the same text:
 //   camera=1,view=third,distance=170,shoulder=45,side=right,height=155,fov=50,aim_fov=40,
 //   follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,
-//   layout=modern|hybrid|original,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal
+//   layout=modern|hybrid|original,fixed_layout=original|hybrid,sprint=toggle,hud_virus=0,
+//   hud_health=0,hud_weapon=0,chatter=normal
+// The camera decides the control layout: Third and First person play Modern, the Fixed camera
+// Original or Hybrid (fixed_layout, the last choice made for it). layout= is the one playing.
 // The panel is drawn by the present shader (tools/parallel_gs_backend/present_menu.glsl) from
 // overlay_words(): a header and a text grid, four characters a word. Its last row starts photo
 // mode (photo_mode.h), which keeps the controller until B returns to the panel.
@@ -40,8 +43,9 @@ struct Values {
     bool follow = true, move_aiming = true, crosshair = true, invert_y = false;
     int stick = 100, mouse = 100;
     bool auto_aim = true;
-    bool modern = false;       // Modern or Hybrid control layout (Modern's buttons)
-    bool hybrid = false;       // Hybrid: Modern also with the Fixed camera, moving by screen direction
+    // The Fixed camera's layout: Hybrid (Modern's buttons, moving by screen direction) or Original.
+    // The Third and First person cameras always play Modern (modern_active).
+    bool fixed_hybrid = false;
     bool sprint_hold = false;  // Modern sprint: hold L3 (else click to toggle)
     // HUD (runtime/hud/hud.h): the virus gauge always on, health and the weapon with its ammo
     // in the lower right.
@@ -49,7 +53,13 @@ struct Values {
     int chatter = 0;           // AI partners' ad-lib lines: 0 normal, 1 less, 2 off
 };
 inline const char* chatter_name(int c) { return c == 2 ? "off" : c == 1 ? "less" : "normal"; }
-inline const char* layout_name(const Values& v) { return !v.modern ? "original" : v.hybrid ? "hybrid" : "modern"; }
+inline const char* layout_name(const Values& v) { return v.camera ? "modern" : v.fixed_hybrid ? "hybrid" : "original"; }
+// layout= (or REO_CONTROL_LAYOUT): Original and Hybrid are the Fixed camera's choices; Modern is
+// the modern camera's own layout and leaves the Fixed camera's choice as it was.
+inline void set_layout(Values& v, const std::string& name) {
+    if (name == "hybrid") v.fixed_hybrid = true;
+    else if (name == "original") v.fixed_hybrid = false;
+}
 
 inline Values clamped(Values v) {
     v.distance = std::clamp(v.distance, 60, 600);
@@ -92,7 +102,8 @@ inline Values parse(const char* text, Values v = {}) {
         else if (key == "stick") v.stick = n;
         else if (key == "mouse") v.mouse = n;
         else if (key == "auto_aim") v.auto_aim = on;
-        else if (key == "layout") { v.modern = value == "modern" || value == "hybrid"; v.hybrid = value == "hybrid"; }
+        else if (key == "layout") set_layout(v, value);
+        else if (key == "fixed_layout") v.fixed_hybrid = value == "hybrid";
         else if (key == "sprint") v.sprint_hold = value == "hold";
         else if (key == "hud_virus") v.hud_virus = on;
         else if (key == "hud_health") v.hud_health = on;
@@ -106,11 +117,12 @@ inline std::string format(const Values& v) {
     char text[480];
     std::snprintf(text, sizeof text,
                   "camera=%d,view=%s,distance=%d,shoulder=%d,side=%s,height=%d,fov=%d,aim_fov=%d,follow=%d,"
-                  "move_aiming=%d,crosshair=%d,invert_y=%d,stick=%d,mouse=%d,auto_aim=%d,layout=%s,sprint=%s,"
+                  "move_aiming=%d,crosshair=%d,invert_y=%d,stick=%d,mouse=%d,auto_aim=%d,layout=%s,fixed_layout=%s,sprint=%s,"
                   "hud_virus=%d,hud_health=%d,hud_weapon=%d,chatter=%s",
                   int(v.camera), v.first_person ? "first" : "third", v.distance, v.shoulder, v.left ? "left" : "right",
                   v.height, v.fov, v.aim_fov, int(v.follow), int(v.move_aiming), int(v.crosshair), int(v.invert_y),
-                  v.stick, v.mouse, int(v.auto_aim), layout_name(v), v.sprint_hold ? "hold" : "toggle",
+                  v.stick, v.mouse, int(v.auto_aim), layout_name(v), v.fixed_hybrid ? "hybrid" : "original",
+                  v.sprint_hold ? "hold" : "toggle",
                   int(v.hud_virus), int(v.hud_health), int(v.hud_weapon), chatter_name(v.chatter));
     return text;
 }
@@ -130,10 +142,7 @@ inline Values& stored() {
             initial.camera = mod && !std::strcmp(mod, "tps") && !(view && !std::strcmp(view, "fixed"));
             initial.first_person = view && !std::strcmp(view, "first");
         }
-        if (const char* layout = std::getenv("REO_CONTROL_LAYOUT")) {
-            initial.hybrid = !std::strcmp(layout, "hybrid");
-            initial.modern = initial.hybrid || !std::strcmp(layout, "modern");
-        }
+        if (const char* layout = std::getenv("REO_CONTROL_LAYOUT")) set_layout(initial, layout);
         if (const char* sprint = std::getenv("REO_SPRINT")) initial.sprint_hold = !std::strcmp(sprint, "hold");
         return initial;
     }();
@@ -149,14 +158,14 @@ inline bool camera_installed() {
 // REO_CAMERA_TPS and the layout's environment).
 inline std::atomic<std::uint32_t> generation{0};
 inline Values get() { std::lock_guard lock(value_mutex()); return stored(); }
-// Modern's buttons apply with the Third or First person camera, and Hybrid's also with the Fixed
-// camera. Modern with the Fixed camera plays with the Original controls; the choice is kept, so
-// switching back to a modern camera brings Modern back.
-inline bool modern_active(const Values& v) { return v.modern && (v.camera || v.hybrid); }
+// Modern's buttons: always with the Third or First person camera (Modern), and with the Fixed
+// camera when Hybrid is its choice. Switching camera switches layout: back to Fixed brings back
+// its own choice.
+inline bool modern_active(const Values& v) { return v.camera || v.fixed_hybrid; }
 // Hybrid with the Fixed camera (runtime/input/modern_layout.h Options::hybrid,
 // recomp/overrides/reo_hybrid_movement.cpp): the D-pad moves like the left stick, the right stick
 // makes the calls, and the direction held through a camera cut stays until the stick turns away.
-inline bool hybrid_fixed(const Values& v) { return v.modern && v.hybrid && !v.camera; }
+inline bool hybrid_fixed(const Values& v) { return !v.camera && v.fixed_hybrid; }
 inline void save(const Values& v) {
     const std::string text = format(v) + "\n";
     auto write = [&text](FILE* f) {
@@ -294,7 +303,7 @@ inline std::string value_text(const Values& v, unsigned row) {
         case 11: std::snprintf(t, sizeof t, "%d%%", v.mouse); return t;
         case 12: return v.auto_aim ? "On" : "Off";
         case 13: return v.move_aiming ? "On" : "Off";
-        case 14: return !v.modern ? "Original" : v.hybrid ? "Hybrid" : v.camera ? "Modern" : "Modern (third/first)";
+        case 14: return v.camera ? "Modern" : v.fixed_hybrid ? "Hybrid" : "Original";
         case 15: return v.sprint_hold ? "Hold" : "Click to toggle";
         case 16: return v.hud_virus ? "On" : "Off";
         case 17: return v.hud_health ? "On" : "Off";
@@ -320,7 +329,6 @@ inline const char* page_label(unsigned row) {
 inline std::string page_value(const Values& v, unsigned row) {
     switch (row) {
         case 0: return !v.camera ? "Fixed" : v.first_person ? "First person" : "Third person";
-        case 14: return !v.modern ? "Original" : v.hybrid ? "Hybrid" : "Modern";
         case 15: return v.sprint_hold ? "Hold" : "Toggle";
     }
     return value_text(v, row);
@@ -338,8 +346,8 @@ inline std::vector<PageLine> page_lines(const Values& v, unsigned selected_row) 
         if (rows[i].section) lines.push_back({PageLine::section, rows[i].section, {}, false});
         lines.push_back({PageLine::row, page_label(i), page_value(v, i), i == selected_row});
     }
-    if (camera_installed() && !v.camera && v.modern && !v.hybrid)
-        lines.push_back({PageLine::note, "Fixed camera uses Original", {}, false});
+    if (v.camera && selected_row == 14)  // the layout cannot change with a modern camera
+        lines.push_back({PageLine::note, "Third/First person use Modern", {}, false});
     return lines;
 }
 
@@ -367,12 +375,9 @@ inline Values changed(Values v, unsigned row, int step) {
         case 11: v.mouse += 10 * d; break;
         case 12: v.auto_aim = !v.auto_aim; break;
         case 13: v.move_aiming = !v.move_aiming; break;
-        case 14: {  // Original -> Modern -> Hybrid
-            const int next = (((!v.modern ? 0 : v.hybrid ? 2 : 1) + d) % 3 + 3) % 3;
-            v.modern = next != 0;
-            v.hybrid = next == 2;
+        case 14:  // the Fixed camera's Original <-> Hybrid; a modern camera plays Modern
+            if (!v.camera) v.fixed_hybrid = !v.fixed_hybrid;
             break;
-        }
         case 15: v.sprint_hold = !v.sprint_hold; break;
         case 16: v.hud_virus = !v.hud_virus; break;
         case 17: v.hud_health = !v.hud_health; break;
@@ -470,7 +475,7 @@ inline void draw(const Panel& p, const Values& v) {
         body.push_back(line);
     }
     std::vector<std::string> footer;
-    if (camera_installed() && !v.camera && v.modern && !v.hybrid) footer.push_back(" Fixed camera uses the Original controls");
+    if (v.camera && p.row == 14) footer.push_back(" Third/First person use Modern controls");
     footer.push_back(" Up/Down choose  Left/Right change  B back");
     const unsigned room = max_rows - 1 - unsigned(footer.size());
     unsigned first = 0;

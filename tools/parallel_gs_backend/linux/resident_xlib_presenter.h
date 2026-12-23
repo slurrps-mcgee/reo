@@ -35,6 +35,7 @@ class ResidentXlibPresenter {
     // FPS counter (Graphics > FPS counter, REO_PERFORMANCE_OVERLAY) and its frame-time graph.
     reo::performance::Meter performance_;
     reo::performance::FrameTimes frameTimes_;
+    reo::performance::PictureCounter pictures_;  // what the FPS counter counts (pictures, not presents)
     Vulkan::Program* program_ = nullptr;
     std::unique_ptr<ResidentSmaa> smaa_;
     // The shared final-pass shader declares the warp depth buffer; with warp off it is never read.
@@ -385,7 +386,9 @@ class ResidentXlibPresenter {
         const bool counter = reo::performance::enabled() && !reo::photo_mode::active();  // not in photos
         const auto nowNs = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
-        if (counter) frameTimes_.record(nowNs);
+        // A new picture: another display buffer than the last scanout (Linux has no camera warp).
+        const bool fresh = pictures_.observe(reo::performance::warp::scanout_fbp.load(std::memory_order_relaxed), false);
+        if (counter && fresh) frameTimes_.record(nowNs);
         const bool graph = bindMenu(*command, counter ? &frameTimes_ : nullptr);
         const uint32_t color = (colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f) << 8u) |
                                (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
@@ -399,7 +402,7 @@ class ResidentXlibPresenter {
         }();
         parameters.picture = picture;
         if (counter) {
-            const auto reading = performance_.sample(nowNs, submitted_,
+            const auto reading = performance_.sample(nowNs, pictures_.pictures(),
                 reo::performance::updates.load(std::memory_order_relaxed));
             parameters.fps = reading.fps | 0x80000000u;
             parameters.frameMs = reading.frameMs | (graph ? 0x80000000u : 0u);
@@ -476,6 +479,9 @@ class ResidentXlibPresenter {
                     device_.map_host_buffer(*capture, Vulkan::MEMORY_ACCESS_READ_BIT))) {
                 captured_.assign(bytes, bytes + size_t(width_) * height_ * 4);
                 device_.unmap_host_buffer(*capture, Vulkan::MEMORY_ACCESS_READ_BIT);
+                // Callers get RGBA; the surface may have given a BGRA swapchain.
+                if (image->get_create_info().format == VK_FORMAT_B8G8R8A8_UNORM)
+                    reo::photo_mode::bgra_to_rgba(captured_);
             }
             captureNext_ = false;
         }
@@ -489,8 +495,8 @@ class ResidentXlibPresenter {
     uint64_t submittedFrames() const {
         return submitted_;
     }
-    // The image of an earlier present, once captured; empty (asks the next present to copy its
-    // image) until then. Callers skip empty results.
+    // The image of an earlier present as RGBA, once captured; empty (asks the next present to copy
+    // its image) until then. Callers skip empty results.
     std::vector<uint8_t> diagnosticShaderOutput() {
         if (!captureUsage_) throw std::runtime_error("Linux swapchain does not allow diagnostic capture");
         if (!captured_.empty()) return std::exchange(captured_, {});

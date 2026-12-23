@@ -329,8 +329,26 @@ public:
         return reading_;
     }
 };
+// The FPS counter counts pictures, not presents: the presenter shows a frame at every display
+// refresh whatever the game does. A scanout of the display buffer already on screen (the game
+// holding a frame for two refreshes: the 30 FPS cap, a 30 Hz hold, a loading pause) is the same
+// picture again, unless the presentation warp redrew it from a newer camera. Meter and FrameTimes
+// are fed pictures, so the counter reads 30 when 30 different pictures a second are shown.
+class PictureCounter {
+    uint32_t lastFbp_ = 0xffffffffu;
+    uint64_t pictures_ = 0;
+public:
+    // fbp: this scanout's display buffer (warp::scanout_fbp); redrawn: a repeat drawn anew (warp).
+    bool observe(uint32_t fbp, bool redrawn) {
+        const bool fresh = fbp != lastFbp_ || redrawn;
+        lastFbp_ = fbp;
+        if (fresh) ++pictures_;
+        return fresh;
+    }
+    uint64_t pictures() const { return pictures_; }
+};
 // The FPS counter's graph (present_menu.glsl frameTimeGraph): the time between the last 120
-// presents (two seconds at 60 fps), in tenths of a millisecond (at most 6553.5 ms). pack()
+// pictures (two seconds at 60 fps), in tenths of a millisecond (at most 6553.5 ms). pack()
 // writes them oldest first, two to a word (low half first), after the overlay words of the
 // presenter's menu buffer. A sample not measured yet is 0 and draws no bar.
 class FrameTimes {

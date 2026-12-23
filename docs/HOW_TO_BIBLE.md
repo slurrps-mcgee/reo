@@ -170,7 +170,7 @@ a new control needs nothing extra as long as it is focusable and a tab stop.
 
 The game reads its settings from environment variables. When the player presses Play, `GameSession.cs` starts the compiled game with variables such as `REO_INTERNAL_RESOLUTION`, `REO_DISPLAY_ASPECT`, `REO_POST_AA` and `REO_MC0_ROOT` (memory card folder).
 
-Settings that can change during play travel both ways. `LiveSettings.cs` packs the camera, control and HUD choices into one line in `REO_MODERN_SETTINGS`, for example `camera=1,view=third,layout=modern,sprint=toggle,chatter=normal`, and gives the game a file path in `REO_LIVE_SETTINGS`. The in-game panel (`runtime/input/modern_settings.h`, PAUSE > MODERN SETTINGS or RB; in File #1 drawn as a PAUSE page by `recomp/overrides/reo_pause_modern_settings.cpp`) writes changes to that file, and the launcher reads them back when the game exits.
+Settings that can change during play travel both ways. `LiveSettings.cs` packs the camera, control and HUD choices into one line in `REO_MODERN_SETTINGS`, for example `camera=1,view=third,layout=modern,fixed_layout=hybrid,sprint=toggle,chatter=normal` (`layout` is the layout the camera plays, `fixed_layout` the Fixed camera's own choice), and gives the game a file path in `REO_LIVE_SETTINGS`. The in-game panel (`runtime/input/modern_settings.h`, PAUSE > MODERN SETTINGS or RB; in File #1 drawn as a PAUSE page by `recomp/overrides/reo_pause_modern_settings.cpp`) writes changes to that file, and the launcher reads them back when the game exits.
 
 ## 5. How new features get into the game
 
@@ -236,7 +236,7 @@ The Modern control layout does not touch any game function. The game still reads
 1. `recomp/overrides/reo_hw_bridge.cpp` feeds the game its controller state. Each sample passes through `pad2ApplyLayout`.
 2. `pad2ApplyLayout` calls `reo::modern_layout::translate` in `runtime/input/modern_layout.h`, which rewrites the modern buttons into the original ones: LT becomes R1 (aim stance), RT becomes Cross (attack), B while aiming becomes the special action, L3 toggles sprint.
 3. It only does this during play. In menus and scenes the game gets the original layout, so menus keep working.
-4. It is on when the launcher sets `REO_CONTROL_LAYOUT=modern` (`launcher/ControlLayout.cs`), with `REO_SPRINT=hold` or toggle.
+4. It is on when the launcher sets `REO_CONTROL_LAYOUT=modern` (`launcher/ControlLayout.cs`), with `REO_SPRINT=hold` or toggle. The camera decides the layout: the Third and First person cameras play Modern and the Fixed camera Original or Hybrid, in the launcher (`ControlLayout.Sync`, `Offered`) and in game (`modern_settings::modern_active`).
 
 This is the cheapest kind of feature: no game addresses, so it cannot break the game’s logic, and it works the same in File #1 and File #2.
 

@@ -4,7 +4,7 @@
 
 - **Original** (default): the PS2 buttons, as mapped on the Button map tab.
 - **Modern**: a modern shooter layout, in the style of the Resident Evil 2 remake.
-- **Hybrid**: Modern's buttons for the **Fixed camera** too, without tank controls: the
+- **Hybrid**: Modern's buttons for the **Fixed camera**, without tank controls: the
   character moves toward the direction you push on screen, as in the PC version of the
   Resident Evil remake ([Hybrid layout](#hybrid-layout)).
 
@@ -13,13 +13,16 @@ is selected: on Linux the keyboard and controllers work together, so Modern appl
 Keyboard selected. Keyboard keys keep their own bindings. The game must be built from this
 version (**Rebuild game** in Game files after updating).
 
-Modern applies only with the **Third or First person camera**. With the Fixed camera the game
-plays with the Original controls whatever this choice says; the choice is kept, so switching to a
-modern camera (in the launcher or the in-game settings) brings Modern back. **Hybrid** works with
-every camera: with the Fixed camera it is the [Hybrid layout](#hybrid-layout), with the Third or
-First person camera it is the Modern layout.
+**The camera decides the layout.** The **Third and First person cameras** play **Modern**, the
+only layout they offer: choosing one of them selects it, and the picker shows Modern without a
+choice. The **Fixed camera** offers **Original** or **Hybrid** ([Hybrid layout](#hybrid-layout));
+choosing it brings back the one used with it last (`Settings.FixedCameraLayout`, kept by
+`ControlLayout.Sync`). A Modern choice saved by an earlier version with the Fixed camera becomes
+Hybrid. The in-game MODERN SETTINGS page follows the same rule ([below](#in-game-modern-settings)).
+The game gets `REO_CONTROL_LAYOUT` for the camera that actually runs: a build without the modern
+camera plays the fixed one, with the Fixed camera's layout.
 
-Modern applies only while you control the character in File #1. The title screen, the menus,
+Modern applies only while you control the character. The title screen, the menus,
 the in-game status, map and pickup screens, dialogue and cutscenes keep the original buttons
 (Start, the D-pad cursor). A button held while the game switches between the two is ignored until
 you let go, so Y opening the status screen does not also press Triangle there. File #2 keeps the
@@ -134,8 +137,8 @@ back to free aim ([MODERN_CAMERA.md](MODERN_CAMERA.md#first-person-aiming)).
 ## Hybrid layout
 
 Hybrid is for the **Fixed camera**: the game's original angles with Modern's buttons and modern
-movement instead of tank controls. With the Third or First person camera it is exactly the
-Modern layout above.
+movement instead of tank controls. Choosing the Third or First person camera switches to the
+Modern layout above, and choosing Fixed again brings Hybrid back.
 
 | Button | Action | Original button sent to the game |
 |---|---|---|
@@ -159,7 +162,7 @@ screen direction with Hybrid and the Fixed camera, on Windows and Linux.
 How it works: the D-pad is sent to the game as a full left-stick push, which the game's own
 analog movement (o2 `6621F0`) already turns into screen-relative movement; the game's D-pad path
 is the tank control. `recomp/overrides/reo_hybrid_movement.cpp` widens the game's camera-cut hold
-for the player's character (File #1). Partners and the other layouts are unchanged.
+for the player's character. Partners and the other layouts are unchanged.
 
 ### Sprint
 
@@ -188,23 +191,25 @@ again. With no enemy in range the aim starts where the camera looks.
 ### In-game Modern settings
 
 The game's PAUSE screen (Back, or Select on a PS2-style pad) has a **MODERN SETTINGS** row
-between SCREEN ADJUST and DEFAULT SETTING (File #1). It is always there, with either control
-layout and any camera. Choosing it with A, or pressing RB anywhere on PAUSE, opens a page in the
+between SCREEN ADJUST and DEFAULT SETTING. It is always there, with any control layout and any
+camera. Choosing it with A, or pressing RB anywhere on PAUSE, opens a page in the
 PAUSE window, in the game's own font and colours: up and down choose a row (MORE shows when the
 list goes on), left and right change it, and B returns to the PAUSE list. File #2 has no row
 yet: there a hint at the bottom right says **RB Modern settings**, and RB opens the same settings
 as a panel over the pause menu. The settings:
 
-- **Camera**: Fixed, Third person or First person, switched at once (File #1). With Third or
+- **Camera**: Fixed, Third person or First person, switched at once. With Third or
   First person the camera settings follow (distance, shoulder, height, fields of view, follow,
-  crosshair, invert, look speeds). First person is experimental. With Fixed the game uses the
-  Original controls, and the Control layout row says "Modern (third/first)" when Modern is
-  chosen.
+  crosshair, invert, look speeds). First person is experimental. Switching the camera switches
+  the control layout with it: Modern for Third and First person, the Fixed camera's Original or
+  Hybrid for Fixed.
 - **Aiming**: Auto aim (always shown), Move while aiming (Third or First person).
-- **Controls**: Control layout, Sprint (L3).
+- **Controls**: Control layout (with Fixed: Original or Hybrid; with Third or First person it
+  stays Modern, and a note under the page says "Third/First person use Modern" while the row is
+  selected), Sprint (L3).
 - **HUD (experimental)**: Virus gauge always on, Health, Weapon and ammo (see below).
 - **Partners**: Partner chatter, Normal, Less or Off (see below).
-- **Photo**: Photo mode (File #1, with the Third or First person camera). A starts it: the PAUSE
+- **Photo**: Photo mode (with the Third or First person camera). A starts it: the PAUSE
   screen goes away while the game stays paused, the left stick moves the camera along the view,
   the right stick looks (Invert vertical look applies), LB and RB go down and up, within 6 m of
   the character and in front of walls. A saves the picture as shown, with the picture options and
@@ -231,15 +236,15 @@ by default:
 - **Weapon and ammo**: the equipped item's name above the ring; for a firearm the loaded rounds
   inside the ring and the matching rounds you carry to its left.
 
-It hides in menus, the status screen, dialogue and cutscenes. File #1 only for now
-(`runtime/input/hud.h`, drawn by `present_menu.glsl`).
+It hides in menus, the status screen, dialogue and cutscenes (`runtime/input/hud.h`, drawn by
+`present_menu.glsl`).
 
 ### Partner chatter
 
 **Game options > Partners > Partner chatter** (and the in-game panel) sets how often the
 computer-controlled partners speak their ad-lib lines: **Normal** (the original game), **Less**
 (at most one line from each partner every 20 seconds) or **Off**. Your own character's lines,
-scripted dialogue and online players are never changed. File #1 only for now
+scripted dialogue and online players are never changed
 (`recomp/overrides/reo_partner_chatter.h`).
 
 ### How it works

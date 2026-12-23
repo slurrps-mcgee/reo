@@ -320,9 +320,11 @@ public sealed class GameSession {
             if (modernCamera) Set("REO_CAMERA_TPS_LOG", "frames");
             // Runtime check opt-ins, passed through from the check's own environment: scripted
             // presses ("seconds:BUTTON:hold,...", LUP/LDOWN/LLEFT/LRIGHT for the left stick), final-image
-            // captures every N seconds, the character to play (0-7) and the actor log.
+            // captures every N seconds, the character to play (0-7), the actor log, the camera hook's timing and
+            // the FPS counter's readings.
             foreach (var name in new[] { "REO_PAD_SCRIPT", "REO_GPU_SHOT_EVERY_SECONDS", "REO_PAD_SCRIPT_AS_CONTROLLER",
-                                         "REO_CONTROL_LAYOUT", "REO_SPRINT", "REO_TEST_CHARACTER", "REO_ACTOR_LOG", "REO_GPU_SHOT_BURST", "REO_ACTOR_DUMP" })
+                                         "REO_CONTROL_LAYOUT", "REO_SPRINT", "REO_TEST_CHARACTER", "REO_ACTOR_LOG", "REO_GPU_SHOT_BURST", "REO_ACTOR_DUMP",
+                                         "REO_CAMERA_PROFILE", "REO_PERFORMANCE_DIAG" })
                 if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) Set(name, value);
             if (diagnosticRoute == "gameplay-pickup") Set("REO_TEST_WEAPON_PICKUP", "1");
         }
@@ -354,7 +356,7 @@ public sealed class GameSession {
         controller.SessionEnabled = true;
         controller.Publish();
         Set("REO_LAUNCHER_PAD_MAP", controller.MapName);
-        foreach (var pair in ControlLayout.Environment(settings, controller.SelectedDevice.Kind))
+        foreach (var pair in ControlLayout.Environment(settings, controller.SelectedDevice.Kind, modernCamera))
             Set(pair.Key, pair.Value);
         // In-game Modern settings (PAUSE > RB): the current choices, and where the game saves changes.
         try { File.Delete(LiveSettings.FilePath); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }

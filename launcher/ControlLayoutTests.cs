@@ -7,19 +7,53 @@ internal static class ControlLayoutTests {
     internal static void Run(Action<bool,string> check) {
         var settings = new Settings();
         check(settings.ControlLayout == ControlLayout.Original && settings.SprintToggle, "Original layout and sprint toggle are the defaults");
-        check(ControlLayout.Environment(settings, "xbox").Count == 0, "Original sets no game switches");
-        settings.ControlLayout = ControlLayout.Modern;
-        var modern = ControlLayout.Environment(settings, "xbox");
+        check(ControlLayout.Environment(settings, "xbox", false).Count == 0, "Original sets no game switches");
+        // The camera decides the layout: a modern camera plays Modern, whatever the Fixed camera's choice.
+        var modern = ControlLayout.Environment(settings, "xbox", true);
         check(modern.GetValueOrDefault("REO_CONTROL_LAYOUT") == "modern" && modern.GetValueOrDefault("REO_SPRINT") == "toggle",
-              "Modern on a controller sets the layout and sprint toggle");
-        check(ControlLayout.Environment(settings, "playstation").Count == 2, "Modern applies to PlayStation controllers");
-        check(ControlLayout.Environment(settings, "keyboard").GetValueOrDefault("REO_CONTROL_LAYOUT") == "modern",
+              "the Third/First person camera sets the Modern layout and sprint toggle");
+        check(ControlLayout.Environment(settings, "playstation", true).Count == 2, "Modern applies to PlayStation controllers");
+        check(ControlLayout.Environment(settings, "keyboard", true).GetValueOrDefault("REO_CONTROL_LAYOUT") == "modern",
               "Modern also applies with Keyboard selected (Linux plays controllers alongside it; the game translates only controllers)");
         settings.SprintToggle = false;
-        check(ControlLayout.Environment(settings, "xbox").GetValueOrDefault("REO_SPRINT") == "hold", "sprint hold");
+        check(ControlLayout.Environment(settings, "xbox", true).GetValueOrDefault("REO_SPRINT") == "hold", "sprint hold");
         check(ControlLayout.Resolved("unknown") == ControlLayout.Original, "unknown layouts fall back to Original");
+        // Fixed camera: Original or Hybrid only; Modern is the modern cameras' layout.
+        check(ControlLayout.Offered(ControlLayout.Original, false) && ControlLayout.Offered(ControlLayout.Hybrid, false) &&
+              !ControlLayout.Offered(ControlLayout.Modern, false) && ControlLayout.Offered(ControlLayout.Modern, true) &&
+              !ControlLayout.Offered(ControlLayout.Original, true) && !ControlLayout.Offered(ControlLayout.Hybrid, true),
+              "the Fixed camera offers Original and Hybrid; Third and First person offer only Modern");
+        var follow = new Settings { FixedCameraLayout = ControlLayout.Hybrid };
+        follow.ModernCamera.Mode = ModernCameraOptions.ThirdPerson;
+        ControlLayout.Sync(follow);
+        check(follow.ControlLayout == ControlLayout.Modern && follow.FixedCameraLayout == ControlLayout.Hybrid,
+              "choosing Third person selects Modern and keeps the Fixed camera's Hybrid");
+        follow.ModernCamera.Mode = ModernCameraOptions.Fixed;
+        ControlLayout.Sync(follow);
+        check(follow.ControlLayout == ControlLayout.Hybrid, "choosing the Fixed camera brings back its Hybrid");
+        var earlier = new Settings { ControlLayout = ControlLayout.Modern };  // saved before the camera decided
+        ControlLayout.Sync(earlier);
+        check(earlier.ControlLayout == ControlLayout.Hybrid && earlier.FixedCameraLayout == ControlLayout.Hybrid,
+              "a saved Modern with the Fixed camera becomes Hybrid (Modern's buttons for the fixed camera)");
+        check(ControlLayout.Environment(earlier, "xbox", false).GetValueOrDefault("REO_CONTROL_LAYOUT") == "hybrid" &&
+              ControlLayout.Environment(new Settings { ControlLayout = ControlLayout.Original }, "xbox", false).Count == 0,
+              "the Fixed camera's choice reaches the game");
+        var noCamera = new Settings { FixedCameraLayout = ControlLayout.Original };
+        noCamera.ModernCamera.Mode = ModernCameraOptions.ThirdPerson;
+        check(ControlLayout.Environment(noCamera, "xbox", false).Count == 0,
+              "a build without the modern camera plays the fixed one, with the Fixed camera's layout");
+        var live = new Settings { FixedCameraLayout = ControlLayout.Original };
+        LiveSettings.Apply(live, "camera=1,view=third,layout=modern,fixed_layout=hybrid");
+        check(live.ControlLayout == ControlLayout.Modern && live.FixedCameraLayout == ControlLayout.Hybrid,
+              "in game: the modern camera plays Modern and the Fixed camera's choice is kept");
+        LiveSettings.Apply(live, "camera=0,layout=original");
+        check(live.ControlLayout == ControlLayout.Original && live.FixedCameraLayout == ControlLayout.Original,
+              "in game: back to the Fixed camera with Original");
+        check(LiveSettings.Format(live, true).Contains("layout=modern,fixed_layout=original") &&
+              LiveSettings.Format(live, false).Contains("layout=original,fixed_layout=original"),
+              "the in-game text names the playing layout and the Fixed camera's choice");
         var hybridSettings = new Settings { ControlLayout = ControlLayout.Hybrid };
-        check(ControlLayout.Environment(hybridSettings, "xbox").GetValueOrDefault("REO_CONTROL_LAYOUT") == "hybrid" &&
+        check(ControlLayout.Environment(hybridSettings, "xbox", false).GetValueOrDefault("REO_CONTROL_LAYOUT") == "hybrid" &&
               ControlLayout.Resolved("hybrid") == ControlLayout.Hybrid && ControlLayout.UsesModernButtons("hybrid") &&
               !ControlLayout.UsesModernButtons("original"), "Hybrid sets REO_CONTROL_LAYOUT=hybrid and uses Modern's buttons");
         check(LiveSettings.Format(hybridSettings, false).Contains("layout=hybrid"), "Hybrid reaches the in-game settings text");
@@ -41,8 +75,10 @@ internal static class ControlLayoutTests {
               ControlLayout.ButtonAction("hybrid", "Cross", keyboard: true)!.StartsWith("Action") &&
               ControlLayout.ButtonAction("modern", "Up", keyboard: true)!.Contains("tank"),
               "keyboard: only Hybrid's movement keys change");
+        settings.ControlLayout = settings.FixedCameraLayout = ControlLayout.Hybrid;
         var saved = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
-        check(saved.ControlLayout == ControlLayout.Modern && !saved.SprintToggle, "layout and sprint survive saving");
+        check(saved.ControlLayout == ControlLayout.Hybrid && saved.FixedCameraLayout == ControlLayout.Hybrid && !saved.SprintToggle,
+              "layout, the Fixed camera's choice and sprint survive saving");
         // The Button map guide (ControlLayout.Buttons / Moves / Specials).
         foreach (string layout in ControlLayout.Layouts) {
             string name = layout;

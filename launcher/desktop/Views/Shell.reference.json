@@ -574,10 +574,10 @@
       "On: the game opens at the main menu. Off: the startup logos, the intro movie and the title screen play first. Applies to your next launch.",
       "SINGLE PLAY",
       "Pause when the window loses focus",
-      "On: switching to another window during single play opens the game's PAUSE screen, so nothing happens while you are away. If a door, a cutscene or another screen is up at that moment, PAUSE opens when it ends. Online games keep running. File #1. Applies to your next launch.",
+      "On: switching to another window during single play opens the game's PAUSE screen, so nothing happens while you are away. If a door, a cutscene or another screen is up at that moment, PAUSE opens when it ends. Online games keep running. Applies to your next launch.",
       "PHOTO MODE",
       "Photos",
-      "In game: PAUSE (Back) > MODERN SETTINGS > Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, picture options included, as a PNG in this folder; B goes back. File #1.",
+      "In game: PAUSE (Back) > MODERN SETTINGS > Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, picture options included, as a PNG in this folder; B goes back.",
       "AIMING",
       "Auto aim",
       "Third and first person camera: aiming (LT or the right mouse button) turns the camera onto the enemy the game targets, and LB switches to the next enemy. The crosshair then aims freely. With the fixed camera, the game's own aim always targets the nearest enemy.",
@@ -585,12 +585,12 @@
       "Virus gauge always on",
       "Health",
       "Weapon and ammo",
-      "Experimental, File #1. Lower right, in the style of the Code: Veronica X enhanced port: the virus level in percent; health as a ring coloured by condition (green Fine, orange Caution, red Danger); the equipped item with a firearm's loaded rounds in the ring and the rounds you carry beside it. Hidden in menus, the status screen and cutscenes.",
+      "Experimental. Lower right, in the style of the Code: Veronica X enhanced port: the virus level in percent; health as a ring coloured by condition (green Fine, orange Caution, red Danger); the equipped item with a firearm's loaded rounds in the ring and the rounds you carry beside it. Hidden in menus, the status screen and cutscenes.",
       "PARTNERS",
       "Partner chatter",
-      "File #1. How often the AI partners call out (\"Help!\", \"Over here!\"). Less lets each partner speak at most once every 20 seconds; Off keeps them quiet. Your own ad-libs and story dialogue are not changed.",
+      "How often the AI partners call out (\"Help!\", \"Over here!\"). Less lets each partner speak at most once every 20 seconds; Off keeps them quiet. Your own ad-libs and story dialogue are not changed.",
       "IN-GAME SETTINGS",
-      "File #1, always available during play: press Back (Select) for the PAUSE screen and choose MODERN SETTINGS (or press RB). Camera (fixed, third or first person), aiming, control layout, HUD and partner chatter can be changed without leaving the game; your changes are kept for the next launch."
+      "In game, these settings are on the MODERN SETTINGS page, always available during play: press Back (Select) for the PAUSE screen and choose MODERN SETTINGS (or press RB). The camera (fixed, third or first person), aiming, control layout, sprint, HUD and partner chatter can be changed there without leaving the game, and photo mode starts there; your changes are kept for the next launch."
     ],
     "PageController": [
       "Control configuration",
@@ -692,9 +692,7 @@
       "TIMING",
       "Frame timing",
       "Game clock and position",
-      "File #1 only",
       "Audio and disc service stalls",
-      "File #1 only",
       "SESSION FILES"
     ],
     "PageSetup": [

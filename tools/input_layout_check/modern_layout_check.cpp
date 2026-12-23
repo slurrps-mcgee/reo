@@ -270,8 +270,8 @@ int main() {
         check(!ms::get().auto_aim, "panel: A toggles Auto aim");
         const auto generation = ms::generation.load();
         t(true, DOWN); t(true, 0); t(true, RIGHT); t(true, 0);
-        check(ms::get().modern && ms::generation.load() == generation + 1,
-              "panel: Move while aiming is hidden without the camera; Right changes Control layout");
+        check(ms::get().fixed_hybrid && ms::modern_active(ms::get()) && ms::generation.load() == generation + 1,
+              "panel: Move while aiming is hidden without the camera; Right switches the Fixed camera to Hybrid");
         t(true, DOWN); t(true, 0); t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0);
         check(ms::get().hud_virus && !ms::get().hud_health, "panel: the HUD virus gauge toggles");
         t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0); t(true, DOWN); t(true, 0); t(true, CROSS); t(true, 0);
@@ -330,13 +330,14 @@ int main() {
             bool fits = true;
             unsigned worst = 0;
             for (int camera = 0; camera < 3; ++camera)
-                for (int modern = 0; modern < 2; ++modern) {
+                for (int hybrid = 0; hybrid < 2; ++hybrid)
+                for (unsigned selected : {0u, 14u}) {  // 14: the layout row, with its note under a modern camera
                     ms::Values w;
-                    w.camera = camera != 0; w.first_person = camera == 2; w.modern = modern != 0;
+                    w.camera = camera != 0; w.first_person = camera == 2; w.fixed_hybrid = hybrid != 0;
                     w.distance = 1000; w.shoulder = 1000; w.height = 1000; w.fov = 1000; w.aim_fov = 1000;
                     w.stick = 1000; w.mouse = 1000; w.chatter = 1;
                     w = ms::clamped(w);
-                    const auto lines = ms::page_lines(w, 0);
+                    const auto lines = ms::page_lines(w, selected);
                     for (const auto& line : lines)
                         fits &= line.kind == ms::PageLine::row ? line.label.size() <= 17 && line.value.size() <= 12
                                                                : line.label.size() <= 30;
@@ -352,6 +353,15 @@ int main() {
         }
         {   // Photo mode (runtime/input/photo_mode.h): the panel's last row, with the free camera.
             namespace pm = reo::photo_mode;
+            {   // A BGRA swapchain copy is written as RGBA: a warm skin tone stays warm, not blue.
+                std::vector<std::uint8_t> pixels{40, 90, 200, 255, 10, 20, 30, 255};  // B, G, R, A
+                pm::bgra_to_rgba(pixels);
+                check(pixels == std::vector<std::uint8_t>{200, 90, 40, 255, 30, 20, 10, 255},
+                      "photo: a BGRA copy becomes RGBA (red and blue swapped, alpha kept)");
+                std::vector<std::uint8_t> partial{1, 2, 3};
+                pm::bgra_to_rgba(partial);
+                check(partial == std::vector<std::uint8_t>{1, 2, 3}, "photo: a short buffer is left alone");
+            }
             ms::Values w = ms::get();
             w.camera = true;
             check(!ms::row_visible(ms::photo_row, w), "photo: no row without the free camera (File #2, no camera hooks)");
@@ -409,7 +419,7 @@ int main() {
             t(true, 0); t(true, CIRCLE); t(true, 0); t(false, 0);
         }
         ms::Values v;
-        v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.modern = true; v.sprint_hold = true;
+        v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.fixed_hybrid = true; v.sprint_hold = true;
         v.hud_virus = true; v.hud_weapon = true; v.chatter = 2;
         const auto round = ms::parse(ms::format(v).c_str());
         check(ms::format(round) == ms::format(v) && round.left && round.first_person && round.distance == 420 &&
@@ -424,35 +434,40 @@ int main() {
         check(!c.camera, "camera row: First person -> Fixed");
         c = ms::changed(c, 0, -1);
         check(c.camera && c.first_person, "camera row: Left goes back to First person");
-        ms::Values m;  // Modern applies only with a modern camera; the choice is kept
-        m.modern = true;
-        check(!ms::modern_active(m) && ms::value_text(m, 14) == "Modern (third/first)",
-              "fixed camera: Modern chosen, the Original controls apply, and the panel says so");
-        m.camera = true;
-        check(ms::modern_active(m) && ms::value_text(m, 14) == "Modern", "third or first person: Modern applies");
-        m.hybrid = true;
-        check(ms::modern_active(m) && !ms::hybrid_fixed(m) && ms::value_text(m, 14) == "Hybrid",
-              "Hybrid with a modern camera: Modern applies");
-        m.camera = false;
-        check(ms::modern_active(m) && ms::hybrid_fixed(m), "Hybrid with the Fixed camera: Modern buttons, screen-direction moves");
-        check(ms::parse("layout=hybrid").hybrid && ms::parse("layout=hybrid").modern &&
-                  ms::format(ms::parse("layout=hybrid")).find("layout=hybrid") != std::string::npos,
-              "layout=hybrid round-trips");
-        {   // The panel's Control layout row: Original -> Modern -> Hybrid -> Original, and back.
+        ms::Values m;  // The camera decides the layout: Fixed -> Original or Hybrid, Third/First -> Modern
+        check(!ms::modern_active(m) && ms::value_text(m, 14) == "Original" && !std::strcmp(ms::layout_name(m), "original"),
+              "fixed camera: Original by default");
+        m.fixed_hybrid = true;
+        check(ms::modern_active(m) && ms::hybrid_fixed(m) && ms::value_text(m, 14) == "Hybrid",
+              "Hybrid with the Fixed camera: Modern buttons, screen-direction moves");
+        m = ms::changed(m, 0, 1);  // Fixed -> Third person
+        check(m.camera && ms::modern_active(m) && !ms::hybrid_fixed(m) && ms::value_text(m, 14) == "Modern" &&
+                  !std::strcmp(ms::layout_name(m), "modern"), "choosing Third person selects Modern");
+        check(ms::changed(m, 14, 1).fixed_hybrid && ms::value_text(ms::changed(m, 14, -1), 14) == "Modern",
+              "a modern camera's layout row stays Modern");
+        check(ms::page_lines(m, 14).back().kind == ms::PageLine::note && ms::page_lines(m, 0).back().kind != ms::PageLine::note,
+              "the layout row under a modern camera says why it stays Modern");
+        m = ms::changed(ms::changed(m, 0, 1), 0, 1);  // First person -> Fixed
+        check(!m.camera && ms::hybrid_fixed(m) && ms::value_text(m, 14) == "Hybrid",
+              "back to the Fixed camera brings back its Hybrid");
+        {   // The Fixed camera's layout row: Original <-> Hybrid, never Modern.
             ms::Values c;
-            c = ms::changed(c, 14, 1); const bool toModern = c.modern && !c.hybrid;
-            c = ms::changed(c, 14, 1); const bool toHybrid = c.modern && c.hybrid;
-            c = ms::changed(c, 14, 1); const bool toOriginal = !c.modern && !c.hybrid;
+            c = ms::changed(c, 14, 1); const bool toHybrid = ms::hybrid_fixed(c);
+            c = ms::changed(c, 14, 1); const bool toOriginal = !ms::modern_active(c);
             c = ms::changed(c, 14, -1);
-            check(toModern && toHybrid && toOriginal && c.hybrid, "the panel cycles Original, Modern, Hybrid");
+            check(toHybrid && toOriginal && ms::hybrid_fixed(c), "the Fixed camera's row switches Original and Hybrid");
         }
-        m.hybrid = false; m.camera = true;
-        m.modern = false;
+        check(ms::parse("layout=hybrid").fixed_hybrid && ms::format(ms::parse("layout=hybrid")).find("layout=hybrid,fixed_layout=hybrid") != std::string::npos,
+              "layout=hybrid round-trips");
+        check(ms::parse("camera=1,layout=modern,fixed_layout=hybrid").fixed_hybrid &&
+                  !ms::parse("camera=1,layout=modern").fixed_hybrid && !ms::modern_active(ms::parse("camera=0,layout=modern")),
+              "layout=modern is the modern camera's; the Fixed camera keeps fixed_layout");
+        m.fixed_hybrid = false; m.camera = false;
         check(!ms::modern_active(m) && ms::value_text(m, 14) == "Original", "Original chosen: Original");
-        m.first_person = true;
+        m.camera = true; m.first_person = true;
         check(ms::value_text(m, 0) == "First person (experimental)", "first person is marked experimental");
         const auto wild = ms::parse("distance=9999,fov=1,stick=abc,layout=modern,sprint=hold,bogus=1");
-        check(ms::clamped(wild).distance == 600 && ms::clamped(wild).fov == 30 && wild.modern && wild.sprint_hold,
+        check(ms::clamped(wild).distance == 600 && ms::clamped(wild).fov == 30 && !wild.fixed_hybrid && wild.sprint_hold,
               "settings text is clamped and unknown keys are ignored");
     }
     std::printf("{\"passed\":%s,\"checks\":%d}\n", failures ? "false" : "true", checks);

@@ -15,7 +15,7 @@ inline void configure(const char* serial, uint8_t* memory, size_t bytes) {
     ram = memory;
     tracker = {};
     reo::performance::updates.store(0, std::memory_order_relaxed);
-    std::fprintf(stderr, "[PERFORMANCE-OVERLAY] enabled; FPS=successful display presents, frame=present interval, UPS=original gameplay updates\n");
+    std::fprintf(stderr, "[PERFORMANCE-OVERLAY] enabled; FPS=new pictures shown (a frame held for another refresh is not counted unless the camera warp redrew it), frame=time between them, UPS=game updates\n");
 }
 inline void sample(uint8_t* memory, R5900Context* context, PS2Runtime* runtime) {
     if (!ram || memory != ram || !context || !runtime ||

@@ -20,7 +20,8 @@ public static class LiveSettings {
             $"camera={B(modernCamera)},view={o.View},distance={o.Distance},shoulder={o.Shoulder},side={o.ShoulderSide}," +
             $"height={o.Height},fov={o.Fov},aim_fov={o.AimFov},follow={B(o.Follow)},move_aiming={B(o.MoveWhileAiming)}," +
             $"crosshair={B(o.Crosshair)},invert_y={B(o.InvertY)},stick={o.StickSpeed},mouse={o.MouseSensitivity}," +
-            $"auto_aim={B(o.AutoAim)},layout={ControlLayout.Resolved(settings.ControlLayout)}," +
+            $"auto_aim={B(o.AutoAim)},layout={ControlLayout.ForCamera(settings, modernCamera)}," +
+            $"fixed_layout={ControlLayout.FixedChoice(settings)}," +
             $"sprint={(settings.SprintToggle ? "toggle" : "hold")},hud_virus={B(settings.HudVirus)}," +
             $"hud_health={B(settings.HudHealth)},hud_weapon={B(settings.HudWeapon)},chatter={settings.ResolvedChatter}");
     }
@@ -60,7 +61,13 @@ public static class LiveSettings {
                 case "stick" when number: o.StickSpeed = n; break;
                 case "mouse" when number: o.MouseSensitivity = n; break;
                 case "auto_aim": o.AutoAim = on; break;
-                case "layout": settings.ControlLayout = ControlLayout.Resolved(value); break;
+                case "layout":
+                    settings.ControlLayout = ControlLayout.Resolved(value);
+                    // Original and Hybrid are the Fixed camera's choices (fixed_layout, when sent, wins).
+                    if (settings.ControlLayout != ControlLayout.Modern) settings.FixedCameraLayout = settings.ControlLayout;
+                    break;
+                case "fixed_layout" when value is ControlLayout.Original or ControlLayout.Hybrid:
+                    settings.FixedCameraLayout = value; break;
                 case "sprint" when value is "toggle" or "hold": settings.SprintToggle = value == "toggle"; break;
                 case "hud_virus": settings.HudVirus = on; break;
                 case "hud_health": settings.HudHealth = on; break;
@@ -71,6 +78,7 @@ public static class LiveSettings {
         var clamped = o.Clamped();
         clamped.Enabled = o.Enabled;
         settings.ModernCamera = clamped;
+        ControlLayout.Sync(settings);  // the layout the camera chosen in game plays
         return Format(settings, settings.ModernCamera.Enabled) != before;
     }
 

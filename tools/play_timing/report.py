@@ -13,7 +13,11 @@ Definitions
   (60/30 judder). Stalls (frames over 250 ms, mostly loading) are listed and left out of the rates.
 - Render latency: from the start of an update's game logic to the present of the picture it
   drew. The game draws an update's picture while running the next one, so the picture flips at
-  the end of the next update's frame wait; it is shown at the first presenter scanout after that.
+  the end of the next update's frame wait. It is shown by the scanout of the vblank that ended
+  that wait: the runtime takes it right after the game's VBLANK_START handlers flip the display
+  buffer, before the game thread returns from the wait, so it comes just before the flip time
+  (0.05 ms in a 60 fps run). The first scanout after the flip time is the next vblank's, one
+  refresh later (reports before PR #31 used it, adding about 16.7 ms at 60 fps).
 - Input latency: from the first poll that saw a pad change (window thread, once per presented
   frame) to the present of the first picture drawn after the game got it (pad feeder, then the
   next update's logic). Not included: up to one poll interval before the poll saw the change,
@@ -26,6 +30,7 @@ import statistics
 import sys
 
 STALL_NS = 250_000_000
+SAME_VBLANK_NS = 2_000_000  # a scanout this close before a flip belongs to the same vblank
 MINUTE_NS = 60_000_000_000
 
 
@@ -112,12 +117,16 @@ def main(folder):
     t0 = min(starts) if starts else 0
     report["stalls"] = [{"at_min": round((t - g - t0) / MINUTE_NS, 2), "ms": round(g / 1e6)} for g, t in stalls]
 
-    # When a flip reaches the screen: the first presenter scanout after it.
+    # When a flip reaches the screen: the scanout of the vblank that ended the frame wait, taken
+    # just before the game thread returns from it (within SAME_VBLANK_NS before the flip time);
+    # without one (the presenter skips an unchanged display), the first scanout after it.
     scanouts = sorted((f[2], f[3]) for f in frames if f[2] and f[3])
     scan_t = [s for s, _ in scanouts]
 
     def shown(flip_ns):
-        i = bisect.bisect_left(scan_t, flip_ns)
+        i = bisect.bisect_right(scan_t, flip_ns)
+        if i > 0 and flip_ns - scan_t[i - 1] <= SAME_VBLANK_NS:
+            return scanouts[i - 1][1]
         return scanouts[i][1] if i < len(scanouts) else None
 
     # Render latency: logic start of update k -> picture flipped in update k+1 -> presented.
