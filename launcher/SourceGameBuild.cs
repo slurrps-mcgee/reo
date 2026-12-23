@@ -137,8 +137,22 @@ public static partial class SourceGameBuild {
         return new(0, 0, command.Length > 160 ? command[..160] : command, stage);
     }
 
+    // The disc the launcher imported, as the build reads it (its data folder): null when there is
+    // none to give (a game PAK).
+    public static string? ImportedData(ImportedDisc imported) =>
+        File.Exists(imported.Elf) ? Path.GetDirectoryName(Path.GetFullPath(imported.Elf)) : null;
+
+    // The build script's arguments. A release package builds from the launcher's own disc copy
+    // (disc, passed as --disc) instead of importing a second 4 GB copy into its build folder. A
+    // checkout keeps its own copy (build.py disc_imports), shared by its worktrees and runtime checks.
+    public static List<string> Arguments(string root, string source, string iso, string? disc) {
+        var args = new List<string> { "-u", Script(source), "--iso", iso };
+        if (disc != null && Package(root)) args.AddRange(["--disc", disc]);
+        return args;
+    }
+
     public static async Task<string> Build(string root, string iso, IProgress<ImportProgress>? progress = null,
-                                           CancellationToken cancel = default) {
+                                           CancellationToken cancel = default, string? disc = null) {
         if (!Available(root, "file1")) throw new IOException("This installation has no game build script.");
         progress?.Report(new(0, 0, "Unpacking the game source", "Preparing game"));
         string source = await Task.Run(() => PrepareSource(root), cancel);
@@ -148,7 +162,7 @@ public static partial class SourceGameBuild {
         var start = new ProcessStartInfo(python) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = source,
             RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (string arg in new[] { "-u", Script(source), "--iso", iso }) start.ArgumentList.Add(arg);
+        foreach (string arg in Arguments(root, source, iso, disc)) start.ArgumentList.Add(arg);
         if (OperatingSystem.IsWindows())  // the portable Python must not pick up another installation's
             foreach (string key in new[] { "PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP" }) start.Environment.Remove(key);
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath(root))!);
@@ -202,8 +216,8 @@ public static partial class SourceGameBuild {
         return exe;
     }
 
-    // Each release unpacks and builds its own copy of the game source (about 10 GB once built, with
-    // its disc import). Once the new build works, the copies left by older releases are removed;
+    // Each release unpacks and builds its own copy of the game source (about 1.5 GB once built; the
+    // disc is the launcher's copy, and releases before alpha.3 added one of their own). Once the new build works, the copies left by older releases are removed;
     // one that cannot be removed yet (its game still running on Windows) goes after the next build.
     internal static void RemoveOlderSources(string source) {
         source = Path.GetFullPath(source);

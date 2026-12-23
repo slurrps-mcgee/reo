@@ -15,6 +15,15 @@ internal static class SourceGameBuildTests {
             check(SourceGameBuild.Available(root, "file1") == OperatingSystem.IsLinux(), "Linux build: File #1 builds from a Linux checkout");
             check(!SourceGameBuild.Available(root, "file2"), "Linux build: File #2 has no Linux build script yet");
             check(SourceGameBuild.SourceRoot(root) == root && SourceGameBuild.PrepareSource(root) == root, "Linux build: a checkout builds in place");
+            check(!SourceGameBuild.Arguments(root, root, "disc.iso", "/data/imports/file1/x/data").Contains("--disc"),
+                  "Source build: a checkout keeps its own disc copy, shared by its worktrees (no --disc)");
+            string imported = Path.Combine(root, "imports", "file1", "x"), elf = Path.Combine(imported, "data", "SLUS_207.65");
+            Directory.CreateDirectory(Path.GetDirectoryName(elf)!);
+            File.WriteAllText(elf, "");
+            check(SourceGameBuild.ImportedData(new ImportedDisc(imported, elf, 1, 0, false)) == Path.Combine(imported, "data"),
+                  "Source build: the launcher's disc copy is given as its data folder");
+            check(SourceGameBuild.ImportedData(new ImportedDisc(root, Path.Combine(root, "none", "SLUS_207.65"), 0, 0, false)) == null,
+                  "Source build: no disc folder is given without the game program");
         } finally { Directory.Delete(root, true); }
         PackageSource(check);
     }
@@ -42,6 +51,11 @@ internal static class SourceGameBuildTests {
             string parent = Path.Combine(home, OperatingSystem.IsWindows() ? "src" : "game-source");
             check(source == Path.Combine(parent, OperatingSystem.IsWindows() ? sha[..8] : sha[..16]),
                   "Source package: the source unpacks into the data folder, named by its hash");
+            check(SourceGameBuild.Arguments(package, source, "disc.iso", "/data/imports/file1/x/data").SequenceEqual(
+                      ["-u", SourceGameBuild.Script(source), "--iso", "disc.iso", "--disc", "/data/imports/file1/x/data"]),
+                  "Source package: the build reads the launcher's disc copy (--disc) instead of importing a second one");
+            check(!SourceGameBuild.Arguments(package, source, "disc.iso", null).Contains("--disc"),
+                  "Source package: without the launcher's disc copy the build imports the disc itself");
             check(SourceGameBuild.PrepareSource(package, home) == source && File.Exists(SourceGameBuild.Script(source)) &&
                   File.Exists(Path.Combine(source, ".reo-source-complete")), "Linux package: the source is unpacked once and marked complete");
             check(File.GetLastWriteTimeUtc(Path.Combine(source, "CMakeLists.txt")) <= DateTime.UtcNow,

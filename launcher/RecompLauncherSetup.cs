@@ -136,7 +136,8 @@ public static class RecompLauncherSetup {
             settings.SetImport(imported.Root);
             settings.Save();
             if (!File.Exists(settings.GetExe(Game))) {
-                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, cancel));
+                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, cancel,
+                                                                    settings.UsesGamePak(Game) ? null : SourceGameBuild.ImportedData(imported)));
                 settings.Save();
             }
             WriteReady(home, settings);
