@@ -907,7 +907,10 @@ The Low items of the v2.0.0 review sheet, in one PR.
   now removes the bit before `attach` and checks that `verify_appimage` alone still refuses it
   (it needs `squashfs-tools`, so it runs in Linux validation; skipped locally without them).
 
-Checks: cross-tests (2183 passed), the headless launcher checks (383), `modern_layout_check`
+`Shell.reference.json` (the launcher reference contract) has the new Game options copy and lists
+`PauseOnFocusLoss`, `PhotosLabel` and `OpenPhotosButton`.
+
+Checks: cross-tests (2184 passed), the headless launcher checks (383), `check_reference.py`, `modern_layout_check`
 (139, 20 new for photo mode), `performance_check` (19), and Linux runtime checks:
 `REO_CHECK_FPS_COUNTER=1` (`fps=60.0 frame_ms=16.7 graph=1`, the graph seen in a screenshot;
 `controllers=0 device=-2`), and a photo mode route (`REO_CHECK_CAMERA=third`, a pad script
