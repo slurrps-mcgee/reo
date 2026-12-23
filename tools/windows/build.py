@@ -253,7 +253,7 @@ def check(args, tools, build, ps2, gs, elfio, toml11):
 
 
 def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
-    disc = linux.import_iso(args.iso, build / "imports")
+    disc = linux.import_iso(args.iso, linux.disc_imports(build, ROOT / "build-windows"))
     elf = disc / "SLUS_207.65"
     metadata = ROOT / "recomp/config"
     run(sys.executable, ROOT / "tools/local_build/generate_catalogues.py", "--elf", elf,
@@ -262,8 +262,7 @@ def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
     recomp_build = ps2recomp(tools, build, ps2, elfio, toml11, args.jobs, ["ps2_recomp", "ps2_runtime"])
     graphics_build = graphics(args, tools, build, gs)
     if not tools.cross:
-        controls = Path(tempfile.mkdtemp(prefix="parallel-gs-controls-", dir=build))
-        run(graphics_build / "parallel_gs_check.exe", controls)
+        run(graphics_build / "parallel_gs_check.exe", linux.fresh_folder(build, "parallel-gs-controls"))
     recompiler = (host_recompiler(build, ps2, elfio, toml11, args.jobs) if tools.cross
                   else recomp_build / "ps2xRecomp/ps2_recomp.exe")
     generated = build / "generated"
@@ -307,7 +306,8 @@ def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--iso", type=Path)
-    parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) - 2))
+    parser.add_argument("--jobs", type=int,
+                        help="compile jobs at once (default: threads minus two, fewer when memory is low)")
     parser.add_argument("--build", type=Path, default=ROOT / "build-windows")
     parser.add_argument("--tools", type=Path, help="tool download cache (default: <build>/tools)")
     parser.add_argument("--vulkan-min", default="1.4.304")
@@ -317,8 +317,9 @@ def main():
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         parser.error("The Windows build requires Python 3.11 or newer")
-    if args.jobs < 1:
+    if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
+    args.jobs = linux.choose_jobs(args.jobs)
     if not (args.deps_only or args.check or args.iso):
         parser.error("--iso is required (the supported NTSC-U File #1 v2.00 disc)")
     if args.cross:

@@ -935,3 +935,57 @@ check that covers it, and a checklist. A new feature adds its section and checkl
 the netcode check run as written; names compared with the launcher's `Shell.axaml` and the check variables with
 `IntegrationChecks.cs` and `GameSession.cs`. No code changed. Not done: following every manual
 step in the game.
+
+## PR #31: builds and checks stay within memory and disk
+
+**Why:** on 2026-12-22 a 32 GB Linux machine ran out of memory while building and testing, and
+`build-linux/` had grown to 492 GB. Every runtime check made a new data folder with its own 4 GB
+copy of the disc (190 such folders), every build a new `parallel-gs-controls-<random>` folder, and
+both build scripts started threads minus 2 compile jobs whatever the free memory. Players had the
+same kind of growth: a session log folder per play, a Windows game copy per rebuild and a 10 GB
+game source copy per release, none ever removed.
+
+**How:**
+
+- `tools/linux/build.py`: `available_memory` (`MemAvailable`, or `GlobalMemoryStatusEx` on
+  Windows) and `choose_jobs`: threads minus 2, at most (free memory − 2 GiB) / 1.5 GiB, printed as
+  `Compile jobs: N (…)`; `--jobs` still overrides. `fresh_folder` gives the graphics check one
+  fixed, emptied folder and removes the old random ones. `tools/windows/build.py` uses both.
+- `IntegrationChecks`: `--runtime-check` and `--service-check` share `build-<os>/checks/`
+  (`Folder`; DIR where the checkout cannot be written, such as an AppImage), take `checks.lock`
+  (one check at a time) and `Reset` its data folder except the disc import, game cache, session
+  logs and server/tool setups, so each run starts with a fresh card and settings. DIR is optional
+  and receives only `report.json`. The check plays from the game build's disc copy: it sets the
+  import folder to `native-build.json`'s `data`, and `DiscImport.BuildImport` accepts an
+  `import_iso.py` import of the same ISO (identity, every file present, the ELF's hash).
+- `disc_imports` in `tools/linux/build.py` (used by the Windows script too): a git worktree
+  building into its default folder keeps the disc import in the main checkout's
+  `build-<os>/imports/`, so a checkout and its worktrees share one copy. `import_iso` accepts an
+  import another build finished first. `HeadlessChecks`: the `REO_CHECK_ISO_FILE1` run uses
+  `checks/headless-data` (reset except the import); other headless runs keep `DIR/data`.
+- `GameSession.PruneSessions` keeps the newest 40 session folders (only `yyyyMMdd-HHmmss-fff`
+  names). `GameImageCache` keeps the newest three game copies and never one whose game runs.
+  `SourceGameBuild.RemoveOlderSources` removes older releases' unpacked sources once the new
+  release's build succeeds. `DiscImportTests` removes its temporary folder.
+- New `launcher/cross-tests/FolderGrowthTests.cs`. Docs: LINUX, BUILDING, LOCAL_BUILDS,
+  SHARED-LAUNCHER, TESTING_FEATURES (new section and checklist row; no new folder per check),
+  ADDING_CHANGES (`--parallel 6`), HOW_TO_BIBLE, LIVE_SLOWDOWN_CHECKER, the launcher README,
+  CHANGELOG and PATCH_NOTES.
+- Documentation pass over every feature: CONTRIBUTING.md gains "Builds and checks within memory
+  and disk" and "What to update with a change"; the launcher README's page list adds the Audio,
+  Game options, Texture packs, Launcher and Developer pages, the current Graphics options and
+  controller navigation (and its broken "×" characters are fixed); ADDING_CHANGES section 5 adds
+  the launcher README page list and the test guide; the docs index and tools README follow.
+
+**Checked:** cross-tests (2189 passed, 5 new) and the headless launcher check (383). A full game
+build in a fresh worktree printed `Compile jobs: 12 (16 threads, 20.7 GiB free memory; --jobs
+overrides)` and left one `parallel-gs-controls` folder. Runtime checks: the fixed camera route
+passed; a second check started meanwhile stopped with "Another check is using …" and made no
+folder; then `REO_CHECK_CAMERA=third` with a report folder passed (300 camera frames). That folder
+held only `report.json`, the disc import was reused (same `import.json` time), the memory card
+was fresh, and `build-linux/checks` stayed at 4.0 GB. After the disc sharing: the worktree's
+build (1 minute, incremental) recorded the main checkout's import in `native-build.json`, its
+own two 4 GB copies were removed, and a runtime check passed playing from the main checkout's
+copy (`importedData` in `launch.json`) with `build-linux/checks` at 2 MB; cross-tests 2191 (2 new
+in `DiscImportTests`: a build's copy is used without another, a changed ISO's is not). Not run here: the Windows build script and
+the Windows game-cache path (CI compiles them) and the `REO_CHECK_ISO_FILE1` headless build.

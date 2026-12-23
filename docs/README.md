@@ -15,7 +15,7 @@ Players need only [REQUIREMENTS.md](../REQUIREMENTS.md) and the feature pages be
 | [development/ADDING_CHANGES.md](development/ADDING_CHANGES.md) | The working method: branches, where code goes, finding game data, runtime checks, what to update |
 | [development/CHANGES.md](development/CHANGES.md) | Every merged pull request: what changed, why, and how it was checked |
 | [TESTING_FEATURES.md](TESTING_FEATURES.md) | How to test every feature: steps, what to expect, the automated checks, a smoke test and a checklist |
-| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution rules: licensing, formatting, what never to commit |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution rules: building and testing within memory and disk, what to update, licensing, formatting, what never to commit |
 | [../tools/README.md](../tools/README.md) | The developer tools and regression checks |
 
 ## Building and releasing

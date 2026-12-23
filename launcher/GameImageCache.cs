@@ -54,6 +54,29 @@ internal static class GameImageCache {
             }
         }
         var image = inputs.Single(file => file.File.Destination == "reo_launcher_game.exe");
+        Directory.SetLastWriteTimeUtc(directory, DateTime.UtcNow);
+        Prune(home, directory);
         return new(Path.Combine(directory, image.File.Destination), image.Hash);
+    }
+    // Game copies kept: the one being started and the two used before it. Each rebuild or update
+    // used to leave another copy behind; a copy whose game is still running is never removed.
+    internal const int KeptImages = 3;
+    static void Prune(string home, string current) {
+        current = Path.GetFullPath(current);
+        foreach (var old in new DirectoryInfo(home).EnumerateDirectories()
+                     .Where(d => d.LinkTarget == null && Identity(d.Name) &&
+                                 !string.Equals(Path.GetFullPath(d.FullName), current, StringComparison.OrdinalIgnoreCase))
+                     .OrderByDescending(d => d.LastWriteTimeUtc).Skip(KeptImages - 1)) {
+            if (Running(old)) continue;
+            try { old.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+    static bool Identity(string name) => name.Length == 64 && name.All(char.IsAsciiHexDigitLower);
+    // Windows refuses exclusive access to the executable of a running game.
+    static bool Running(DirectoryInfo folder) {
+        string image = Path.Combine(folder.FullName, "reo_launcher_game.exe");
+        if (!File.Exists(image)) return false;
+        try { using var probe = new FileStream(image, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return false; }
+        catch (IOException) { return true; } catch (UnauthorizedAccessException) { return true; }
     }
 }

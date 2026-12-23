@@ -73,8 +73,11 @@ configuration beside the MSVC one.
 python tools/windows/build.py --iso '<your ISO>'
 ```
 
-`--check` builds everything that needs no disc (the recompiler, graphics library and
-native libraries); the **Windows build script** workflow runs it. On Linux,
+`--jobs N` sets how many files compile at once. By default it is the number of threads minus 2,
+and fewer when free memory is short (about 1.5 GB a job, with 2 GB left free), the same rule as
+`tools/linux/build.py`; the build prints the number it chose. `--check` builds everything that
+needs no disc (the recompiler, graphics library and native libraries); the **Windows build
+script** workflow runs it. On Linux,
 `--cross <llvm-mingw Linux toolchain>` cross-compiles the same build with the system's
 cmake, ninja, git and Vulkan tools, and generates the game code with a Linux build of the
 recompiler. The launcher runs this script for Windows release packages that carry

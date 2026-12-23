@@ -18,6 +18,13 @@ internal static class HeadlessChecks {
         Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
         AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().SetupWithoutStarting();
         string dataHome=Path.Combine(Path.GetFullPath(output),"data");
+        // REO_CHECK_ISO_FILE1 builds the game from the disc. That run keeps its data in the shared check
+        // folder (IntegrationChecks.Folder), emptied each time but for the disc import, instead of a new
+        // 4 GB copy of the disc in every DIR.
+        string? shared=Environment.GetEnvironmentVariable("REO_CHECK_ISO_FILE1") is {Length:>0}
+            ? IntegrationChecks.Shared(PlatformPaths.FindRoot(AppContext.BaseDirectory),Path.GetFullPath(output)) : null;
+        using var checkLock=shared!=null?IntegrationChecks.Hold(shared):null;
+        if(shared!=null){dataHome=Path.Combine(shared,"headless-data");IntegrationChecks.Reset(dataHome,"imports");}
         Storage.Configure(PlatformPaths.FindRoot(AppContext.BaseDirectory),dataHome);
         Task.Run(()=>Storage.Initialize(PlatformPaths.FindRoot(AppContext.BaseDirectory),false,null,default,false)).GetAwaiter().GetResult();
                 var window=new MainWindow(["--data-home",dataHome,"--static-capture"]);

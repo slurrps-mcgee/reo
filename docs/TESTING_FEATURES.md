@@ -41,7 +41,7 @@ otherwise.
 - *From a checkout (Linux):*
 
   ```bash
-  cmake --build build-linux/game --target reo_recomp --parallel 16
+  cmake --build build-linux/game --target reo_recomp --parallel 6
   ```
 
   ```bash
@@ -83,20 +83,24 @@ python3 -m unittest discover -s tools/release -p 'test_*.py'
 ```
 
 **Runtime checks** start the real game through the launcher, follow a scripted route into
-gameplay and write `report.json` (`"passed": true` is a pass); logs are in
-`data/sessions/*/stderr.log` under the check's folder:
+gameplay and write `report.json` (`"passed": true` is a pass). Every check uses the same folder,
+`build-linux/checks/` (`build-windows/checks/` on Windows): the report and logs in
+`data/sessions/*/stderr.log` (the newest 40 runs are kept). The game plays from the disc copy the
+build made, so a check copies nothing:
 
 ```bash
-build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-name
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
-- Use a new folder name for each run.
+- Each check starts with a fresh memory card and settings and replaces the last `report.json`
+  and screenshots (`build-linux/checks/data/play/file1/gpu-shot-*.bmp`). Run checks one after another: a second
+  check started while one runs stops with a message. No new folder is needed for a run.
 - Controllers plugged into the machine are ignored during a check. `REO_CHECK_CONTROLLERS=1` lets
   them reach the game.
 - `REO_CHECK_PLAY_SECONDS=10..120` sets how long it keeps playing. Give a check with a pad script
   enough time to finish the script.
 - Add `REO_GPU_SHOT_EVERY_SECONDS=1` for a screenshot each second
-  (`data/play/file1/gpu-shot-NN.bmp`).
+  (`build-linux/checks/data/play/file1/gpu-shot-NN.bmp`).
 - Every variable is listed in
   [development/ADDING_CHANGES.md](development/ADDING_CHANGES.md#runtime-checks-the-real-game-scripted).
 - Pad script times count from the game's start. Gameplay starts at about 24.5 s, or about 44.6 s
@@ -140,6 +144,23 @@ Run this first; if any step fails, stop and look at that feature's section.
   ```bash
   REO_CHECK_ISO_FILE1=/path/to/file1.iso REO_CHECK_REBUILD=1 build-launcher/linux-x64/Outbreak.Launcher --headless-check build-linux/check-headless
   ```
+
+### Builds and checks stay within memory and disk (PR #31)
+
+- **Steps:** run `python3 tools/linux/build.py --iso <your ISO>` (Windows:
+  `python tools/windows/build.py --iso <your ISO>`). Run the same build again. Then run two
+  runtime checks one after another, and start a third while one is running.
+- **Expect:** the build prints `Compile jobs: N (T threads, X GiB free memory; --jobs overrides)`;
+  N is the thread count minus 2, or less when free memory is short (about 1.5 GB a job, 2 GB
+  left free). `build-linux/` has one `parallel-gs-controls` folder, not a new one per build.
+  Both checks write `build-linux/checks/report.json` and play from the build's disc copy (no
+  `imports` folder appears under `build-linux/checks/data/`); the third check stops with "Another
+  check is using …". In a git worktree, the build prints no disc import of its own and its
+  `native-build.json` `data` points into the main checkout's `build-linux/imports/`.
+  `data/sessions` (in the checks folder and in your own data folder) keeps the newest 40 runs.
+  On Windows, `data/game-cache` keeps the newest three game copies after rebuilds.
+- **Automated:** the launcher cross-tests (`FolderGrowthTests`: session logs, game copies and
+  release sources; `DiscImportTests`: a build's disc copy is used as the imported disc).
 
 ### RecompLauncher setup step (PR #25)
 
@@ -292,7 +313,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-third
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   Then the same with `REO_CHECK_CAMERA=first`. `report.json` reports the camera's motion
@@ -364,7 +385,7 @@ Kevin.
   the page in screenshots:
 
   ```bash
-  REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.2" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-pause-settings
+  REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.2" build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
 ### Live camera switch (PR #9)
@@ -391,7 +412,7 @@ Kevin.
   `saved photo-…png` and `left` in the log, and the PNG in `data/photos`:
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-photo
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
 ## 6. HUD, partners and game options
@@ -475,7 +496,7 @@ Kevin.
 - **Automated:** one runtime check per overlay:
 
   ```bash
-  REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-overlay-curved
+  REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   Cross-tests check the settings, their limits and the preview.
@@ -492,7 +513,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-quit-game
+  REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
   It passes when the game closes by itself within 30 s with exit code 0. `report.json` shows
@@ -602,6 +623,7 @@ Copy this table into a test report and fill in the last column.
 | --- | --- | --- | --- |
 | Launcher | Setup guide | Opens on first start; **?** opens it | |
 | Launcher | Build / Rebuild game | "Ready to play" after each | |
+| Launcher | Build jobs and check folders | Jobs fit free memory; checks reuse `build-linux/checks/` | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
 | Launcher | Patch notes, updates | Newest notes; update installs and restarts | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |

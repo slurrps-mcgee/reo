@@ -322,6 +322,10 @@ settings, saves and imported discs, and shows the progress. The game is then com
 because a compiled build cannot be copied. `OutbreakRecomp` is left as it is, so a 1.x or
 upstream installation on the same computer keeps working with its own settings and saves.
 
+The folder does not grow without limit: the launcher keeps the newest 40 session logs, on
+Windows the three newest copies of the game, and after an update only the new version's game
+source.
+
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License and legal
