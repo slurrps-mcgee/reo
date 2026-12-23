@@ -112,7 +112,10 @@ static class DiscImportTests {
         check(fromBuild.Reused && fromBuild.Root == Path.GetFullPath(buildImport) && fromBuild.Files == 4 &&
                   !Directory.Exists(Path.Combine(buildCache, "file1")),
               "A game build's import of the same ISO is used without another copy");
+        // Same write time as before, as Windows gives two writes a few milliseconds apart.
+        var receiptTime = File.GetLastWriteTimeUtc(Path.Combine(buildImport, "import.json"));
         File.WriteAllText(Path.Combine(buildImport, "import.json"), Receipt(mtimeNs + 1_000_000_000));
+        File.SetLastWriteTimeUtc(Path.Combine(buildImport, "import.json"), receiptTime);
         var notBuild = DiscImport.Ensure(iso, GameDefinition.First, expected, home: buildCache, buildImport: buildImport).GetAwaiter().GetResult();
         check(!notBuild.Reused && notBuild.Root != Path.GetFullPath(buildImport),
               "A game build's import of a changed ISO is not used");

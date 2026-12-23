@@ -75,10 +75,16 @@ public static class DiscImport {
         try {
             var source = new FileInfo(iso);
             long modified = (source.LastWriteTimeUtc - DateTime.UnixEpoch).Ticks;
+            // Keyed on the receipt's contents, not its write time: Windows file times can stay the same
+            // across two writes a few milliseconds apart.
+            string text = File.ReadAllText(Path.Combine(folder, "import.json"));
+            var elfFile = new FileInfo(Path.Combine(folder, "data", game.ElfName));
+            if (!elfFile.Exists) return null;
             string key = string.Join("\n", Path.GetFullPath(folder), source.FullName, source.Length, modified, expectedElf,
-                                     File.GetLastWriteTimeUtc(Path.Combine(folder, "import.json")).Ticks);
-            lock (buildImports) if (buildImports.TryGetValue(key, out var known) && File.Exists(known.Elf)) return known;
-            using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "import.json")));
+                                     Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))),
+                                     elfFile.Length, elfFile.LastWriteTimeUtc.Ticks);
+            lock (buildImports) if (buildImports.TryGetValue(key, out var known)) return known;
+            using var receipt = JsonDocument.Parse(text);
             var record = receipt.RootElement;
             var identity = record.GetProperty("identity");
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
