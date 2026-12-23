@@ -689,7 +689,11 @@ class PlatformPackageTests(unittest.TestCase):
         with self.env():
             release.package_appimage(self.source, again.parent, runtime)
         self.assertEqual(release.sha(again.parent / image.name), release.sha(image))
-        # attach adds it beside the Linux zip, re-verified, and the notes name it.
+        # attach adds it beside the Linux zip, re-verified, and the notes name it. In CI it
+        # arrives through download-artifact, which drops the executable bit: still accepted.
+        image.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'not executable'):
+            release.verify_appimage(image, package)
         work = self.root / 'release'
         self.make_plan(work)
         with self.env():

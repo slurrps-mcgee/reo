@@ -900,6 +900,12 @@ The Low items of the v2.0.0 review sheet, in one PR.
   the folder.
 - Stale labels: `Updates.DisplayName` ("2.0.0 RC1", unused) removed; the PR #28 heading above
   names that PR.
+- Prepare release: `assemble` failed in `release.py attach` with "The AppImage is not
+  executable" (run 51219235561), because `actions/download-artifact` does not keep file modes.
+  `verify_appimage` takes `executable=False` from `attach`; `package_appimage` still requires
+  the bit on the image it builds. `test_appimage_holds_the_linux_package_for_recomplauncher`
+  now removes the bit before `attach` and checks that `verify_appimage` alone still refuses it
+  (it needs `squashfs-tools`, so it runs in Linux validation; skipped locally without them).
 
 Checks: cross-tests (2183 passed), the headless launcher checks (383), `modern_layout_check`
 (139, 20 new for photo mode), `performance_check` (19), and Linux runtime checks:
