@@ -921,3 +921,17 @@ losing focus during the intro: `[FOCUS-PAUSE] window has focus t=0.822; armed`, 
 of play `window lost focus t=44.695; pressing Select (attempt 1)` and `PAUSE open t=44.911`, and
 the PAUSE screen in the next screenshot. The Windows presenter change (counter off in photo
 mode), the Windows focus test and the UTF-16 photo path compile only on Windows (CI).
+
+## PR #30: feature test guide
+
+**Why:** the features of PRs #1 to #29 were each checked in their own PR, but nothing said how to
+test them all again, for example before a release.
+
+**How:** [../TESTING_FEATURES.md](../TESTING_FEATURES.md), linked from the docs index: setup and
+fast checks, a 15-minute smoke test, steps and expected results per feature with the automated
+check that covers it, and a checklist. A new feature adds its section and checklist row there.
+
+**Checked:** every relative link and heading anchor resolves; the fast checks and
+the netcode check run as written; names compared with the launcher's `Shell.axaml` and the check variables with
+`IntegrationChecks.cs` and `GameSession.cs`. No code changed. Not done: following every manual
+step in the game.
