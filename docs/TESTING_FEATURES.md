@@ -192,6 +192,13 @@ Run this first; if any step fails, stop and look at that feature's section.
   compiles again and ends ready; the old build keeps working until the new one finishes. Cancel
   stops the build, the launcher stays responsive (PR #16 on Linux), and the next **Build game**
   finishes normally.
+- **Where it is built:** press **Game files > Open folder**. The build is where the README's
+  [Where Build game puts the game](../README.md#where-build-game-puts-the-game) says:
+  - Linux: `game-source/<16 characters>/build-linux/`, with the program at
+    `game/recomp/reo_recomp` and `launcher-build.log` beside `game`;
+  - Windows: `src\<8 characters>\build-windows\`, with `game\recomp\reo_recomp.exe`,
+    `launcher-build.log` and the downloaded `tools`; the game runs from a copy in `game-cache`.
+  - Nothing is written outside the data folder.
 - **Automated:** the launcher build check visits every page and runs both builds:
 
   ```bash
@@ -1007,7 +1014,7 @@ Copy this table into a test report and fill in the last column.
 | --- | --- | --- | --- |
 | This release | Section 1 items | Each tested | |
 | Launcher | Setup guide | Opens on first start; **?** opens it | |
-| Launcher | Build / Rebuild / Cancel setup | "Ready to play" after each; cancel leaves it responsive | |
+| Launcher | Build / Rebuild / Cancel setup | "Ready to play" after each; cancel leaves it responsive; the build is in the data folder where the README says | |
 | Launcher | Build jobs and check folders | Jobs fit free memory; checks use `tmp/checks/` (ignored by git), nothing in `build-linux/` | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
 | Launcher | Patch notes | This version's notes, Older versions | |

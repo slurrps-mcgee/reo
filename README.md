@@ -338,6 +338,30 @@ The folder does not grow without limit: the launcher keeps the newest 40 session
 Windows the three newest copies of the game, and after an update only the new version's game
 source.
 
+### Where Build game puts the game
+
+**Build game** compiles the game inside the data folder (or the storage folder chosen in
+**Game files**); nothing is installed anywhere else on the computer. **Game files > Open
+folder** opens the data folder. Inside it:
+
+| What | Windows (`data` beside the launcher) | Linux (`~/.local/share/OutbreakEnhanced`) |
+| --- | --- | --- |
+| Game source, unpacked once per release | `src\<8 characters>\` | `game-source/<16 characters>/` |
+| The build | `src\<8 characters>\build-windows\` | `game-source/<16 characters>/build-linux/` |
+| The game program | `…\build-windows\game\recomp\reo_recomp.exe` | `…/build-linux/game/recomp/reo_recomp` |
+| The build's full log (a failed build names it) | `…\build-windows\launcher-build.log` | `…/build-linux/launcher-build.log` |
+| The build's copy of the disc (about 4 GB) | `…\build-windows\imports\` | `…/build-linux/imports/` |
+| Tools downloaded by the first build | Python in `tools\`; the compiler, CMake, Ninja, Git and the shader compiler in `…\build-windows\tools\` | none: the system's compilers |
+| The launcher's own copy of the disc (about 4 GB) | `imports\file1\` | `imports/file1/` |
+| What the game runs from | a copy of the program in `game-cache\` (the newest three are kept) | the program in the build |
+
+The characters name the release: they start the SHA-256 of its game source (`build-inputs.zip`
+on Windows, `game-source.zip` on Linux), so an update unpacks and builds beside the old one,
+which is removed once the new build succeeds. `native-build.json` beside the build's log tells
+the launcher where the game is. With RecompLauncher the same folders are in the data folder it
+manages. A Linux checkout builds in place, in its own `build-linux/`
+([docs/LINUX.md](docs/LINUX.md)).
+
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License and legal

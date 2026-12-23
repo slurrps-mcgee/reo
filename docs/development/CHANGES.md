@@ -1137,6 +1137,16 @@ should follow the camera, and feature explanations should drop their "File #1" l
   The release checklist (How To Bible, its docs checklist, ADDING_CHANGES step 4, CONTRIBUTING)
   rewrites section 1 with each release's notes; the docs index describes the guide; the launcher
   README drops a "File #1" qualifier.
+- **Where Build game puts the game** (asked for after the PR opened): a README table under *Where
+  your data lives*, from `SourceGameBuild.SourceRoot` (`src/<first 8 of the archive id>` on
+  Windows, `game-source/<16>` on Linux), `build.py`'s default `build-<os>/` and its
+  `game/recomp/reo_recomp(.exe)`, `launcher-build.log`, `disc_imports` (a package's build keeps its
+  own `imports/`), the Windows downloads (`PortablePython` in `data/tools/`, `build.py --tools`
+  defaulting to `build-windows/tools/`), `DiscImport`'s `imports/file1/` and `GameImageCache`'s
+  `game-cache/` (Windows only). Checked against an alpha.2 release build on Linux
+  (`~/.local/share/OutbreakEnhanced/game-source/ae591d97358f2f7a/build-linux/`, whose
+  `native-build.json` names that program). REQUIREMENTS, LINUX, LOCAL_BUILDS, the How To Bible,
+  the launcher README and the test guide link to it.
 
 **Checked:** cross-tests, `--headless-check` (388), `check_reference.py`, `modern_layout_check`
 (144), `performance_check` (24), the game built on Linux, 60 fps runtime checks at 1× (fixed,

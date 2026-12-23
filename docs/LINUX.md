@@ -53,8 +53,12 @@ its open files) with a backup, and restarts. A Linux zip without `package-manife
 Install the packages listed above (a release package does not need `dotnet-sdk-10.0`: its
 launcher carries its own runtime), extract the zip and run `./Outbreak.Launcher`. Choose your
 disc image and press **Build game**: the launcher unpacks `game-source.zip` once into
-`~/.local/share/OutbreakEnhanced/game-source/` and compiles the game there. The first build
-needs network access to fetch the pinned dependencies. Keep the extracted files together.
+`~/.local/share/OutbreakEnhanced/game-source/<16 characters>/` and compiles the game in its
+`build-linux/`: the program is `build-linux/game/recomp/reo_recomp`, the full log
+`build-linux/launcher-build.log`, and the build's disc copy `build-linux/imports/`. The README's
+[Where Build game puts the game](../README.md#where-build-game-puts-the-game) lists every folder.
+The first build needs network access to fetch the pinned dependencies. Keep the extracted files
+together.
 
 ## Build and play from the launcher
 
@@ -71,8 +75,9 @@ needs network access to fetch the pinned dependencies. Keep the extracted files 
    Play tab (or in Game files).
 3. Once the disc is verified, the Play tab shows **Build the game** with a **Build
    game** button, the same as the Windows release. Press it. The launcher imports the
-   disc, then runs `tools/linux/build.py` and shows its progress. The script's full
-   output is kept in `build-linux/launcher-build.log`.
+   disc, then runs `tools/linux/build.py` and shows its progress. From a checkout the
+   game is built in place: the program is `build-linux/game/recomp/reo_recomp` in the
+   checkout, and the script's full output is kept in `build-linux/launcher-build.log`.
 4. When the build finishes, the Play tab shows the game as ready. Press **Play**.
 5. To compile the game again (after pulling an update, or if a build went wrong), press
    **Rebuild game** next to **Choose ISO** in Game files. The current game is replaced

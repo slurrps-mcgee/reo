@@ -43,6 +43,13 @@ workflow.
 Completed builds are kept: later launches start the game directly. **Rebuild game** in
 Game files runs the script again on the same source.
 
+Where it all ends up, inside the data folder: the build is `src/<8>/build-windows/` on Windows
+and `game-source/<16>/build-linux/` on Linux; the program is `game/recomp/reo_recomp(.exe)`
+inside it, beside `launcher-build.log`, `native-build.json`, the build's disc copy (`imports/`)
+and, on Windows, the downloaded build tools (`tools/`). Windows runs a copy of the program from
+`data/game-cache/`. The README's
+[Where Build game puts the game](../README.md#where-build-game-puts-the-game) has the full table.
+
 On Windows the data folder path must stay at most 150 characters: the build nests deeply
 below it, and Windows will not start a program whose path passes 259 characters. The Play
 page explains when a folder is too deep.

@@ -110,6 +110,7 @@ One Python script per platform does the whole job: `tools/linux/build.py` and `t
 - `PrepareSource` unpacks it into the data folder under `src/<hash>/` (Linux: `game-source/<hash>/`), keyed by the archive’s SHA-256, so a new release gets a fresh copy. After that copy builds, `RemoveOlderSources` deletes the older releases’ copies.
 - `StampUnpacked` sets every unpacked file to the current time. Zip files store local times with no time zone, and files dated in the future made Ninja think the build was never finished.
 - `Build` runs the platform’s `build.py` against the player’s ISO and turns Ninja’s `[12/3400]` lines into the progress bar. The full log goes to `build-<os>/launcher-build.log`.
+- The build lives in that unpacked source: `build-windows/` or `build-linux/`, with the program at `game/recomp/reo_recomp(.exe)`, the record `native-build.json` and the build's disc copy in `imports/` (Windows also keeps its downloaded tools in `build-windows/tools/` and Python in `data/tools/`, and runs a copy of the program from `data/game-cache/`). The README's [Where Build game puts the game](../README.md#where-build-game-puts-the-game) is the player-facing table.
 - On Windows the data folder path must be 150 characters or fewer, because Windows refuses programs in paths over 259 characters.
 
 A Linux source checkout builds in place; a Windows checkout keeps its Visual Studio build (see `docs/BUILDING.md`).
