@@ -644,7 +644,7 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (copied once from `OutbreakRecomp`) |
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
-| Runtime check folder | `/var/tmp/reo-checks-<user>/`, Windows `%TEMP%\reo-checks-<user>\` (`IntegrationChecks.Folder`): one for every checkout, outside them, reused by every check (one at a time); the disc comes from the build’s copy |
+| Runtime check folder | `tmp/checks/` in the checkout, ignored by git (`IntegrationChecks.Folder`): one per checkout, shared by its worktrees (`PlatformPaths.MainCheckout`), reused by every check (one at a time); the disc comes from the build’s copy |
 | Disc copy | One per checkout: `build-<os>/imports/`, shared by its worktrees (`disc_imports` in `tools/linux/build.py`) |
 | Folders kept bounded | checks: the last check's logs only; session logs: newest 40 (`GameSession.KeptSessions`); Windows game copies: 3 (`GameImageCache.KeptImages`); release sources: the current one |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |

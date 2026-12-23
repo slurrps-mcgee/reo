@@ -17,7 +17,7 @@ internal static class HeadlessChecks {
         string output=args[Array.IndexOf(args,"--headless-check")+1];
         Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
         AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().SetupWithoutStarting();
-        // The launcher's data for the check lives in the temporary check folder (IntegrationChecks.Folder),
+        // The launcher's data for the check lives in the check folder, tmp/checks (IntegrationChecks.Folder),
         // not in DIR, which receives only report.json and the screenshots. REO_CHECK_ISO_FILE1 builds the
         // game from the disc: that run holds the check lock and keeps headless-data, emptied each time
         // but for the disc import. Other runs use headless-<process id>, removed by a later run.

@@ -91,29 +91,29 @@ internal static class IntegrationChecks {
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
     }
-    // Every runtime, service and headless disc check keeps its data in one temporary folder, outside
-    // every checkout: report.json, the last check's session logs and screenshots, and what is slow to
-    // make again (Kept). One folder for all checkouts, so one check runs at a time on the computer
-    // (Hold). Checks used to write under build-<os>/, which grew by gigabytes (a new data folder with
-    // a disc copy for every report folder). The game plays from the build's disc copy.
-    internal static IEnumerable<string> Folders() {
-        string name="reo-checks-"+string.Concat(Environment.UserName.Select(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_'?c:'_'));
-        // /var/tmp is on disk; /tmp is often held in memory, where a disc copy or a game's logs would
-        // take RAM.
-        if(!OperatingSystem.IsWindows()&&Directory.Exists("/var/tmp"))yield return Path.Combine("/var/tmp",name);
-        yield return Path.Combine(Path.GetTempPath(),name);
-    }
-    internal static string Folder()=>Folders().First();
+    // Every runtime, service and headless check keeps its data in tmp/checks in the checkout,
+    // ignored by git: report.json, the last check's session logs and screenshots, and what is slow
+    // to make again (Kept). A git worktree uses its main checkout's folder, so a checkout and its
+    // worktrees share one folder and run one check at a time (Hold), as they share one disc copy
+    // (build.py disc_imports). Checks used to write under build-<os>/, which grew by gigabytes (a
+    // new data folder with a disc copy for every report folder). The game plays from the build's
+    // disc copy.
+    internal static string Folder(string root)=>Path.Combine(PlatformPaths.MainCheckout(root),"tmp","checks");
     // Kept between checks: what is slow to make again. Session logs and screenshots are the last
     // check's only.
     static readonly string[] Kept={"imports","game-cache","tools","toolchains","server-python","server-python-runtime"};
-    // The first temporary folder that can be written, else DIR.
+    // Folder(root), or DIR where the checkout cannot be written (a launcher started from its
+    // read-only AppImage). tmp/.gitignore keeps the folder out of git on any branch, also one older
+    // than the /tmp/ line in .gitignore.
     internal static string Shared(string root,string? given) {
-        foreach(string folder in Folders()) {
-            try{Directory.CreateDirectory(folder);return folder;}
-            catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        string folder=Folder(root);
+        try {
+            Directory.CreateDirectory(folder);
+            string ignore=Path.Combine(Path.GetDirectoryName(folder)!,".gitignore");
+            if(Path.Exists(Path.Combine(PlatformPaths.MainCheckout(root),".git"))&&!File.Exists(ignore))File.WriteAllText(ignore,"*\n");
+            return folder;
         }
-        return given??throw new IOException("No temporary folder can be written for the check.");
+        catch(Exception error) when(given!=null&&error is IOException or UnauthorizedAccessException){return given;}
     }
     // build-<os>/checks, where checks kept their data before (PR #31): removed, unless DIR is in it.
     internal static void RemoveOldFolder(string root,string? given) {

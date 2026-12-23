@@ -41,9 +41,9 @@ machine from running out of memory or disk:
   `cmake --build build-linux/game --target reo_recomp --parallel 6` is quicker.
 - The disc is copied once per checkout, into `build-<os>/imports/`. A git worktree's build uses
   its main checkout's copy, and runtime checks play from that copy, so neither adds another.
-- Run runtime checks as `--runtime-check` without a folder name. Checks write nothing under the
-  checkout: every check, from any checkout, uses one temporary folder, `/var/tmp/reo-checks-<user>/` (Windows: `%TEMP%\reo-checks-<user>\`),
-  printed as `Check folder: …`. It holds the report and the last check's logs and screenshots,
+- Run runtime checks as `--runtime-check` without a folder name. Every check uses `tmp/checks/`
+  in the checkout, ignored by git (a worktree uses its main checkout's), printed as
+  `Check folder: …`; nothing goes into `build-<os>/`. It holds the report and the last check's logs and screenshots,
   and each check starts with a fresh memory card and settings. Run one at a time: a second check
   stops with "Another check is using …". A folder name, when given, receives only `report.json`;
   `--headless-check <folder>` puts only its report and screenshots there.

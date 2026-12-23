@@ -6,6 +6,19 @@ internal static class FolderGrowthTests {
         string root=Path.Combine(Path.GetTempPath(),"reo-folder-growth-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try {
+            // Checks keep their data in the main checkout's tmp/checks, also when run from a worktree.
+            string main=Path.Combine(root,"main"),worktree=Path.Combine(main,".claude","worktrees","w"),gitFolder=Path.Combine(main,".git","worktrees","w");
+            Directory.CreateDirectory(worktree);Directory.CreateDirectory(gitFolder);
+            File.WriteAllText(Path.Combine(main,"CMakeLists.txt"),"");
+            File.WriteAllText(Path.Combine(gitFolder,"commondir"),"../..\n");
+            File.WriteAllText(Path.Combine(worktree,".git"),"gitdir: "+gitFolder+"\n");
+            check(PlatformPaths.MainCheckout(worktree)==main,"A worktree's checks use its main checkout's folder");
+            check(PlatformPaths.MainCheckout(main)==main,"A main checkout's checks use its own folder");
+            string broken=Path.Combine(root,"broken");Directory.CreateDirectory(broken);
+            File.WriteAllText(Path.Combine(broken,".git"),"gitdir: "+Path.Combine(root,"missing")+"\n");
+            check(PlatformPaths.MainCheckout(broken)==broken&&PlatformPaths.MainCheckout(root)==root,
+                  "A folder that is not a worktree keeps its own check folder");
+
             string sessions=Path.Combine(root,"sessions");
             for(int i=0;i<45;i++)Directory.CreateDirectory(Path.Combine(sessions,$"20261201-1200{i/60:00}-{i%60:000}"));
             Directory.CreateDirectory(Path.Combine(sessions,"20000101-000000-fixture"));

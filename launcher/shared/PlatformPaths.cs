@@ -29,6 +29,22 @@ public static class PlatformPaths {
         string? data=Environment.GetEnvironmentVariable("XDG_DATA_HOME");
         return string.IsNullOrWhiteSpace(data) ? Path.Combine(home,".local","share") : data;
     }
+    // root, or for a git worktree (.git is a file naming its git folder, whose commondir leads to
+    // the main checkout's .git) the main checkout. Read without running git.
+    public static string MainCheckout(string root) {
+        try {
+            string git=Path.Combine(root,".git");
+            if (!File.Exists(git)) return root;
+            string line=File.ReadAllText(git).Trim();
+            if (!line.StartsWith("gitdir:",StringComparison.Ordinal)) return root;
+            string gitFolder=Path.GetFullPath(line["gitdir:".Length..].Trim(),root);
+            string common=Path.TrimEndingDirectorySeparator(Path.GetFullPath(File.ReadAllText(Path.Combine(gitFolder,"commondir")).Trim(),gitFolder));
+            string? main=Path.GetDirectoryName(common);
+            return Path.GetFileName(common)==".git" && main!=null && File.Exists(Path.Combine(main,"CMakeLists.txt")) ? main : root;
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) {
+            return root;
+        }
+    }
     public static string FindRoot(string start) {
         for (var folder=new DirectoryInfo(start);folder!=null;folder=folder.Parent)
             if (File.Exists(Path.Combine(folder.FullName,"native-build.json")) || File.Exists(Path.Combine(folder.FullName,"CMakeLists.txt")) || File.Exists(Path.Combine(folder.FullName,"distribution.json")) || File.Exists(Path.Combine(folder.FullName,"release.json")))
