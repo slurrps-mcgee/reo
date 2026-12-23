@@ -17,14 +17,15 @@ internal static class HeadlessChecks {
         string output=args[Array.IndexOf(args,"--headless-check")+1];
         Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
         AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().SetupWithoutStarting();
-        string dataHome=Path.Combine(Path.GetFullPath(output),"data");
-        // REO_CHECK_ISO_FILE1 builds the game from the disc. That run keeps its data in the shared check
-        // folder (IntegrationChecks.Folder), emptied each time but for the disc import, instead of a new
-        // 4 GB copy of the disc in every DIR.
-        string? shared=Environment.GetEnvironmentVariable("REO_CHECK_ISO_FILE1") is {Length:>0}
-            ? IntegrationChecks.Shared(PlatformPaths.FindRoot(AppContext.BaseDirectory),Path.GetFullPath(output)) : null;
-        using var checkLock=shared!=null?IntegrationChecks.Hold(shared):null;
-        if(shared!=null){dataHome=Path.Combine(shared,"headless-data");IntegrationChecks.Reset(dataHome,"imports");}
+        // The launcher's data for the check lives in the temporary check folder (IntegrationChecks.Folder),
+        // not in DIR, which receives only report.json and the screenshots. REO_CHECK_ISO_FILE1 builds the
+        // game from the disc: that run holds the check lock and keeps headless-data, emptied each time
+        // but for the disc import. Other runs use headless-<process id>, removed by a later run.
+        string checkFolder=IntegrationChecks.Shared(PlatformPaths.FindRoot(AppContext.BaseDirectory),Path.GetFullPath(output));
+        bool disc=Environment.GetEnvironmentVariable("REO_CHECK_ISO_FILE1") is {Length:>0};
+        using var checkLock=disc?IntegrationChecks.Hold(checkFolder):null;
+        string dataHome=Path.Combine(checkFolder,disc?"headless-data":"headless-"+Environment.ProcessId);
+        if(disc)IntegrationChecks.Reset(dataHome,"imports");else IntegrationChecks.RemoveFinishedHeadless(checkFolder);
         Storage.Configure(PlatformPaths.FindRoot(AppContext.BaseDirectory),dataHome);
         Task.Run(()=>Storage.Initialize(PlatformPaths.FindRoot(AppContext.BaseDirectory),false,null,default,false)).GetAwaiter().GetResult();
                 var window=new MainWindow(["--data-home",dataHome,"--static-capture"]);

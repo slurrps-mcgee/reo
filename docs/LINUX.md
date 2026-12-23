@@ -131,9 +131,10 @@ sends SIGTERM, and the game shuts down cleanly.
 
 - `tools/linux/build.py` builds File #1 from the v2.00 disc with clang 22 on Fedora 44.
 - `Outbreak.Launcher --runtime-check` launches the game through the launcher's real
-  game session. Every check uses `build-linux/checks/` (the report and the newest 40 session
-  logs) and plays from the game build's disc copy; each starts with a fresh memory card and
-  settings. Vulkan paraLLEl-GS ran on RADV with the resident GPU present path, at a
+  game session. Checks write nothing under the checkout: every check uses
+  `/var/tmp/reo-checks-<user>/` (on disk; `/tmp` is often memory), which holds the report and
+  the last check's logs and screenshots, and plays from the game build's disc copy; each starts
+  with a fresh memory card and settings. Vulkan paraLLEl-GS ran on RADV with the resident GPU present path, at a
   steady 60 presents per second. A scripted route went through the menus and reached
   gameplay (`[TEST-ROUTE] reached gameplay`), and the game exited cleanly with code 0.
 - With `REO_CHECK_CAMERA=third` or `first`, the runtime check plays the same route with
@@ -150,7 +151,8 @@ sends SIGTERM, and the game shuts down cleanly.
 - `Outbreak.Launcher --headless-check DIR` checks the Play tab. Without a game build, a
   Linux checkout offers the ISO build. With `REO_CHECK_ISO_FILE1=/path/to/iso` set, it
   also chooses the disc, presses **Build game** and waits until the game is ready (that run
-  keeps its data in `build-linux/checks/headless-data`, reusing the disc import). Add
+  keeps its data in `/var/tmp/reo-checks-<user>/headless-data`, reusing the disc import; DIR
+  receives only the report and screenshots). Add
   `REO_CHECK_REBUILD=1` to press **Rebuild game** afterwards as well.
 
 ## Known limits

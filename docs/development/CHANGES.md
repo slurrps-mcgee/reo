@@ -1013,6 +1013,16 @@ heading that must match the tag, the file now holds only the next release's note
   the AppImage is made from the Linux one) runs the same notes check as `prepare`, and the
   headless check, which Prepare release runs on each extracted package, fails when the
   launcher's embedded notes differ from the `PATCH_NOTES.md` beside it.
+- Checks write nothing under the checkout: `build-linux/` in the main checkout had grown from
+  5.7 to 11 GB with a branch cut before PR #31 (a `check-medium1` report folder with its own
+  4.2 GB data folder). `IntegrationChecks.Folder` is now one temporary folder for every checkout,
+  `/var/tmp/reo-checks-<user>` (on disk; `/tmp` is memory on many Linux systems) or
+  `%TEMP%\reo-checks-<user>` on Windows, falling back to the system temporary folder, then DIR.
+  It keeps the slow-to-make setups but only the last check's session logs (no `sessions` in
+  `Kept`), and its lock makes one check at a time on the computer. `RemoveOldFolder` deletes a
+  `build-<os>/checks` left by PR #31. The headless check's launcher data moves there as well
+  (`headless-<process id>`, removed by a later run; `headless-data` for the disc build), so its
+  DIR receives only the report and screenshots. The check prints `Check folder: …`.
 - Workflow: ADDING_CHANGES section 1, CONTRIBUTING and the How To Bible (section 9) give every
   change six steps: branch, change, `CHANGELOG.md`, `PATCH_NOTES.md` only for a new release,
   `README.md` for new features, PR.
@@ -1027,4 +1037,8 @@ found in the newest published release and refused when publishing, and both plat
 refusing stale notes and shipping this release's); `release.py prepare` with
 the workflow's settings for `v2.0.0-alpha.2`; launcher cross-tests (2193, 2 new in
 `PatchNotesTests`); the headless launcher check (the window's version heading, Older versions,
-and the embedded notes equal to the checkout's `PATCH_NOTES.md`).
+and the embedded notes equal to the checkout's `PATCH_NOTES.md`). Check folder: a runtime check
+passed printing `Check folder: /var/tmp/reo-checks-<user>` (520 KB after the run), removed the
+worktree's old `build-linux/checks`, and wrote nothing under `build-linux/`; two headless checks
+passed (385) with only the report and screenshots in their folder, the second removing the
+first's `headless-<id>` data.

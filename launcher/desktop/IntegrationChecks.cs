@@ -10,6 +10,8 @@ internal static class IntegrationChecks {
         string? given=at+1<args.Length&&!args[at+1].StartsWith("--",StringComparison.Ordinal)?Path.GetFullPath(args[at+1]):null;
         string shared=Shared(root,given),output=given??shared;
         using var held=Hold(shared);
+        RemoveOldFolder(root,given);
+        Console.WriteLine("Check folder: "+shared);
         Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
         Reset(Path.Combine(shared,"data"),Kept);Storage.Configure(root,Path.Combine(shared,"data"));
         using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(4));
@@ -89,22 +91,48 @@ internal static class IntegrationChecks {
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
     }
-    // Every runtime and service check shares this folder beside the game build: report.json, game
-    // cache, server setup and the newest session logs (GameSession.KeptSessions); the game plays from
-    // the build's disc copy. Each report folder used to get its own data folder, a new 4 GB copy of
-    // the disc every run.
-    internal static string Folder(string root)=>Path.Combine(root,
-        OperatingSystem.IsWindows()?"build-windows":OperatingSystem.IsMacOS()?"build-macos":"build-linux","checks");
-    // Kept between checks: what is slow to make again, and the session logs (pruned by GameSession).
-    static readonly string[] Kept={"imports","game-cache","sessions","tools","toolchains","server-python","server-python-runtime"};
-    // Folder(root), or DIR where root cannot be written (a launcher started from its read-only AppImage).
-    internal static string Shared(string root,string? given) {
-        string folder=Folder(root);
-        try{Directory.CreateDirectory(folder);return folder;}
-        catch(Exception error) when(given!=null&&error is IOException or UnauthorizedAccessException){return given;}
+    // Every runtime, service and headless disc check keeps its data in one temporary folder, outside
+    // every checkout: report.json, the last check's session logs and screenshots, and what is slow to
+    // make again (Kept). One folder for all checkouts, so one check runs at a time on the computer
+    // (Hold). Checks used to write under build-<os>/, which grew by gigabytes (a new data folder with
+    // a disc copy for every report folder). The game plays from the build's disc copy.
+    internal static IEnumerable<string> Folders() {
+        string name="reo-checks-"+string.Concat(Environment.UserName.Select(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_'?c:'_'));
+        // /var/tmp is on disk; /tmp is often held in memory, where a disc copy or a game's logs would
+        // take RAM.
+        if(!OperatingSystem.IsWindows()&&Directory.Exists("/var/tmp"))yield return Path.Combine("/var/tmp",name);
+        yield return Path.Combine(Path.GetTempPath(),name);
     }
-    // One check at a time (runtime, service or headless): they share this folder, and two games at
-    // once double the memory.
+    internal static string Folder()=>Folders().First();
+    // Kept between checks: what is slow to make again. Session logs and screenshots are the last
+    // check's only.
+    static readonly string[] Kept={"imports","game-cache","tools","toolchains","server-python","server-python-runtime"};
+    // The first temporary folder that can be written, else DIR.
+    internal static string Shared(string root,string? given) {
+        foreach(string folder in Folders()) {
+            try{Directory.CreateDirectory(folder);return folder;}
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        }
+        return given??throw new IOException("No temporary folder can be written for the check.");
+    }
+    // build-<os>/checks, where checks kept their data before (PR #31): removed, unless DIR is in it.
+    internal static void RemoveOldFolder(string root,string? given) {
+        string old=Path.Combine(root,OperatingSystem.IsWindows()?"build-windows":OperatingSystem.IsMacOS()?"build-macos":"build-linux","checks");
+        if(!Directory.Exists(old)||given!=null&&(given+Path.DirectorySeparatorChar).StartsWith(old+Path.DirectorySeparatorChar,StringComparison.Ordinal))return;
+        try{Directory.Delete(old,true);Console.WriteLine("Removed the old check folder "+old);}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+    }
+    // headless-<process id> folders of headless checks that have ended.
+    internal static void RemoveFinishedHeadless(string checks) {
+        foreach(var folder in new DirectoryInfo(checks).EnumerateDirectories("headless-*")) {
+            if(!int.TryParse(folder.Name["headless-".Length..],out int id)||id==Environment.ProcessId)continue;
+            try{using var process=Process.GetProcessById(id);if(!process.HasExited)continue;}
+            catch(Exception error) when(error is ArgumentException or InvalidOperationException){}
+            try{folder.Delete(true);}catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        }
+    }
+    // One check at a time (runtime, service or headless disc build): they share this folder, and two
+    // games at once double the memory.
     internal static FileStream Hold(string shared) {
         Directory.CreateDirectory(shared);
         try{return new FileStream(Path.Combine(shared,"checks.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}

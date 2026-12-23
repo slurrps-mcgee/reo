@@ -83,24 +83,24 @@ python3 -m unittest discover -s tools/release -p 'test_*.py'
 ```
 
 **Runtime checks** start the real game through the launcher, follow a scripted route into
-gameplay and write `report.json` (`"passed": true` is a pass). Every check uses the same folder,
-`build-linux/checks/` (`build-windows/checks/` on Windows): the report and logs in
-`data/sessions/*/stderr.log` (the newest 40 runs are kept). The game plays from the disc copy the
-build made, so a check copies nothing:
+gameplay and write `report.json` (`"passed": true` is a pass). Checks write nothing under the
+checkout: every check uses one temporary folder, `/var/tmp/reo-checks-<user>/` (Windows: `%TEMP%\reo-checks-<user>\`), printed as
+`Check folder: …`, with the report and the last check's logs in `data/sessions/*/stderr.log`. The
+game plays from the disc copy the build made, so a check copies nothing:
 
 ```bash
 build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
 - Each check starts with a fresh memory card and settings and replaces the last `report.json`
-  and screenshots (`build-linux/checks/data/play/file1/gpu-shot-*.bmp`). Run checks one after another: a second
+  and screenshots (`/var/tmp/reo-checks-<user>/data/play/file1/gpu-shot-*.bmp`). Run checks one after another: a second
   check started while one runs stops with a message. No new folder is needed for a run.
 - Controllers plugged into the machine are ignored during a check. `REO_CHECK_CONTROLLERS=1` lets
   them reach the game.
 - `REO_CHECK_PLAY_SECONDS=10..120` sets how long it keeps playing. Give a check with a pad script
   enough time to finish the script.
 - Add `REO_GPU_SHOT_EVERY_SECONDS=1` for a screenshot each second
-  (`build-linux/checks/data/play/file1/gpu-shot-NN.bmp`).
+  (`/var/tmp/reo-checks-<user>/data/play/file1/gpu-shot-NN.bmp`).
 - Every variable is listed in
   [development/ADDING_CHANGES.md](development/ADDING_CHANGES.md#runtime-checks-the-real-game-scripted).
 - Pad script times count from the game's start. Gameplay starts at about 24.5 s, or about 44.6 s
@@ -153,11 +153,13 @@ Run this first; if any step fails, stop and look at that feature's section.
 - **Expect:** the build prints `Compile jobs: N (T threads, X GiB free memory; --jobs overrides)`;
   N is the thread count minus 2, or less when free memory is short (about 1.5 GB a job, 2 GB
   left free). `build-linux/` has one `parallel-gs-controls` folder, not a new one per build.
-  Both checks write `build-linux/checks/report.json` and play from the build's disc copy (no
-  `imports` folder appears under `build-linux/checks/data/`); the third check stops with "Another
+  Both checks print `Check folder: /var/tmp/reo-checks-<user>`, write `report.json` there and
+  play from the build's disc copy (no `imports` folder appears in it); `build-linux/` does not
+  grow and has no `checks` folder (an old one is removed); the third check stops with "Another
   check is using …". In a git worktree, the build prints no disc import of its own and its
   `native-build.json` `data` points into the main checkout's `build-linux/imports/`.
-  `data/sessions` (in the checks folder and in your own data folder) keeps the newest 40 runs.
+  The check folder keeps only the last check's session logs; your own data folder's
+  `data/sessions` keeps the newest 40 runs.
   On Windows, `data/game-cache` keeps the newest three game copies after rebuilds.
 - **Automated:** the launcher cross-tests (`FolderGrowthTests`: session logs, game copies and
   release sources; `DiscImportTests`: a build's disc copy is used as the imported disc).
@@ -629,7 +631,7 @@ Copy this table into a test report and fill in the last column.
 | --- | --- | --- | --- |
 | Launcher | Setup guide | Opens on first start; **?** opens it | |
 | Launcher | Build / Rebuild game | "Ready to play" after each | |
-| Launcher | Build jobs and check folders | Jobs fit free memory; checks reuse `build-linux/checks/` | |
+| Launcher | Build jobs and check folders | Jobs fit free memory; checks use `/var/tmp/reo-checks-<user>/`, nothing under the checkout | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
 | Launcher | Patch notes, updates | This version's notes, Older versions; update installs and restarts | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |

@@ -160,10 +160,12 @@ build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
 The check starts the game through the launcher's real game session, follows a scripted route to
-gameplay and writes `build-linux/checks/report.json`; logs are in
-`build-linux/checks/data/sessions/*/stderr.log`. Every check reuses that folder and plays from
-the game build's disc copy (a new folder per run used to copy the 4 GB disc each time), starts
-with a fresh memory card and settings, and runs alone. A worktree's build uses its main
+gameplay and writes `report.json` to the check folder, `/var/tmp/reo-checks-<user>/` (Windows:
+`%TEMP%\reo-checks-<user>\`), printed as `Check folder: …`; logs are in its
+`data/sessions/*/stderr.log`. Checks write nothing under the checkout. Every check, from any
+checkout, reuses that folder and plays from the game build's disc copy (a new folder per run used
+to copy the 4 GB disc each time), starts with a fresh memory card and settings, keeps only the
+last check's logs and screenshots, and runs alone. A worktree's build uses its main
 checkout's disc copy (`build-linux/imports/`), so a worktree adds no copy either. Variables:
 
 | Variable | Effect |
@@ -171,7 +173,7 @@ checkout's disc copy (`build-linux/imports/`), so a worktree adds no copy either
 | `REO_CHECK_CAMERA=third\|first` | Play with the modern camera and check its motion |
 | `REO_CHECK_PLAY_SECONDS=10..120` | How long to keep playing (also with the fixed camera) |
 | `REO_CHECK_FPS=60` | Frame rate |
-| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `build-linux/checks/data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
+| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `/var/tmp/reo-checks-<user>/data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
 | `REO_GPU_SHOT_BURST=39.0:120` | Instead: 120 consecutive frames (at most 120) from 39 s after the game starts, to `gpu-burst-NNN.bmp`, for frame-to-frame motion |
 | `REO_TEST_CHARACTER=0-7`, `REO_ACTOR_LOG=1` | Play that character; log the player's action bytes when they change |
 | `REO_ACTOR_DUMP=39.5:46` | Write the player's whole character record (0x10E0 bytes, after a double time) each poll in that window to `data/play/file1/actor-dump.bin` |
