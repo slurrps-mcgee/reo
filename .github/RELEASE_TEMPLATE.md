@@ -1,12 +1,13 @@
 # RE: Outbreak Enhanced <version> release notes
 
-Prepare release writes the release notes itself: with the **notes** input left empty it
-takes the `## <tag>` section of `PATCH_NOTES.md` (the same text the launcher's **Patch
-notes** window shows) and adds the build commit, how each package starts and the
-`<!-- reo:requires-rebuild -->` marker. Write the player-facing notes in `PATCH_NOTES.md`;
-use this template only to check that section before a run.
+Prepare release writes the release notes itself: it takes the whole of `PATCH_NOTES.md` (the
+same text the launcher's **Patch notes** window shows under its own version) and adds the build
+commit, how each package starts and the `<!-- reo:requires-rebuild -->` marker. Rewrite
+`PATCH_NOTES.md` for each release, with no version headings (the release title and the launcher
+add the version); use this template only to check it before a run. A publish run stops if the
+notes are the same as the last release's.
 
-## The section should cover
+## The notes should cover
 
 - **What is new**, grouped as in `PATCH_NOTES.md` (platforms, controls, camera, graphics,
   game options, online, cheats, launcher, fixes).

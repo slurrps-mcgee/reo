@@ -989,3 +989,42 @@ own two 4 GB copies were removed, and a runtime check passed playing from the ma
 copy (`importedData` in `launch.json`) with `build-linux/checks` at 2 MB; cross-tests 2191 (2 new
 in `DiscImportTests`: a build's copy is used without another, a changed ISO's is not). Not run here: the Windows build script and
 the Windows game-cache path (CI compiles them) and the `REO_CHECK_ISO_FILE1` headless build.
+
+## PR #32: patch notes rewritten for each release
+
+**Why:** Prepare release for `v2.0.0-alpha.2` stopped at its first step: "PATCH_NOTES.md has no
+section for v2.0.0-alpha.2". The notes had to be a `## <tag>` section matching the version typed
+into the workflow, and after alpha.1 shipped nothing started an alpha.2 section (PR #31 had added
+its fixes under the released alpha.1 heading). Rather than keep every version in one file with a
+heading that must match the tag, the file now holds only the next release's notes.
+
+**How:**
+
+- `tools/release/release.py`: `release_notes` is the whole of `PATCH_NOTES.md`; it refuses an
+  empty file and any version heading (the release title and the launcher add the version).
+  `check_notes_are_new` (in `prepare`, before anything is built) reads the newest published
+  release other than this tag (`published_with`, its body up to `BUILT_FROM`) and stops a publish
+  run whose notes are the same; a validate-only run warns. `.github/workflows/release.yml` gives
+  that step the workflow token.
+- Launcher: `PatchNotes.ForVersion` heads the notes with the launcher's version
+  (`Updates.BuildLabel`), `##` and `###` are both section headings, and the Patch notes window
+  has **Older versions**, which opens the Releases page.
+- Both platforms take this release's notes: `package_platform` (the Windows and Linux packages;
+  the AppImage is made from the Linux one) runs the same notes check as `prepare`, and the
+  headless check, which Prepare release runs on each extracted package, fails when the
+  launcher's embedded notes differ from the `PATCH_NOTES.md` beside it.
+- Workflow: ADDING_CHANGES section 1, CONTRIBUTING and the How To Bible (section 9) give every
+  change six steps: branch, change, `CHANGELOG.md`, `PATCH_NOTES.md` only for a new release,
+  `README.md` for new features, PR.
+- `PATCH_NOTES.md` is alpha.2's notes: the two fixes from PR #31, Older versions, and the
+  rebuild note. Earlier versions' notes stay on their GitHub releases and in git history.
+- Docs: CI, the How To Bible (release section, Example B, the what-to-update table, the release
+  checklist), `.github/RELEASE_TEMPLATE.md`, README, REQUIREMENTS, the launcher README, the test
+  guide, ADDING_CHANGES, CONTRIBUTING and CHANGELOG.
+
+**Checked:** release tests (33, with whole-file notes, version headings refused, repeated notes
+found in the newest published release and refused when publishing, and both platform packages
+refusing stale notes and shipping this release's); `release.py prepare` with
+the workflow's settings for `v2.0.0-alpha.2`; launcher cross-tests (2193, 2 new in
+`PatchNotesTests`); the headless launcher check (the window's version heading, Older versions,
+and the embedded notes equal to the checkout's `PATCH_NOTES.md`).

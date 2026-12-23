@@ -234,12 +234,22 @@ internal static class HeadlessChecks {
         Check(notes is {IsVisible:true}&&notes.Title=="Patch notes","Patch notes button did not open the patch notes window.");
         notesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Dispatcher.UIThread.RunJobs();
         Check(window.patchNotesWindow==notes,"Patch notes opened a second window.");
+        // The notes are this version's only (PATCH_NOTES.md is rewritten for each release): the
+        // launcher's version heads them, and Older versions opens the Releases page.
         var notesScroll=notes!.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s=>s.Name=="PatchNotesScroll");
-        Check(notesScroll!=null&&notesScroll.Extent.Height>notesScroll.Viewport.Height+100,"Patch notes are not shown in a scrolling view.");
-        Check(notes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text?.StartsWith("v"+Updates.DefaultVersion)==true),"Patch notes do not show this version's section.");
+        Check(notesScroll is {VerticalScrollBarVisibility:ScrollBarVisibility.Auto},"Patch notes are not shown in a scrolling view.");
+        Check((notesScroll!.Content as StackPanel)?.Children.FirstOrDefault() is TextBlock{Text:var heading}&&heading=="v"+Updates.BuildLabel(window.root),"Patch notes are not headed by this launcher's version.");
+        Check(notes.GetVisualDescendants().OfType<Button>().Any(b=>b.Name=="PatchNotesOlder"&&b.IsVisible),"Patch notes have no Older versions button.");
+        // Release packages (Windows, Linux, the AppImage) and a checkout have PATCH_NOTES.md beside the
+        // launcher: the window shows exactly that file, this release's notes and nothing older.
+        string shippedNotes=Path.Combine(window.root,"PATCH_NOTES.md");
+        if(File.Exists(shippedNotes))Check(PatchNotes.Load().Replace("\r\n","\n").Trim()==File.ReadAllText(shippedNotes).Replace("\r\n","\n").Trim(),"The launcher's patch notes are not the PATCH_NOTES.md shipped with it.");
         using(var bitmap=notes.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Patch-notes.png"));
-        notesScroll!.Offset=new Vector(0,notesScroll.Extent.Height);Dispatcher.UIThread.RunJobs();
-        Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
+        notes.Height=notes.MinHeight;Dispatcher.UIThread.RunJobs();
+        if(notesScroll!.Extent.Height>notesScroll.Viewport.Height){
+            notesScroll.Offset=new Vector(0,notesScroll.Extent.Height);Dispatcher.UIThread.RunJobs();
+            Check(notesScroll.Offset.Y>0,"Patch notes do not scroll.");
+        }
         notes.Close();Dispatcher.UIThread.RunJobs();
         Check(window.patchNotesWindow==null,"Closing the patch notes window did not release it.");
         // Setup guide: the sidebar's ? button opens one window with File #1 and File #2 steps,

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Avalonia.Controls.Primitives;
 
 namespace Outbreak.Launcher.Desktop;
 
-// Patch notes: the embedded PATCH_NOTES.md in a scrolling window over the launcher.
+// Patch notes: the embedded PATCH_NOTES.md under this launcher's version, in a scrolling window over
+// the launcher. Older versions' notes are on the Releases page (Older versions).
 public partial class MainWindow {
     internal Window? patchNotesWindow;
 
@@ -18,7 +20,7 @@ public partial class MainWindow {
             Status.Text = "The patch notes could not be opened: " + error.Message;
             return;
         }
-        patchNotesWindow = CreatePatchNotesWindow(PatchNotes.Parse(text));
+        patchNotesWindow = CreatePatchNotesWindow(PatchNotes.ForVersion(text, Updates.BuildLabel(root)));
         patchNotesWindow.Closed += (_, _) => patchNotesWindow = null;
         patchNotesWindow.Show(this);
     }
@@ -41,7 +43,7 @@ public partial class MainWindow {
                 block.FontSize = 21;
                 block.LineHeight = 28;
                 block.Foreground = accent;
-                block.Margin = new Thickness(0, 22, 0, 6);
+                block.Margin = new Thickness(0, content.Children.Count == 0 ? 0 : 22, 0, 6);
                 break;
             case PatchNoteKind.Section:
                 block.FontSize = 17;
@@ -67,9 +69,20 @@ public partial class MainWindow {
                                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var close = new Button { Content = "Close", MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Right,
                                  Margin = new Thickness(0, 12, 24, 18) };
+        var older = new Button { Name = "PatchNotesOlder", Content = "Older versions", MinWidth = 96,
+                                 Margin = new Thickness(24, 12, 0, 18) };
+        ToolTip.SetTip(older, "Notes for earlier versions, on the Releases page");
+        older.Click += (_, _) => {
+            try { Process.Start(new ProcessStartInfo(Updates.ReleasesPage) { UseShellExecute = true }); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        };
+        var bar = new Grid { ColumnDefinitions = new("Auto,*,Auto") };
+        Grid.SetColumn(close, 2);
+        bar.Children.Add(older);
+        bar.Children.Add(close);
         var layout = new DockPanel();
-        DockPanel.SetDock(close, Dock.Bottom);
-        layout.Children.Add(close);
+        DockPanel.SetDock(bar, Dock.Bottom);
+        layout.Children.Add(bar);
         layout.Children.Add(new Border { BorderBrush = VisualPalette.Brush(Palette.Text, Palette.Divider),
                                          BorderThickness = new Thickness(0, 0, 0, 1), Child = scroll });
         var window = new Window { Title = "Patch notes", Width = 760, Height = 640, MinWidth = 420, MinHeight = 320,

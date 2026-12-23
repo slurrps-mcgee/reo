@@ -277,22 +277,51 @@ class ReleaseTests(unittest.TestCase):
             release.publish(self.root)
         run.assert_not_called()
 
-    def test_prepare_checks_the_release_without_network(self):
+    def test_prepare_checks_the_notes_before_anything_is_built(self):
         (self.root / 'launcher').mkdir()
         (self.root / 'launcher/Updates.cs').write_text('public const string DefaultVersion = "2.0.0";')
         environment = {'RELEASE_TAG': 'v2.0.0-rc1', 'PRERELEASE': 'true', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
                        'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_SHA': 'a' * 40,
                        'GITHUB_REF': 'refs/heads/develop'}
-        # The notes come only from PATCH_NOTES.md: without a section for the tag nothing is built.
-        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
-                patch.object(release, 'api'), self.assertRaisesRegex(ValueError, "no section for v2.0.0-rc1"):
+        last = [{'tag_name': 'v2.0.0-rc2', 'draft': True, 'body': '- Draft'},
+                {'tag_name': 'v2.0.0-rc0', 'draft': False, 'body': '- Notes\r\n\r\nBuilt from `b`. Each package'}]
+        # The notes are the whole of PATCH_NOTES.md: missing, or with version headings, nothing is built.
+        for text, message in ((None, 'PATCH_NOTES.md is empty'),
+                              ('## v2.0.0-rc1 (testing prerelease)\n\n- Notes\n', 'without version headings')):
+            if text is not None:
+                (self.root / 'PATCH_NOTES.md').write_text(text)
+            with self.subTest(message=message), patch.dict(os.environ, environment), \
+                    patch.object(release, 'run', return_value='a' * 40), patch.object(release, 'api') as api, \
+                    self.assertRaisesRegex(ValueError, message):
+                release.prepare(self.root, self.root / 'work')
+            api.assert_not_called()
+            self.assertFalse((self.root / 'work').exists())
+        # Notes left from the last published release stop a publish run before anything is built.
+        (self.root / 'PATCH_NOTES.md').write_text('- Notes\n')
+        with patch.dict(os.environ, environment | {'PUBLISH': 'true'}), \
+                patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api', return_value=last) as api, \
+                self.assertRaisesRegex(ValueError, 'still holds the notes published with v2.0.0-rc0'):
             release.prepare(self.root, self.root / 'work')
+        api.assert_called_once_with('repos/owner/repo/releases?per_page=20')
         self.assertFalse((self.root / 'work').exists())
-        (self.root / 'PATCH_NOTES.md').write_text('# Notes\n\n## v2.0.0-rc1 (testing prerelease)\n\n- Notes\n')
-        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
-                patch.object(release, 'api') as api:
+        # A publish run that cannot read the last release stops too.
+        with patch.dict(os.environ, environment | {'PUBLISH': 'true'}), \
+                patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api', side_effect=RuntimeError('gh failed (4)')), \
+                self.assertRaisesRegex(ValueError, 'Could not compare'):
             release.prepare(self.root, self.root / 'work')
-        api.assert_not_called()
+        # A validate-only run warns and goes on.
+        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api', return_value=last), \
+                patch('builtins.print') as printed:
+            release.prepare(self.root, self.root / 'work')
+        self.assertTrue(any('::warning::' in str(call) for call in printed.call_args_list))
+        shutil.rmtree(self.root / 'work')
+        (self.root / 'PATCH_NOTES.md').write_text('- New notes\n')
+        with patch.dict(os.environ, environment), patch.object(release, 'run', return_value='a' * 40), \
+                patch.object(release, 'api', return_value=last):
+            release.prepare(self.root, self.root / 'work')
         opts = json.loads((self.root / 'work/options.json').read_text())
         self.assertEqual((opts['source'], opts['repository'], opts['publication']),
                          ('a' * 40, 'owner/repo', 'validate-only'))
@@ -324,16 +353,35 @@ class PatchNotesTests(unittest.TestCase):
     def setUp(self):
         clean_environment(self)
 
-    def test_release_notes_come_from_the_matching_patch_notes_section(self):
+    def test_release_notes_are_the_whole_patch_notes_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            self.assertIsNone(release.patch_notes(root, 'v2.0.0-rc1'))
-            (root / 'PATCH_NOTES.md').write_text(
-                '# Notes\n\nIntro.\n\n## v2.0.0-rc10\n\n- Wrong one\n\n'
-                '## v2.0.0-rc1 (testing prerelease)\n\n### Fixes\n\n- Right one\n\n## v1.0.20\n\n- Old\n')
-            self.assertEqual(release.patch_notes(root, 'v2.0.0-rc1'),
-                             '## v2.0.0-rc1 (testing prerelease)\n\n### Fixes\n\n- Right one')
-            self.assertIsNone(release.patch_notes(root, 'v3.0.0'))
+            self.assertIsNone(release.patch_notes(root))
+            (root / 'PATCH_NOTES.md').write_text(' \n\n')
+            self.assertIsNone(release.patch_notes(root))
+            (root / 'PATCH_NOTES.md').write_bytes(b'Intro.\r\n\r\n## Fixes\r\n\r\n- One v2.0.0 fix\r\n')
+            self.assertEqual(release.release_notes(root), 'Intro.\n\n## Fixes\n\n- One v2.0.0 fix')
+            for heading in ('## v2.0.0-rc1 (testing prerelease)', '# 1.0.20', '### v3.1.4'):
+                with self.subTest(heading=heading):
+                    (root / 'PATCH_NOTES.md').write_text('- Notes\n\n' + heading + '\n\n- Old\n')
+                    with self.assertRaisesRegex(ValueError, 'without version headings'):
+                        release.release_notes(root)
+
+    def test_repeated_notes_are_found_in_the_newest_published_release(self):
+        body = '- Notes' + release.BUILT_FROM + 'abc`. Each package holds the launcher.'
+        cases = (([{'tag_name': 'v2.0.0-rc1', 'draft': False, 'body': body}], 'v2.0.0-rc1'),
+                 ([{'tag_name': 'v2.0.0-rc1', 'draft': False, 'body': body.replace('\n', '\r\n')}], 'v2.0.0-rc1'),
+                 ([{'tag_name': 'v2.0.0-rc2', 'draft': True, 'body': '- Other'},
+                   {'tag_name': 'v2.0.0-rc1', 'draft': False, 'body': body}], 'v2.0.0-rc1'),
+                 # The release being prepared (a rerun after its draft or tag exists) is not "the last one".
+                 ([{'tag_name': 'v2.0.0-rc3', 'draft': False, 'body': body}], None),
+                 ([{'tag_name': 'v2.0.0-rc1', 'draft': False, 'body': '- Other' + release.BUILT_FROM + 'abc`.'},
+                   {'tag_name': 'v2.0.0-rc0', 'draft': False, 'body': body}], None),
+                 ([], None))
+        for releases, expected in cases:
+            with self.subTest(expected=expected, releases=len(releases)), \
+                    patch.object(release, 'api', return_value=releases):
+                self.assertEqual(release.published_with('- Notes', 'owner/repo', 'v2.0.0-rc3'), expected)
 
     def test_every_launcher_package_has_a_license_notice(self):
         # The launcher is published self-contained: every NuGet package in its lock file ships
@@ -351,15 +399,10 @@ class PatchNotesTests(unittest.TestCase):
             with self.subTest(license=link):
                 self.assertTrue((root / link).is_file(), link)
 
-    def test_shipped_patch_notes_cover_the_launcher_version(self):
+    def test_shipped_patch_notes_are_release_notes(self):
+        # PATCH_NOTES.md holds the next release's notes only: some text, no version headings.
         root = Path(__file__).resolve().parents[2]
-        version = re.search(r'DefaultVersion\s*=\s*"([^"]+)"', (root / 'launcher/Updates.cs').read_text(encoding='utf-8-sig'))[1]
-        # The newest section is for this launcher version (its tag, such as v2.0.0-alpha.1).
-        newest = next(line[3:].split()[0] for line in (root / 'PATCH_NOTES.md').read_text(encoding='utf-8').splitlines()
-                      if line.startswith('## '))
-        self.assertRegex(newest, r'\Av' + re.escape(version) + r'(-|\Z)',
-                         'PATCH_NOTES.md needs a section for the launcher version ' + version)
-        self.assertEqual(release.release_notes(root, newest).splitlines()[0][3:].split()[0], newest)
+        self.assertTrue(release.release_notes(root))
 
 @unittest.skipIf(os.name == 'nt', 'Platform packages carry Unix permissions')
 class PlatformPackageTests(unittest.TestCase):
@@ -376,7 +419,7 @@ class PlatformPackageTests(unittest.TestCase):
                       'tools/linux/build.py': 'print("build")\n', 'tools/macos/build.py': 'print("build")\n',
                       'StartLauncher.sh': '#!/bin/sh\n', 'StartOutbreakMac.command': '#!/bin/zsh\n',
                       'LICENSE': 'license\n', 'NOTICE.md': 'notice\n',
-                      'PATCH_NOTES.md': '# Notes\n\n## v2.0.0-rc1 (testing prerelease)\n\n- Fixture notes\n',
+                      'PATCH_NOTES.md': 'Intro.\n\n## Fixes\n\n- Fixture notes\n',
                       'LICENSES/MIT.txt': 'mit\n', 'docs/GUIDE.md': 'guide\n', 'runtime/a.cpp': 'int a;\n',
                       'tools/windows/build.py': 'print("build")\n', 'launcher/native.manifest': '<assembly/>\n',
                       'launcher/Assets/game-icon.rc': '1 ICON "app-icon.ico"\n', 'launcher/Assets/app-icon.ico': 'ico',
@@ -436,6 +479,22 @@ class PlatformPackageTests(unittest.TestCase):
             release.package_platform(self.source, self.root / work, platform, self.launchers[platform],
                                      self.server if platform == 'win-x64' else None)
         return self.root / work / release.platform_package_name(self.TAG, platform)
+
+    def test_every_platform_package_takes_this_releases_patch_notes(self):
+        # Windows and Linux packages ship PATCH_NOTES.md (their launchers embed it): this release's
+        # notes, so a package refuses an empty file or one that still carries version headings.
+        for text, message in (('## v2.0.0-rc0 (testing prerelease)\n\n- Old\n', 'without version headings'),
+                              ('\n', 'PATCH_NOTES.md is empty')):
+            self.commit({'PATCH_NOTES.md': text})
+            for platform in ('win-x64', 'linux-x64'):
+                with self.subTest(platform=platform, message=message), self.assertRaisesRegex(ValueError, message):
+                    self.package(platform, 'work-' + platform)
+                self.assertFalse((self.root / ('work-' + platform)).exists())
+        self.commit({'PATCH_NOTES.md': 'Intro.\n\n## Fixes\n\n- This release\n'})
+        for platform in ('win-x64', 'linux-x64'):
+            with self.subTest(platform=platform), zipfile.ZipFile(self.package(platform, 'ok-' + platform)) as archive:
+                notes = next(n for n in archive.namelist() if n.endswith('/PATCH_NOTES.md'))
+                self.assertEqual(archive.read(notes), b'Intro.\n\n## Fixes\n\n- This release\n')
 
     def test_linux_package_holds_the_launcher_build_and_one_game_source_archive(self):
         package = self.package()
@@ -568,7 +627,8 @@ class PlatformPackageTests(unittest.TestCase):
 
     def make_plan(self, work):
         windows = self.package('win-x64', 'work-windows-' + work.name)
-        with self.env():
+        # No earlier release to compare the notes with (prepare reads the newest one).
+        with self.env(), patch.object(release, 'api', return_value=[]):
             release.prepare(self.source, work)
             release.finalize(work, windows.parent, self.source)
         return windows.name
@@ -581,7 +641,7 @@ class PlatformPackageTests(unittest.TestCase):
         self.assertEqual([a['name'] for a in plan['assets']], [name, name + '.sha256'])
         self.assertEqual(plan['platforms'], ['win-x64'])
         notes = (work / 'release-notes.md').read_text()
-        self.assertTrue(notes.startswith('## v2.0.0-rc1 (testing prerelease)\n\n- Fixture notes\n'))
+        self.assertTrue(notes.startswith('Intro.\n\n## Fixes\n\n- Fixture notes' + release.BUILT_FROM))
         self.assertIn('<!-- reo:requires-rebuild -->', notes)
         self.assertIn('No game build is included', notes)
 

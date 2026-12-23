@@ -48,12 +48,20 @@ machine from running out of memory or disk:
 - Keep large output out of `/tmp`: on many Linux systems it is held in memory. Delete a
   worktree's `build-<os>/` when you are done with the worktree.
 
-## What to update with a change
+## Workflow
 
-Every change updates everything that describes it: launcher text and hints, the feature's
-page, the README, `CHANGELOG.md`, `PATCH_NOTES.md` when players will notice it,
-[docs/development/CHANGES.md](docs/development/CHANGES.md), [the How To Bible](docs/HOW_TO_BIBLE.md)
-when the big picture changes, and [the test guide](docs/TESTING_FEATURES.md). The full list is in
+1. Create a new branch from an up-to-date `main` (`feature/<name>` or `fix/<name>`).
+2. Make the changes, with everything that describes them: launcher text and hints, the
+   feature's page, [docs/development/CHANGES.md](docs/development/CHANGES.md),
+   [the How To Bible](docs/HOW_TO_BIBLE.md) when the big picture changes, and
+   [the test guide](docs/TESTING_FEATURES.md).
+3. Log the changes in `CHANGELOG.md`, under *Unreleased*.
+4. Log the changes in `PATCH_NOTES.md` only when a new release is being done: that PR rewrites
+   the file as the release's notes (what players will notice, `##` sections, no version headings).
+5. Log new features in `README.md`: the "What's new" table and the feature's section.
+6. Create the PR (below).
+
+The full list of what to update is in
 [ADDING_CHANGES.md, section 5](docs/development/ADDING_CHANGES.md#5-what-to-update-with-each-change).
 
 ## Pull requests

@@ -178,17 +178,23 @@ Run this first; if any step fails, stop and look at that feature's section.
   - A second run with the same disc finishes at once.
 - To install through RecompLauncher itself, follow [RECOMPLAUNCHER.md](RECOMPLAUNCHER.md).
 
-### Patch notes and updates (PR #17, PR #21)
+### Patch notes and updates (PR #17, PR #21, PR #32)
 
 - **Steps:**
-  1. Press **Patch notes**.
+  1. Press **Patch notes**, then **Older versions**.
   2. With an older release installed, press **Check for updates**, then **Install**.
 - **Expect:**
-  - Patch notes shows the newest version's section from `PATCH_NOTES.md` first.
+  - Patch notes shows the launcher's version (for example `v2.0.0-alpha.2`, or `v2.0.0-dev` in a
+    checkout) as its heading, then the whole of `PATCH_NOTES.md`. **Older versions** opens the
+    Releases page in the browser.
   - The update offer names this project's newest release for your system. Install replaces the
     launcher in place on Windows and Linux and restarts it.
   - A failed install rolls back and leaves the old launcher working.
-- **Automated:** cross-tests (Linux update checks).
+- **Automated:** cross-tests (Linux update checks; `PatchNotesTests`: the version heading and no
+  version headings in the shipped notes), the headless launcher check (the window, its heading,
+  Older versions, and the same text as the `PATCH_NOTES.md` beside the launcher; run on the
+  extracted Windows, Linux and AppImage packages by Prepare release) and the release tests
+  (whole-file notes, repeated notes refused, both platform packages take this release's notes).
 
 ### File #2 shown as not available (PR #26)
 
@@ -625,7 +631,7 @@ Copy this table into a test report and fill in the last column.
 | Launcher | Build / Rebuild game | "Ready to play" after each | |
 | Launcher | Build jobs and check folders | Jobs fit free memory; checks reuse `build-linux/checks/` | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
-| Launcher | Patch notes, updates | Newest notes; update installs and restarts | |
+| Launcher | Patch notes, updates | This version's notes, Older versions; update installs and restarts | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |
 | Launcher | Data folder copy (Linux) | `OutbreakRecomp` copied once to `OutbreakEnhanced` and kept | |
 | Launcher | Controller navigation | D-pad, A, B, LB and RB reach everything | |

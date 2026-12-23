@@ -366,6 +366,9 @@ def package_platform(root, work, platform, launcher, server=None):
         raise ValueError('Unknown platform: ' + platform)
     opts = requested_options()
     source = release_source(root, opts)
+    # Every package (Windows, Linux and the AppImage made from it) ships PATCH_NOTES.md, and its
+    # launcher embeds the same file: the notes are this release's, checked here as in prepare.
+    release_notes(root)
     spec = PLATFORMS[platform]
     windows = platform == 'win-x64'
     if windows and server is None:
@@ -617,39 +620,67 @@ def prepare(root, work):
     """Check the requested release before any package is built."""
     opts = requested_options()
     source = release_source(root, opts)
-    release_notes(root, opts['tag'])  # before anything is built: the notes come only from PATCH_NOTES.md
+    notes = release_notes(root)  # before anything is built: the notes are PATCH_NOTES.md
+    check_notes_are_new(notes, os.environ['GITHUB_REPOSITORY'], opts)
     work.mkdir(parents=True, exist_ok=False)
     opts.update(repository=os.environ['GITHUB_REPOSITORY'], source=source)
     write_json(work / 'options.json', opts)
     print(json.dumps({'tag': opts['tag'], 'source': source, 'publication': opts['publication']}))
 
 
-def patch_notes(root, tag):
-    """The PATCH_NOTES.md section for this tag (its '## <tag>' heading to the next '## '), or None."""
+# The text finalize appends to the notes; what comes before it in a release's body is its notes.
+BUILT_FROM = '\n\nBuilt from `'
+VERSION_HEADING = re.compile(r'^#{1,6}\s+v?\d+\.\d+\.\d+', re.MULTILINE)
+
+
+def patch_notes(root):
+    """PATCH_NOTES.md, the next release's notes and nothing else, or None when it is missing or empty."""
     path = root / 'PATCH_NOTES.md'
     if not path.is_file():
         return None
-    section = []
-    for line in path.read_text(encoding='utf-8').splitlines():
-        if line.startswith('## '):
-            if section:
-                break
-            heading = line[3:].strip()
-            if heading == tag or heading.startswith(tag + ' '):
-                section.append(line)
-        elif section:
-            section.append(line)
-    return '\n'.join(section).strip() or None
+    return path.read_text(encoding='utf-8').replace('\r\n', '\n').strip() or None
 
 
-def release_notes(root, tag):
-    """The release's notes: its PATCH_NOTES.md section, the one place the launcher's Patch notes
-    window and the GitHub release both read. A tag without a section is refused."""
-    notes = patch_notes(root, tag)
+def release_notes(root):
+    """The release's notes: the whole of PATCH_NOTES.md, which the launcher's Patch notes window
+    also shows under its own version. Rewritten for each release; the GitHub release and the
+    launcher add the version, so the file has no version headings."""
+    notes = patch_notes(root)
     if notes is None:
-        raise ValueError(f"PATCH_NOTES.md has no section for {tag}: add '## {tag}' (for example "
-                         f"'## {tag} (testing prerelease)') with this release's notes, then run again.")
+        raise ValueError("PATCH_NOTES.md is empty: write this release's notes in it, then run again.")
+    heading = VERSION_HEADING.search(notes)
+    if heading:
+        raise ValueError(f"PATCH_NOTES.md holds only this release's notes, without version headings "
+                         f"(found '{heading[0]}'): the release and the launcher add the version.")
     return notes
+
+
+def published_with(notes, repo, tag):
+    """The tag of the newest published release (other than this tag) if its notes are these, else None."""
+    for item in api(f'repos/{repo}/releases?per_page=20') or []:
+        if item.get('draft') or item.get('tag_name') == tag:
+            continue
+        body = (item.get('body') or '').replace('\r\n', '\n')
+        return item['tag_name'] if body.split(BUILT_FROM, 1)[0].strip() == notes else None
+    return None
+
+
+def check_notes_are_new(notes, repo, opts):
+    """PATCH_NOTES.md is rewritten for every release: notes identical to the last release's were
+    forgotten. A publish run stops; a validate-only run warns and goes on."""
+    try:
+        repeated = published_with(notes, repo, opts['tag'])
+    except (RuntimeError, OSError, ValueError, KeyError) as error:
+        if opts['publication'] == 'publish':
+            raise ValueError(f'Could not compare PATCH_NOTES.md with the last release: {error}') from error
+        print(f'::warning::Could not compare PATCH_NOTES.md with the last release: {error}')
+        return
+    if repeated:
+        message = (f"PATCH_NOTES.md still holds the notes published with {repeated}: "
+                   "rewrite it with this release's notes, then run again.")
+        if opts['publication'] == 'publish':
+            raise ValueError(message)
+        print('::warning::' + message + ' (validate-only run: continuing)')
 
 
 def finalize(work, extra, root=None):
@@ -667,9 +698,9 @@ def finalize(work, extra, root=None):
     opts['platforms'] = ['win-x64']
     opts['assets'] = [{'name': p.name, 'sha256': sha(p)} for p in sorted(assets.iterdir())]
     write_json(work / 'release-plan.json', opts)
-    notes = release_notes(root or Path.cwd(), opts['tag'])
+    notes = release_notes(root or Path.cwd())
     # v1.x launchers warn that the game is compiled again after this update.
-    notes += (f'\n\nBuilt from `{opts["source"]}`. Each package holds the launcher and the game source '
+    notes += (f'{BUILT_FROM}{opts["source"]}`. Each package holds the launcher and the game source '
               'for this version: Import your disc and the launcher compiles the game on your computer. '
               'No game build is included. Windows: extract the zip and run Outbreak.Launcher.exe; '
               'the launcher downloads its build tools the first time. The launcher and packages are '
