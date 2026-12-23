@@ -14,7 +14,9 @@
 //   follow=1,move_aiming=1,crosshair=1,invert_y=0,stick=100,mouse=100,auto_aim=1,
 //   layout=modern|hybrid|original,sprint=toggle,hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal
 // The panel is drawn by the present shader (tools/parallel_gs_backend/present_menu.glsl) from
-// overlay_words(): a header and a text grid, four characters a word.
+// overlay_words(): a header and a text grid, four characters a word. Its last row starts photo
+// mode (photo_mode.h), which keeps the controller until B returns to the panel.
+#include "photo_mode.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -219,7 +221,7 @@ inline void overlay_words(std::uint32_t* out) {
     std::memcpy(out, overlay_store().data(), sizeof(std::uint32_t) * overlay_word_count);
     const auto now = steady_ms();
     if (now - overlay_ms.load() > 200 || now - native_ms.load() < 200) out[0] = 0;
-    if (now - hud_ms.load() > 200) out[hud_at] = 0;
+    if (now - hud_ms.load() > 200 || photo_mode::active()) out[hud_at] = 0;
 }
 // For the presenter: changes whenever what overlay_words() gives would draw differently; 0 when
 // nothing is drawn.
@@ -232,13 +234,13 @@ enum : std::uint16_t {  // active-high, pad2ButtonBit order
     B_UP = 1u << 4, B_RIGHT = 1u << 5, B_DOWN = 1u << 6, B_LEFT = 1u << 7,
     B_R1 = 1u << 11, B_CIRCLE = 1u << 13, B_CROSS = 1u << 14
 };
-enum class Show : std::uint8_t { always, camera_installed, camera_on };
+enum class Show : std::uint8_t { always, camera_installed, camera_on, photo };
 struct Row {
     const char* section;  // starts a section (printed above the row), or nullptr
     const char* label;
     Show show;
 };
-inline constexpr std::array<Row, 20> rows{{
+inline constexpr std::array<Row, 21> rows{{
     {"CAMERA", "Camera", Show::camera_installed},
     {nullptr, "Distance", Show::camera_on},
     {nullptr, "Shoulder", Show::camera_on},
@@ -259,11 +261,16 @@ inline constexpr std::array<Row, 20> rows{{
     {nullptr, "Health", Show::always},
     {nullptr, "Weapon and ammo", Show::always},
     {"PARTNERS", "Partner chatter", Show::always},
+    {"PHOTO", "Photo mode", Show::photo},
 }};
+// Photo mode needs the free camera (File #1 with the modern camera's hooks) and the Third or
+// First person camera, whose view it starts from.
+constexpr unsigned photo_row = 20;
 inline bool row_visible(unsigned i, const Values& v) {
     switch (rows[i].show) {
         case Show::camera_installed: return camera_installed();
         case Show::camera_on: return camera_installed() && v.camera;
+        case Show::photo: return photo_mode::available.load() && v.camera;
         default: return true;
     }
 }
@@ -293,6 +300,7 @@ inline std::string value_text(const Values& v, unsigned row) {
         case 17: return v.hud_health ? "On" : "Off";
         case 18: return v.hud_weapon ? "On" : "Off";
         case 19: return v.chatter == 2 ? "Off" : v.chatter == 1 ? "Less" : "Normal";
+        case 20: return "A to start";
     }
     return "";
 }
@@ -410,6 +418,22 @@ inline void hide() {
     overlay_version.fetch_add(1);
 }
 
+// Photo mode's hint in the lower right corner; off the screen while a photo is being taken, so
+// the photo does not show it.
+inline void draw_photo() {
+    page_row.store(-1);
+    if (photo_mode::capturing()) { hide(); return; }
+    std::array<std::string, max_rows> lines;
+    unsigned count = 0;
+    lines[count++] = " PHOTO MODE";
+    lines[count++] = " Left stick move   Right stick look";
+    lines[count++] = " LB/RB down/up  A take photo  B back";
+    if (const auto r = photo_mode::result(); !r.empty()) lines[count++] = " " + r;
+    unsigned width = 0;
+    for (unsigned i = 0; i < count; ++i) width = std::max(width, unsigned(lines[i].size()) + 1);
+    publish(lines, count, 0xffffffffu, 1, 1, std::min(width, columns));
+}
+
 // The PAUSE screen's MODERN SETTINGS row was chosen (game thread): tick() opens the panel at its
 // next sample while PAUSE is still open.
 inline std::atomic<bool>& open_requested() { static std::atomic<bool> value{false}; return value; }
@@ -465,12 +489,14 @@ inline void draw(const Panel& p, const Values& v) {
 }
 
 // pause_open: the game's PAUSE screen is up. pressed: the pad the game would get (active-high,
-// keyboard included); lx/ly its left stick. Returns the buttons left for the game; block_sticks
-// is set while the panel takes the controller.
-inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t lx, std::uint8_t ly, bool& block_sticks) {
+// keyboard included); lx/ly its left stick, rx/ry its right stick. Returns the buttons left for
+// the game; block_sticks is set while the panel or photo mode takes the controller.
+inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t lx, std::uint8_t ly, bool& block_sticks,
+                          std::uint8_t rx = 0x80, std::uint8_t ry = 0x80) {
     Panel& p = panel();
     block_sticks = false;
     if (!pause_open) {
+        if (photo_mode::active()) { photo_mode::stop(); hide(); }
         open_requested().store(false);
         page_row.store(-1);
         p.focused = false; p.previous = 0; p.latched &= pressed;
@@ -490,6 +516,21 @@ inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t l
         unsigned first = 0;
         while (first + 1 < rows.size() && !visible(first)) ++first;
         p.row = first;
+    }
+    if (photo_mode::active()) {
+        // The sticks and LB / RB move the camera (room_camera_adapter.cpp reads them), A takes a
+        // photo, B goes back to the panel on the Photo mode row.
+        block_sticks = true;
+        photo_mode::set_input({pressed, lx, ly, rx, ry});
+        if (edge & B_CIRCLE) {
+            photo_mode::stop();
+            p.focused = true; p.repeat = 0;
+            draw(p, v);
+            return 0;
+        }
+        if (edge & B_CROSS) photo_mode::request_capture();
+        draw_photo();
+        return 0;
     }
     if (!p.focused) {
         // RB, or the PAUSE screen's MODERN SETTINGS row. The confirming press is already in
@@ -528,8 +569,14 @@ inline std::uint16_t tick(bool pause_open, std::uint16_t pressed, std::uint8_t l
         }
         p.row = next;
     } else if (fire && (dirs & (B_LEFT | B_RIGHT))) {
-        set(changed(v, p.row, (dirs & B_LEFT) ? -1 : 1));
+        if (p.row != photo_row) set(changed(v, p.row, (dirs & B_LEFT) ? -1 : 1));
     } else if (edge & B_CROSS) {
+        if (p.row == photo_row) {
+            p.focused = false;
+            photo_mode::start();
+            draw_photo();
+            return 0;
+        }
         set(changed(v, p.row, 0));
     }
     draw(p, get());

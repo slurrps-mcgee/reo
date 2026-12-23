@@ -62,6 +62,34 @@ uint menuChar(uint index) {
     uint word = menuText.words[8u + index / 4u];
     return (word >> ((index % 4u) * 8u)) & 0xffu;
 }
+// FPS counter graph (runtime/gs/performance.h FrameTimes), under the counter: the last 120
+// frame times, oldest on the left, on a 0-50 ms scale with lines at 16.7 ms (60 fps) and
+// 33.3 ms (30 fps). Green up to 17.5 ms, yellow up to 34 ms, red above. The samples follow the
+// HUD block (modern_settings::overlay_word_count), two tenths-of-a-millisecond values a word;
+// the presenter sets bit 31 of frameMs when it wrote them.
+const uint frameTimesAt = 304u;
+vec4 frameTimeGraph(vec4 color, uvec2 destination, uint fps, uint frameMs) {
+    if ((fps & 0x80000000u) == 0u || (frameMs & 0x80000000u) == 0u) return color;
+    int scale = clamp(int(destination.y) / 480, 2, 4);
+    ivec2 size = ivec2(104, 28) * scale;
+    ivec2 origin = ivec2(int(destination.x) - size.x - 8 * scale, 45 * scale);
+    ivec2 p = ivec2(gl_FragCoord.xy) - origin;
+    if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size))) return color;
+    vec4 background = vec4(color.rgb * 0.22, 1);
+    ivec2 area = ivec2(96, 20) * scale;
+    ivec2 q = p - 4 * scale;
+    if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, area))) return background;
+    uint index = min(uint(q.x * 120 / area.x), 119u);
+    uint word = menuText.words[frameTimesAt + index / 2u];
+    float ms = float((word >> ((index & 1u) * 16u)) & 0xffffu) / 10.0;
+    float row = (float(area.y - q.y) - 0.5) * 50.0 / float(area.y);  // ms at this pixel row
+    float half_ = 25.0 / float(area.y);
+    if (ms > 0.0 && row <= ms)
+        return ms <= 17.5 ? vec4(0.45, 0.9, 0.5, 1) : ms <= 34.0 ? vec4(0.95, 0.8, 0.3, 1) : vec4(0.95, 0.35, 0.3, 1);
+    if (abs(row - 16.7) <= half_ || abs(row - 33.3) <= half_) return vec4(color.rgb * 0.22 + 0.18, 1);
+    return background;
+}
+
 // HUD (runtime/input/hud.h): its block follows the menu text (modern_settings::hud_at). Lower
 // right: a health ring coloured by status, the loaded rounds inside it, the reserve to its left,
 // the weapon name and the virus level above.

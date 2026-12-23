@@ -38,7 +38,6 @@ public static class Storage {
         if (!string.IsNullOrWhiteSpace(requested)) return Validate(requested);
         // Under RecompLauncher its {data} folder wins over a storage folder chosen earlier.
         if (PlatformPaths.RecompLauncherData is { } managed) return Validate(managed);
-        if (PlatformPaths.LegacyDataHome() is { } legacy) MoveLegacyHome(legacy, DefaultHome(root));
         string file = LocatorPath(root);
         if (!File.Exists(file)) return DefaultHome(root);
         var value = JsonSerializer.Deserialize<Locator>(File.ReadAllText(file), Json) ??
@@ -52,34 +51,62 @@ public static class Storage {
         return selected;
     }
 
-    // Earlier versions kept Linux and macOS data in OutbreakRecomp, the folder the upstream port
-    // still uses. The first start moves it to OutbreakEnhanced, once, when nothing is there yet and
-    // no launcher holds it open. Settings, saves, disc imports, tools and the storage-folder choice
-    // move with it; Initialize then rewrites the paths saved inside (Rebase). The compiled game
-    // (game-source) is removed: its CMake build folders cannot move, and the launcher unpacks and
-    // compiles it again. Returns whether it moved.
-    internal static bool MoveLegacyHome(string legacy, string destination) {
-        if (Directory.Exists(destination) || !Directory.Exists(legacy) || Same(legacy, destination)) return false;
+    // Earlier versions kept Linux data in OutbreakRecomp, the folder the upstream port still uses.
+    // The first start copies it to OutbreakEnhanced (App.Start shows the progress), once, while
+    // OutbreakEnhanced does not exist yet. The original stays for the upstream port. When that
+    // launcher had moved its data to a chosen storage folder (launcher-location.json), that folder
+    // is copied instead, and RE: Outbreak Enhanced keeps its data in the default folder.
+    // Returns the folder to copy, or null when there is nothing to copy.
+    public static string? LegacyCopySource(string root) =>
+        PlatformPaths.LegacyDataHome() is { } legacy && Same(Home, DefaultHome(root)) ? LegacySource(legacy, Home) : null;
+
+    internal static string? LegacySource(string legacy, string destination) {
+        if (Directory.Exists(destination) || File.Exists(destination) || !Directory.Exists(legacy) ||
+            Same(legacy, destination)) return null;
+        string locator = Path.Combine(legacy, "launcher-location.json");
         try {
-            using (new FileStream(Path.Combine(legacy, ".storage.lock"), FileMode.OpenOrCreate,
-                                  FileAccess.ReadWrite, FileShare.None)) { }
-        } catch (IOException) {
-            return false; // a launcher of an earlier version has it open; move it next time
+            if (File.Exists(locator) && JsonSerializer.Deserialize<Locator>(File.ReadAllText(locator), Json) is
+                    { Format: 1, Folder: { } chosen } && Path.IsPathFullyQualified(chosen) && Directory.Exists(chosen) &&
+                !Within(destination, chosen) && !Within(chosen, destination))
+                return Full(chosen);
+        } catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) {
+            Trace.WriteLine("Ignoring the old storage location file " + locator + ": " + error.Message);
+        }
+        return Full(legacy);
+    }
+
+    // Left out of the copy: the compiled game (CMake build folders cannot move; the launcher unpacks
+    // and compiles it again), temporary files, server and toolchain setups (made again when needed;
+    // they hold links and absolute paths) and the old storage-folder choice. Links are left out too.
+    static readonly string[] LegacyLeftOut =
+        ["game-source", "temp", "server-python", "server-python-runtime", "toolchains", "launcher-location.json"];
+
+    public static async Task CopyLegacyHome(string source, string destination, string root,
+                                              IProgress<StorageProgress>? progress, CancellationToken cancel) {
+        source = Full(source);
+        FileStream held;
+        try {
+            held = new FileStream(Path.Combine(source, ".storage.lock"), FileMode.OpenOrCreate,
+                                  FileAccess.ReadWrite, FileShare.None);
+        } catch (IOException error) {
+            throw new IOException("Another launcher has " + source + " open. Close it, then start RE: Outbreak Enhanced " +
+                                  "again: it copies your settings and saves from there once.", error);
+        }
+        bool LeaveOut(FileSystemInfo entry) {
+            if (Same(Path.GetDirectoryName(entry.FullName)!, source) &&
+                LegacyLeftOut.Contains(entry.Name, StringComparer.OrdinalIgnoreCase)) return true;
+            if (!BuildPathLinks.Redirects(entry.FullName, entry.Attributes)) return false;
+            Trace.WriteLine("Not copying the link " + entry.FullName);
+            return true;
         }
         try {
-            Directory.Move(legacy, destination);
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-            throw new IOException("Could not move your data from " + legacy + " to " + destination +
-                                  ": " + error.Message + " Close other launchers, or move the folder yourself, then start again.", error);
+            await CopyData(source, destination, root, progress, cancel, leaveOut: LeaveOut);
+        } catch (IOException error) {
+            throw new IOException("Could not copy your data from " + source + " to " + destination + ": " + error.Message +
+                                  " Nothing was changed in " + source + ". Fix that, then start again.", error);
+        } finally {
+            await held.DisposeAsync();
         }
-        string compiled = Path.Combine(destination, "game-source");
-        if (Directory.Exists(compiled)) {
-            try { Directory.Delete(compiled, true); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-                Trace.WriteLine("Could not remove the moved game build " + compiled + ": " + error.Message);
-            }
-        }
-        return true;
     }
 
     public static void Configure(string root, string? requested = null) {
@@ -126,12 +153,14 @@ public static class Storage {
         entry.FullName is "/var" or "/tmp" or "/etc" &&
         entry.ResolveLinkTarget(false)?.FullName == "/private" + entry.FullName;
 
-    static List<FileInfo> Files(string folder, CancellationToken cancel, List<string> directories) {
+    static List<FileInfo> Files(string folder, CancellationToken cancel, List<string> directories,
+                                Func<FileSystemInfo, bool>? leaveOut = null) {
         var result = new List<FileInfo>();
         var pending = new Stack<DirectoryInfo>(); pending.Push(new(folder));
         while (pending.TryPop(out var directory)) {
             cancel.ThrowIfCancellationRequested();
             foreach (var entry in directory.EnumerateFileSystemInfos()) {
+                if (leaveOut?.Invoke(entry) == true) continue;
                 if (BuildPathLinks.Redirects(entry.FullName, entry.Attributes))
                     throw new IOException("Cannot copy linked files or folders: " + entry.FullName);
                 if (entry is DirectoryInfo child) { directories.Add(child.FullName); pending.Push(child); }
@@ -145,7 +174,8 @@ public static class Storage {
 
     // Never merge into another profile, and never delete the source data.
     public static async Task CopyData(string source, string destination, string installation,
-                                     IProgress<StorageProgress>? progress, CancellationToken cancel, bool stampLocation = true) {
+                                     IProgress<StorageProgress>? progress, CancellationToken cancel, bool stampLocation = true,
+                                     Func<FileSystemInfo, bool>? leaveOut = null) {
         source = Full(source); destination = Full(destination);
         if (Within(source, destination) || Within(destination, source))
             throw new IOException("Choose a different folder outside the current storage folder.");
@@ -156,7 +186,7 @@ public static class Storage {
         string parent = Path.GetDirectoryName(destination) ?? throw new IOException("Choose a data folder, not a drive root.");
         CheckWritable(parent);
         var directories = new List<string>();
-        var files = Files(source, cancel, directories);
+        var files = Files(source, cancel, directories, leaveOut);
         long total = files.Sum(f => f.Length), copied = 0;
         if (new DriveInfo(Path.GetPathRoot(destination)!).AvailableFreeSpace < total + 16 * 1024 * 1024)
             throw new IOException("There is not enough free space to copy your launcher data.");

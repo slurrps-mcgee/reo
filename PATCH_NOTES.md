@@ -61,6 +61,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - Picture options: Contrast and Saturation next to Brightness and Gamma, and screen overlays (Scanlines, CRT, Curved CRT, LCD grid) with a strength slider.
 - On, Off and Adaptive vertical sync.
 - 60 fps: busy scenes no longer stutter. When the game cannot keep 60, it holds a steady 30 for a few seconds instead of alternating every few frames.
+- The FPS counter (Graphics > More options) now has a frame-time graph under it: the last 120 frames as bars, green when smooth, yellow and red for slow frames.
 
 ### Game options and HUD
 
@@ -69,6 +70,8 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - Partner chatter: Normal, Less or Off in single play.
 - In-game settings on the PAUSE screen (MODERN SETTINGS, or RB), in the game's own menu style: camera, controls, HUD and partner chatter, applied at once and kept when the game exits.
 - QUIT GAME on the File #1 main menu, in place of the PS2's HDD INSTALL row.
+- Photo mode (File #1): PAUSE > MODERN SETTINGS > Photo mode, with the Third or First person camera. The game stays paused and the PAUSE screen goes away: the left stick moves the camera, the right stick looks, LB and RB go down and up. A saves the picture as you see it, with your picture options and screen overlay, as a PNG in the photos folder (Game options > Photo mode > Open folder); B goes back.
+- Pause when the window loses focus (Game options, File #1, off by default): switching to another window during single play opens the PAUSE screen. Online games keep running.
 
 ### Online
 
@@ -86,6 +89,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 
 - The launcher, its window and its downloads are named RE: Outbreak Enhanced, and it keeps its data in its own folder, apart from the upstream port's (Linux: see Before you update).
 - Patch notes: this window.
+- Controller navigation: move around the launcher with the D-pad or left stick, press with A, go back with B and change section with LB and RB, for example on a Steam Deck or a TV.
 - Setup guide: the ? button beside Patch notes shows how to set up File #1 or File #2 (pick the case, Choose ISO, Build game, Play). It opens by itself the first time you start the launcher.
 - Sharper game cases and covers above 1080p: the cases are drawn at your screen's resolution (up to 1440 lines) and covers keep twice the detail, instead of a 720-line picture enlarged into blocks.
 - Check for updates looks at this project's GitHub releases and installs the new version from the launcher, on Windows and Linux. The launcher restarts on the new version; your settings, saves and games are kept, and the game is compiled again when a release needs it.
@@ -96,6 +100,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 ### Fixes
 
 - Paused music no longer plays under movies and cutscenes.
+- Linux: the FPS counter now shows.
 - The HUD no longer flickers between characters.
 - The game no longer hangs on exit on Linux.
 - Linux: the crosshair, the screen shown while intros are skipped and the online connecting screen appear in the game window.
@@ -107,7 +112,7 @@ you. This is a testing prerelease: report problems on the issue tracker.
 
 ### Before you update
 
-- Linux: your data folder is now ~/.local/share/OutbreakEnhanced, apart from the upstream port's. The first start moves ~/.local/share/OutbreakRecomp there with your settings, saves and imported discs, and the game is compiled once more. A 1.x installation on the same computer then starts with an empty folder.
+- Linux: your data folder is now ~/.local/share/OutbreakEnhanced, apart from the upstream port's. The first start copies ~/.local/share/OutbreakRecomp there with your settings, saves and imported discs (a progress window shows the copy), and the game is compiled once more. The original folder is left as it is, so a 1.x or upstream installation on the same computer keeps its settings and saves.
 - Existing Windows installations compile the game once from source after updating; the first build downloads its tools and takes a while.
 - Linux needs these packages to compile the game, and a working Vulkan driver (Mesa or NVIDIA). Fedora: sudo dnf install git cmake ninja-build python3 clang glslang spirv-tools vulkan-headers vulkan-loader-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel sdl2-compat-devel. Debian/Ubuntu: sudo apt install git cmake ninja-build python3 clang glslang-tools spirv-tools libvulkan-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libsdl2-dev. The launcher itself needs nothing else.
 - Linux builds File #1 only so far. Full scenario runs still need testing.

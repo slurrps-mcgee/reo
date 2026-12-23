@@ -1339,6 +1339,106 @@ public:
         s::publish_camera_display(parameters, display_mode, projection, display, sink);
     }
 
+    // ---- Photo mode (runtime/input/photo_mode.h) ------------------------------------------
+    // The game is paused behind its PAUSE screen and still draws the room every frame with the
+    // last view it was given, so before each draw this publishes the free camera's view. It
+    // starts at the modern camera's view, stays within photo_range of the character's head and
+    // in front of walls (the camera's own segment test), and the game's view comes back on
+    // leaving. Left stick moves along the view, right stick looks (as the camera does, Invert
+    // vertical look included), L1 / R1 (LB / RB in menus) go down / up.
+    struct Photo {
+        bool live = false;
+        std::uint32_t session = 0;
+        s::CameraParameters saved{};  // the game's view, put back on leaving
+        t::Vector origin{}, eye{};
+        float yaw = 0, pitch = 0;
+        std::int64_t last_ms = 0;
+    } photo;
+    static constexpr float photo_range = 600.f, photo_speed = 300.f, photo_turn = 100.f, photo_wall = 12.f;
+
+    void photo_step(const Guest& g, R5900Context* ctx, bool on) {
+        namespace pm = reo::photo_mode;
+        if (!on) {
+            parameters = photo.saved;
+            photo.live = false;
+            events.clear();
+            s::publish_camera_display(parameters, display_mode, projection, display, sink);
+            replay(g, ctx);
+            std::fprintf(stderr, "[PHOTO-MODE] left: the game's view again\n");
+            return;
+        }
+        const auto now = pm::now_ms();
+        if (!photo.live) {
+            if (!tps.active) {  // no modern camera view to start from (the row needs it)
+                pm::stop();
+                return;
+            }
+            photo.saved = parameters;
+        }
+        if (!photo.live || photo.session != pm::session.load()) {
+            photo.live = true;
+            photo.session = pm::session.load();
+            photo.origin = tps.pivot;
+            photo.eye = photo.saved.pose.eye;
+            photo.yaw = tps.yaw;
+            photo.pitch = tps.pitch;
+            photo.last_ms = now;
+            reo::performance::warp::clear();
+            std::fprintf(stderr, "[PHOTO-MODE] started eye=%.1f,%.1f,%.1f yaw=%.1f\n", photo.eye.x, photo.eye.y,
+                         photo.eye.z, photo.yaw / degrees);
+        }
+        const float dt = std::clamp(float(now - photo.last_ms) / 1000.f, 0.f, 0.1f);
+        photo.last_ms = now;
+        const auto in = pm::input();
+        const auto axis = [](std::uint8_t v) {
+            const float x = (float(v) - 128.f) / 127.f, dead = 0.18f;
+            if (std::fabs(x) < dead) return 0.f;
+            return std::copysign(std::min(1.f, (std::fabs(x) - dead) / (1.f - dead)), x);
+        };
+        const float invert = third_person.invert_y != 0.f ? -1.f : 1.f;
+        photo.yaw -= third_person.turn_sign * axis(in.rx) * photo_turn * degrees * dt;
+        if (photo.yaw > 3.14159265f) photo.yaw -= 6.28318531f;
+        if (photo.yaw < -3.14159265f) photo.yaw += 6.28318531f;
+        photo.pitch = std::clamp(photo.pitch + invert * axis(in.ry) * photo_turn * degrees * dt, -80.f * degrees,
+                                 80.f * degrees);
+        const float cp = std::cos(photo.pitch), sp = std::sin(photo.pitch);
+        const t::Vector forward{std::sin(photo.yaw) * cp, -sp, std::cos(photo.yaw) * cp};
+        const t::Vector right{-std::cos(photo.yaw), 0.f, std::sin(photo.yaw)};  // screen right
+        const float ahead = -axis(in.ly), side = axis(in.lx);
+        const float rise = ((in.buttons & (1u << 11)) ? 1.f : 0.f) - ((in.buttons & (1u << 10)) ? 1.f : 0.f);
+        if (ahead != 0.f || side != 0.f || rise != 0.f) {
+            const float step = photo_speed * dt;
+            t::Vector next{photo.eye.x + (forward.x * ahead + right.x * side) * step,
+                           photo.eye.y + (forward.y * ahead + rise) * step,
+                           photo.eye.z + (forward.z * ahead + right.z * side) * step};
+            t::Vector offset{next.x - photo.origin.x, next.y - photo.origin.y, next.z - photo.origin.z};
+            const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+            if (distance > photo_range) {
+                const float k = photo_range / distance;
+                offset = {offset.x * k, offset.y * k, offset.z * k};
+                next = {photo.origin.x + offset.x, photo.origin.y + offset.y, photo.origin.z + offset.z};
+            }
+            t::Vector hit;
+            bool blocked = false;
+            try { blocked = segment(ctx, g, photo.origin, next, hit); } catch (...) {}
+            if (blocked) {  // stop photo_wall short of the wall, on the line from the head
+                const t::Vector reach{hit.x - photo.origin.x, hit.y - photo.origin.y, hit.z - photo.origin.z};
+                const float length = std::sqrt(reach.x * reach.x + reach.y * reach.y + reach.z * reach.z);
+                const float k = length > photo_wall ? (length - photo_wall) / length : 0.f;
+                next = {photo.origin.x + reach.x * k, photo.origin.y + reach.y * k, photo.origin.z + reach.z * k};
+            }
+            photo.eye = next;
+        }
+        parameters = photo.saved;
+        parameters.pose.eye = photo.eye;
+        parameters.pose.aim = {photo.eye.x + forward.x * 400.f, photo.eye.y + forward.y * 400.f,
+                               photo.eye.z + forward.z * 400.f};
+        parameters.pose.roll = 0;
+        events.clear();
+        s::publish_camera_display(parameters, display_mode, projection, display, sink);
+        replay(g, ctx);
+    }
+
     void replay(const Guest& g, R5900Context* ctx) {
         for (const auto& e : events) {
             write_parameters(g, e.parameters);
@@ -1541,7 +1641,27 @@ void turn_upper_body(Guest& g, std::uint32_t actor, t::Vector point, float limit
 // Free aim (aim_bones): the game's arm has three poses, so the drawn upper body is turned onto
 // the crosshair for this draw only (turn_upper_body). The joints are put back right after, so
 // game logic, the shot and the camera keep the game's own pose.
+// Photo mode: the free camera's view before each scene draw (Binding::photo_step).
+void photo_frame(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
+    auto* b = binding;
+    if (!b) return;
+    const bool on = reo::photo_mode::active();
+    if (!on && !b->photo.live) return;
+    std::unique_lock<std::recursive_mutex> lock(b->operation);
+    const auto saved = *ctx;
+    try {
+        reo_source_instrumentation::EntryScope scope(rt, ctx);
+        Guest guest(ram);
+        b->photo_step(guest, ctx, on);
+    } catch (...) {
+        reo::photo_mode::stop();
+        b->photo.live = false;
+    }
+    *ctx = saved;
+}
+
 void scene_draw_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
+    photo_frame(ram, ctx, rt);
     std::vector<std::pair<std::uint32_t, std::array<float, 16>>> turned;
     if (aim_bone_limit > 0.f && free_aim_ms.load() && reo_pad_tap::steady_ms() - free_aim_ms.load() < 100) {
         try {
@@ -1611,6 +1731,8 @@ void camera_hook(std::uint8_t* ram, R5900Context* ctx, PS2Runtime* rt) {
     auto* b = binding;
     if (!b) { run_original_camera(ram, ctx, rt); return; }
     std::unique_lock<std::recursive_mutex> lock(b->operation);
+    // Play again after photo mode: this frame's camera replaces the free camera's view.
+    if (b->photo.live && !reo::photo_mode::active()) b->photo.live = false;
     ++b->counts.calls;
     if (b->counts.calls % 1000 == 0) b->counters();  // survives a killed process
     if (!b->records) { ++b->counts.no_records; lock.unlock(); run_original_camera(ram, ctx, rt); return; }
@@ -1750,9 +1872,10 @@ bool install_before_run(PS2Runtime& rt, Mode mode) noexcept {
 #if !defined(REO_GAME_FILE2)
             aim_bone_limit = owned->third_person.aim_bones;
             aim_bone_log = owned->third_person.frames_log;
-            if (owned->third_person.hide_body != 0.f || aim_bone_limit > 0.f)
-                rt.registerOverlayFunction(submain_base, overlay_magic, overlay_id_offset, submain_id, scene_draw_entry,
-                                           scene_draw_hook);
+            // Also photo mode's free camera (runtime/input/photo_mode.h), so always.
+            rt.registerOverlayFunction(submain_base, overlay_magic, overlay_id_offset, submain_id, scene_draw_entry,
+                                       scene_draw_hook);
+            reo::photo_mode::available.store(true);
 #endif
             if (owned->third_person.mouse) {
                 ps2HostSetMouseLook(!owned->third_person.start_fixed);

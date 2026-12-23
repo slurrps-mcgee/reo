@@ -32,6 +32,9 @@ class ResidentXlibPresenter {
     unsigned width_ = 0, height_ = 0, requestedWidth_ = 0, requestedHeight_ = 0;
     bool outdated_ = false;
     uint64_t submitted_ = 0;
+    // FPS counter (Graphics > FPS counter, REO_PERFORMANCE_OVERLAY) and its frame-time graph.
+    reo::performance::Meter performance_;
+    reo::performance::FrameTimes frameTimes_;
     Vulkan::Program* program_ = nullptr;
     std::unique_ptr<ResidentSmaa> smaa_;
     // The shared final-pass shader declares the warp depth buffer; with warp off it is never read.
@@ -40,23 +43,27 @@ class ResidentXlibPresenter {
     // reads their words at binding 3. Rebuilt only when the text changes or the panel hides.
     // Three host buffers in turn (frames in flight may still read the last one); one is
     // written only when the text changes.
+    // With the FPS counter on, its frame times (times) follow the overlay words and the buffer
+    // is written every frame. Returns whether they are in the bound buffer.
     std::array<Vulkan::BufferHandle, 3> menuBuffers_;
     unsigned menuCurrent_ = 0;
     uint32_t menuKey_ = 0xffffffffu;
-    void bindMenu(Vulkan::CommandBuffer& cmd) {
-        std::array<uint32_t, reo::modern_settings::overlay_word_count> words{};
+    static_assert(reo::modern_settings::overlay_word_count == 304, "present_menu.glsl frameTimesAt");
+    bool bindMenu(Vulkan::CommandBuffer& cmd, const reo::performance::FrameTimes* times) {
+        std::array<uint32_t, reo::modern_settings::overlay_word_count + reo::performance::FrameTimes::words> words{};
         reo::modern_settings::overlay_words(words.data());
         const uint32_t key = reo::modern_settings::overlay_key(words.data());
+        if (times) times->pack(words.data() + reo::modern_settings::overlay_word_count);
         if (!menuBuffers_[0]) {
             Vulkan::BufferCreateInfo info{};
             info.domain = Vulkan::BufferDomain::Host;
             info.size = sizeof(words);
             info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             for (auto& buffer : menuBuffers_) buffer = device_.create_buffer(info);
-            if (!menuBuffers_[0] || !menuBuffers_[1] || !menuBuffers_[2]) { menuBuffers_ = {}; return; }
+            if (!menuBuffers_[0] || !menuBuffers_[1] || !menuBuffers_[2]) { menuBuffers_ = {}; return false; }
             menuKey_ = 0xffffffffu;
         }
-        if (key != menuKey_) {
+        if (key != menuKey_ || times) {
             menuCurrent_ = (menuCurrent_ + 1) % menuBuffers_.size();
             auto& buffer = *menuBuffers_[menuCurrent_];
             if (void* mapped = device_.map_host_buffer(buffer, Vulkan::MEMORY_ACCESS_WRITE_BIT)) {
@@ -66,6 +73,7 @@ class ResidentXlibPresenter {
             }
         }
         cmd.set_storage_buffer(0, 3, *menuBuffers_[menuCurrent_]);
+        return times != nullptr;
     }
     std::vector<Vulkan::ImageHandle> images_;
     std::vector<Vulkan::ImageViewHandle> views_;
@@ -76,8 +84,9 @@ class ResidentXlibPresenter {
     std::vector<uint8_t> captured_;
     struct Parameters {
         uint32_t sourceWidth, sourceHeight, destinationWidth, destinationHeight, flags;
-        // Match the shared final-pass shader ABI. No performance readings on Linux;
-        // fps carries the crosshair, intro and network overlay bits.
+        // Match the shared final-pass shader ABI: the FPS counter's readings (bit 31 of fps: shown;
+        // bit 31 of frameMs: frame times in the menu buffer) and the crosshair, intro and network
+        // overlay bits in fps.
         uint32_t fps = 0, frameMs = 0, ups = 0;
         // Presentation warp (see resident_dxgi_presenter1c.h); mode 0 keeps it off on Linux.
         float warp[12] = {};
@@ -373,7 +382,11 @@ class ResidentXlibPresenter {
                                  (linear || fxaa) ? Vulkan::StockSampler::LinearClamp
                                                   : Vulkan::StockSampler::NearestClamp);
         }
-        bindMenu(*command);
+        const bool counter = reo::performance::enabled() && !reo::photo_mode::active();  // not in photos
+        const auto nowNs = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (counter) frameTimes_.record(nowNs);
+        const bool graph = bindMenu(*command, counter ? &frameTimes_ : nullptr);
         const uint32_t color = (colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f) << 8u) |
                                (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{description.width, description.height, width_, height_,
@@ -385,6 +398,20 @@ class ResidentXlibPresenter {
             return block;
         }();
         parameters.picture = picture;
+        if (counter) {
+            const auto reading = performance_.sample(nowNs, submitted_,
+                reo::performance::updates.load(std::memory_order_relaxed));
+            parameters.fps = reading.fps | 0x80000000u;
+            parameters.frameMs = reading.frameMs | (graph ? 0x80000000u : 0u);
+            parameters.ups = reading.ups;
+            static const bool diagnostic = [] {
+                const char* value = std::getenv("REO_PERFORMANCE_DIAG");
+                return value && std::strcmp(value, "1") == 0;
+            }();
+            if (diagnostic && submitted_ % 120 == 0)
+                std::fprintf(stderr, "[PERFORMANCE-OVERLAY] fps=%.1f frame_ms=%.1f ups=%.1f graph=%d\n",
+                    reading.fps / 10.0, reading.frameMs / 10.0, reading.ups / 10.0, int(graph));
+        }
         // Overlay bits shared with the Windows presenter (present_native.frag).
         if (reo::performance::crosshair_visible())
             parameters.fps |= 0x40000000u;

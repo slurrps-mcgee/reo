@@ -31,16 +31,20 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | [Button guide](#modern-and-hybrid-controls-file-1): every button and each character's special action, for Original, Modern or Hybrid | Controls > Button map | File #1, File #2 |
 | [Quick shot, auto aim, forward stance, special actions (LT + B), Wait call](#modern-and-hybrid-controls-file-1) | Game options > Aiming | File #1 |
 | [In-game settings panel](#in-game-settings-file-1) (camera switch, aiming, controls, HUD, partners) | PAUSE > MODERN SETTINGS (or RB) | File #1 |
+| [Photo mode](#photo-mode-file-1): a free camera while paused, photos saved as PNG | PAUSE > MODERN SETTINGS > Photo mode | File #1 |
+| [Pause when the window loses focus](#game-options-page) | Game options > Single play | File #1 |
 | [HUD](#hud-file-1-experimental) (experimental): virus gauge, health ring, weapon and ammo | Game options > HUD | File #1 |
 | [Partner chatter](#quieter-partners-file-1): Normal, Less, Off | Game options > Partners | File #1 |
 | [Game options page](#game-options-page), Start at the main menu | Game options | File #1, File #2 |
 | [HD texture packs](#hd-texture-packs-and-4k-output) (PCSX2 format), 4K output: Lanczos and Bicubic scaling, sharpening, PS2 dithering off | Texture packs, Graphics | File #1 |
 | [Picture options and screen overlays](#picture-options-and-screen-overlays): contrast, saturation, Scanlines, CRT, Curved CRT, LCD grid | Graphics > Picture | File #1, File #2 |
+| [FPS counter with a frame-time graph](#fps-counter-and-frame-time-graph), now on Linux too | Graphics > More options | File #1, File #2 |
 | [QUIT GAME](#quit-game-file-1) on the main menu | Main menu | File #1 |
 | [Native Linux build](#native-linux-build-file-1) with SDL controllers, mouse look and Rebuild game | Play, Game files | File #1 |
 | [Windows and Linux downloads that build the game from your disc](#getting-started) | Releases page | File #1 |
 | [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher | File #1 |
 | Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar | File #1, File #2 |
+| [Controller navigation in the launcher](#controller-navigation-in-the-launcher): D-pad, A, B, LB and RB | Everywhere in the launcher | |
 | Patch notes window: what changed in each version | Launcher sidebar | |
 | [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates | |
 | Sharper game case artwork on screens above 1080p | Play | File #1, File #2 |
@@ -114,6 +118,15 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > control layout, sprint, the HUD and partner chatter while you play. Changes apply at once,
 > and the launcher keeps them when the game exits.
 
+## Photo mode (File #1)
+
+> On the same page, **Photo mode** (with the Third or First person camera) hides the PAUSE
+> screen and lets you move the camera while the game stays paused: the **left stick** moves,
+> the **right stick** looks, **LB** and **RB** go down and up, within a few metres of your
+> character. **A** saves the picture exactly as you see it, with your picture options and
+> screen overlay, but without the hint, FPS counter or HUD, as a PNG; **B** goes back. The
+> photos are in your data folder's `photos` folder: **Game options > Photo mode > Open folder**.
+
 ## HUD (File #1, experimental)
 
 > **Game options > HUD** adds a lower-right HUD, in the style of the Code: Veronica X enhanced
@@ -129,7 +142,9 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 ## Game options page
 
 > A **Game options** page below Audio gathers the gameplay settings: **Start at the main
-> menu** (off by default, so the logos, intro movie and title screen play), Auto aim, the
+> menu** (off by default, so the logos, intro movie and title screen play), **Pause when the
+> window loses focus** (File #1, off by default: switching to another window during single
+> play opens the PAUSE screen; online games keep running), the photos folder, Auto aim, the
 > HUD, partner chatter, and a note on the in-game settings.
 
 ## HD texture packs and 4K output
@@ -170,6 +185,19 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 >
 > The overlay covers the game picture only: the FPS counter, crosshair and in-game settings
 > stay sharp. The preview shows every choice. **Reset** puts all six back.
+
+## FPS counter and frame-time graph
+
+> **Graphics > More options > FPS counter** shows the frame rate in the upper right and, under
+> it, the last 120 frames as bars: green for smooth 60 fps frames, yellow up to a 30 fps frame,
+> red for longer hitches, with guides at 16.7 and 33.3 ms. It now works on Linux too.
+
+## Controller navigation in the launcher
+
+> The launcher works with a controller, for example on a Steam Deck or a TV: the **D-pad** or
+> left stick moves between controls, **A** presses (buttons, switches, lists), **B** closes a
+> list or dialog or goes back to Play, and **LB** / **RB** change section. Sliders change with
+> left and right. The controller goes back to the game while it runs.
 
 ## QUIT GAME (File #1)
 
@@ -289,10 +317,10 @@ separate from the upstream port's:
 | RecompLauncher | the game's own data folder, which RecompLauncher manages |
 
 Earlier versions used `~/.local/share/OutbreakRecomp` on Linux, the folder the upstream port
-also uses. The first start of this version moves it to `OutbreakEnhanced`, once, with your
-settings, saves, imported discs and downloaded tools. The game is then compiled again, because
-a compiled build cannot move. A 1.x or upstream installation on the same computer starts with
-an empty `OutbreakRecomp` folder after that.
+also uses. The first start of this version copies it to `OutbreakEnhanced`, once, with your
+settings, saves and imported discs, and shows the progress. The game is then compiled again,
+because a compiled build cannot be copied. `OutbreakRecomp` is left as it is, so a 1.x or
+upstream installation on the same computer keeps working with its own settings and saves.
 
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 

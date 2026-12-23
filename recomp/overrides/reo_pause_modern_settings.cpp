@@ -39,6 +39,7 @@ void o2_006ECDE0_0x6ecde0(uint8_t*, R5900Context*, PS2Runtime*);
 void o2_006E8B00_0x6e8b00(uint8_t*, R5900Context*, PS2Runtime*);
 void o2_006EC710_0x6ec710(uint8_t*, R5900Context*, PS2Runtime*);
 void o2_006E89F0_0x6e89f0(uint8_t*, R5900Context*, PS2Runtime*);
+void o2_006EC510_0x6ec510(uint8_t*, R5900Context*, PS2Runtime*);
 void sub_001B0300_0x1b0300(uint8_t*, R5900Context*, PS2Runtime*);
 void sub_001B56A0_0x1b56a0(uint8_t*, R5900Context*, PS2Runtime*);
 void sub_001B8820_0x1b8820(uint8_t*, R5900Context*, PS2Runtime*);
@@ -49,6 +50,7 @@ namespace reo_pause_modern_settings {
 namespace {
 constexpr uint32_t OverlayBase = 0x570000, OverlayMagic = 0x336F574Du, InRoomOverlay = 3;
 constexpr uint32_t DrawEntry = 0x6EBA50, TickEntry = 0x6ECDE0, DrawText = 0x1B56A0, CursorSound = 0x1B8820;
+constexpr uint32_t UiRender = 0x6EC510;  // shared UI render callback (photo mode)
 constexpr uint32_t Screen = 0x755EC0;  // +0 phase, +1 cursor, +2 sub-dialog, +4 gameplay UI type
 constexpr uint32_t PadA = 0x324210, PadB = 0x324228, Actions = 0x4BAE90, FontState = 0x234768;
 constexpr uint32_t RowPositions = 0x733A90, RowLabels = 0x733AB0, FirstLabel = 0x7426F0;
@@ -242,6 +244,18 @@ void draw(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
     text(rdram, ctx, runtime, DrawEntry, RowX, RowY, selected.load() ? Green : Grey, "MODERN SETTINGS");
 }
 
+// Photo mode (runtime/input/photo_mode.h): the room alone. The shared UI render callback o2
+// 6EC510 draws the dimmed, lined background (6EC440) under every page and then the page (PAUSE:
+// 6EBA50); while photo mode is on over PAUSE it draws neither.
+void uiRender(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
+    if (rdram[Screen + 4] == PauseScreen && reo::photo_mode::active()) {
+        ctx->pc = GPR_U32(ctx, 31);
+        ctx->in_delay_slot = false;
+        return;
+    }
+    o2_006EC510_0x6ec510(rdram, ctx, runtime);
+}
+
 // The game's tick with no buttons this frame (the new row is selected or was just left).
 void tickWithoutInput(uint8_t* rdram, R5900Context* ctx, PS2Runtime* runtime) {
     const uint16_t a = half(rdram, PadA), b = half(rdram, PadB), act = half(rdram, Actions);
@@ -306,6 +320,7 @@ void install(PS2Runtime& runtime) {
     }
     runtime.registerOverlayFunction(OverlayBase, OverlayMagic, 4u, InRoomOverlay, DrawEntry, draw);
     runtime.registerOverlayFunction(OverlayBase, OverlayMagic, 4u, InRoomOverlay, TickEntry, tick);
+    runtime.registerOverlayFunction(OverlayBase, OverlayMagic, 4u, InRoomOverlay, UiRender, uiRender);
 }
 } // namespace reo_pause_modern_settings
 #endif

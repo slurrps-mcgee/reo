@@ -814,7 +814,7 @@ and the character goes that way on screen.
   A 89° change ended the hold at once.
 - Hybrid buttons with the Fixed camera: Y opened the status screen, LT aimed and RT fired.
 
-## RE: Outbreak Enhanced naming and license notices
+## PR #28: RE: Outbreak Enhanced naming, own data folder and license notices
 
 - Product name: `Shell.axaml` (window title; the sidebar title is "Outbreak" over "Enhanced"), `App.axaml.cs`
   captions, `MainWindow.Import.cs`, `RecompLauncherSetup.cs`, `Updates.Package.cs`,
@@ -839,3 +839,85 @@ and the character goes that way on screen.
   SkiaSharp/HarfBuzzSharp MIT and native third-party notices, ANGLE (BSD-3-Clause), LGPL-2.1 for
   the runtime's libfuse. `NOTICE.md` gains the edition's lineage and these rows;
   `test_every_launcher_package_has_a_license_notice` checks `packages.lock.json` against it.
+
+## PR #29: v2.0.0 review, Low items: photo mode, controller navigation, focus pause, frame-time graph
+
+The Low items of the v2.0.0 review sheet, in one PR.
+
+- Data folder copied, not moved: `Storage.Resolve` no longer calls `MoveLegacyHome`.
+  `Storage.LegacyCopySource` names the folder to copy (the legacy `launcher-location.json`
+  choice when it is a valid, existing, non-nested folder, else `OutbreakRecomp`), only when
+  `OutbreakEnhanced` does not exist yet. `App.axaml.cs` runs `Storage.CopyLegacyHome` behind a
+  `StorageProgressWindow` before `Storage.Initialize`: it holds the old folder's `.storage.lock`
+  (another launcher open: an IOException that says so, nothing created), copies through
+  `CopyData` without `game-source`, `temp`, the server Pythons, `toolchains`, the locator and any
+  link, and leaves the original. Cancel leaves both folders as they were and the copy runs at the
+  next start. `DataFolderCopyTests` (renamed from `DataFolderMoveTests`): no legacy folder, the
+  original kept, left-out folders, rewritten settings paths, once only, a locked folder refused,
+  a chosen storage folder, links skipped.
+- Runtime checks ignore controllers: `PlatformRuntime.ScriptedInputDevice` makes
+  `GameSession` set `REO_LINUX_INPUT_DEVICE=keyboard` for `--runtime-check` routes on Linux
+  (`REO_CHECK_CONTROLLERS=1` keeps controllers), and `linux_input.cpp` opens no SDL controllers
+  in keyboard mode (`device=-2`). The Elite 2 workaround in ADDING_CHANGES.md is gone.
+- Pause when the window loses focus: `Settings.PauseOnFocusLoss` (Game options > Single play;
+  `Settings.PausesOnFocusLoss` is false online) sets `REO_PAUSE_ON_FOCUS_LOSS=1`.
+  `reo_hw_bridge.cpp` `pad2PauseOnFocusLoss` (File #1) arms while the window has focus; once it
+  loses it, it presses SELECT for 0.2 s when the game is in play (`pad2InPlay`), up to three
+  tries a second apart, and stops when PAUSE is open (`[FOCUS-PAUSE]` lines). Focus comes from
+  `GetForegroundWindow` on Windows and `linux_input::windowFocused()` on Linux.
+- Frame-time graph: `reo::performance::FrameTimes` (120 frames in tenths of a millisecond, 60
+  words) goes after the HUD words in the menu storage buffer (`present_menu.glsl`
+  `frameTimesAt = 304`); bit 31 of the fps and frame-ms push words turns the counter and graph
+  on. `present_native.frag` and `present_smaa_blend.frag` draw `frameTimeGraph` after the
+  counter. The Linux presenter now measures (`Meter`, `FrameTimes`) like the Windows one, which
+  fixes the empty counter on Linux. `performance_check.cpp` covers `FrameTimes`.
+- Controller navigation: `GamepadNavigator` (core) turns `Controller.NavigationState()` (every
+  connected XInput and DualSense pad, unmapped) into commands with edge detection, the left
+  stick past half way along its stronger axis, and repeats at 400 / 110 ms;
+  `GamepadNavigator.Nearest` picks the control in a direction (gap along the direction plus
+  three times the sideways gap). `MainWindow.GamepadNavigation.cs` polls it from `Tick` for the
+  active window (not while running, launching or capturing a binding): directions move focus
+  among focusable, visible, enabled tab stops that are not template parts, sliders and open
+  lists take left/right and up/down, A presses through the control's automation provider
+  (toggle, invoke, selection, expand), B closes a list or dialog or opens Play, LB/RB move
+  between the enabled sidebar sections. Avalonia's own XY focus did not move in the window
+  (`TryMoveFocus` returned false), hence the search. Cross-tests and headless checks.
+- Photo mode: `runtime/input/photo_mode.h` holds the state (on, session, the controller packed
+  in one atomic word, the capture time and result). `modern_settings.h` adds the Photo mode row
+  (shown when `photo_mode::available` and a modern camera is chosen); A on it starts photo mode,
+  which keeps the controller (sticks blocked from the game) until B returns to the panel, and A
+  asks for a photo; `tick` now takes the right stick too. While on:
+  `reo_pause_modern_settings.cpp` skips the shared UI render callback o2 `6EC510` over PAUSE
+  (its `6EC440` background is the dim red lines), `room_camera_adapter.cpp` `photo_frame` runs
+  before each scene draw (`0x371BA0`, now always hooked in File #1 native mode) and
+  publishes and replays the free view (`Binding::photo_step`: starts at `tps.pivot` / the last
+  pose, stays within 600 units and in front of walls through `segment`), and restores the
+  saved parameters on leaving. The presenters leave out the counter and `overlay_words` the
+  HUD. `reo_bootstrap.cpp` wraps `diagnosticOutputRequested` / `diagnosticOutput`: the hint is
+  hidden, then from 100 ms the next presented picture is saved as RGB PNG through raylib's
+  `stbi_write_png_to_func` into `REO_PHOTO_DIR` (`LiveSettings.PhotoFolder`, `<data>/photos`;
+  the Windows path is read in UTF-16), and given up after 2 s. Game options > Photo mode opens
+  the folder.
+- Stale labels: `Updates.DisplayName` ("2.0.0 RC1", unused) removed; the PR #28 heading above
+  names that PR.
+- Prepare release: `assemble` failed in `release.py attach` with "The AppImage is not
+  executable" (run 51219235561), because `actions/download-artifact` does not keep file modes.
+  `verify_appimage` takes `executable=False` from `attach`; `package_appimage` still requires
+  the bit on the image it builds. `test_appimage_holds_the_linux_package_for_recomplauncher`
+  now removes the bit before `attach` and checks that `verify_appimage` alone still refuses it
+  (it needs `squashfs-tools`, so it runs in Linux validation; skipped locally without them).
+
+`Shell.reference.json` (the launcher reference contract) has the new Game options copy and lists
+`PauseOnFocusLoss`, `PhotosLabel` and `OpenPhotosButton`.
+
+Checks: cross-tests (2184 passed), the headless launcher checks (383), `check_reference.py`, `modern_layout_check`
+(139, 20 new for photo mode), `performance_check` (19), and Linux runtime checks:
+`REO_CHECK_FPS_COUNTER=1` (`fps=60.0 frame_ms=16.7 graph=1`, the graph seen in a screenshot;
+`controllers=0 device=-2`), and a photo mode route (`REO_CHECK_CAMERA=third`, a pad script
+SELECT, R1, UP, CROSS, right stick, left stick, CROSS, CIRCLE, CIRCLE): the screenshots show the
+room without PAUSE or its background, the view turning and moving, the saved PNG without the
+hint, and PAUSE with the game's view after B. `REO_CHECK_PAUSE_ON_FOCUS_LOSS=1` with the window
+losing focus during the intro: `[FOCUS-PAUSE] window has focus t=0.822; armed`, then at the start
+of play `window lost focus t=44.695; pressing Select (attempt 1)` and `PAUSE open t=44.911`, and
+the PAUSE screen in the next screenshot. The Windows presenter change (counter off in photo
+mode), the Windows focus test and the UTF-16 photo path compile only on Windows (CI).

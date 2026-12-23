@@ -505,15 +505,19 @@ def package_appimage(root, work, runtime):
     print(json.dumps({'appimage': name, 'sha256': sha(image)}))
 
 
-def verify_appimage(image, package):
-    """The AppImage holds exactly the Linux package's files, on the pinned runtime."""
+def verify_appimage(image, package, executable=True):
+    """The AppImage holds exactly the Linux package's files, on the pinned runtime.
+
+    executable=False skips the file mode: workflow artifacts and release assets carry none,
+    so a downloaded AppImage is never marked executable (players mark it themselves).
+    """
     data = image.read_bytes()
     offset = squashfs_offset(data)
     if hashlib.sha256(data[:offset]).hexdigest() != APPIMAGE_RUNTIME['sha256']:
         raise ValueError('The AppImage runtime is not the pinned release.')
     if data[offset:offset + 4] != b'hsqs':
         raise ValueError('The AppImage holds no SquashFS file system.')
-    if not image.stat().st_mode & 0o100:
+    if executable and not image.stat().st_mode & 0o100:
         raise ValueError('The AppImage is not executable.')
     unsquashfs = shutil.which('unsquashfs')
     if unsquashfs is None:
@@ -586,7 +590,8 @@ def attach(work, extra, platforms, appimage=True):
                 raise ValueError('Missing AppImage: ' + image.name)
             if image_checksum.read_text(encoding='ascii') != sha(image) + '  ' + image.name + '\n':
                 raise ValueError('AppImage checksum mismatch: ' + image.name)
-            verify_appimage(image, package)
+            # Downloaded from the package job's artifact, which drops the executable bit.
+            verify_appimage(image, package, executable=False)
             expected |= {image.name, image_checksum.name}
     found = {p.name for p in extra.iterdir()} if extra.is_dir() else set()
     if found != expected:

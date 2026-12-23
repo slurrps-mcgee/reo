@@ -53,6 +53,7 @@ class ResidentDxgiPresenter {
     unsigned movieSwitches_ = 0;
     std::chrono::steady_clock::time_point lastMovieFrame_{};
     reo::performance::Meter performance_;
+    reo::performance::FrameTimes frameTimes_;  // the FPS counter's graph
     reo::display_sync::Adaptive adaptiveSync_;
     HMONITOR syncMonitor_ = nullptr;
     double refreshHz_ = 0;
@@ -316,23 +317,27 @@ class ResidentDxgiPresenter {
     // reads their words at binding 3. Rebuilt only when the text changes or the panel hides.
     // Three host buffers in turn (frames in flight may still read the last one); one is
     // written only when the text changes.
+    // With the FPS counter on, its frame times (times) follow the overlay words and the buffer
+    // is written every frame. Returns whether they are in the bound buffer.
     std::array<Vulkan::BufferHandle, 3> menuBuffers_;
     unsigned menuCurrent_ = 0;
     uint32_t menuKey_ = 0xffffffffu;
-    void bindMenu(Vulkan::CommandBuffer& cmd) {
-        std::array<uint32_t, reo::modern_settings::overlay_word_count> words{};
+    static_assert(reo::modern_settings::overlay_word_count == 304, "present_menu.glsl frameTimesAt");
+    bool bindMenu(Vulkan::CommandBuffer& cmd, const reo::performance::FrameTimes* times) {
+        std::array<uint32_t, reo::modern_settings::overlay_word_count + reo::performance::FrameTimes::words> words{};
         reo::modern_settings::overlay_words(words.data());
         const uint32_t key = reo::modern_settings::overlay_key(words.data());
+        if (times) times->pack(words.data() + reo::modern_settings::overlay_word_count);
         if (!menuBuffers_[0]) {
             Vulkan::BufferCreateInfo info{};
             info.domain = Vulkan::BufferDomain::Host;
             info.size = sizeof(words);
             info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             for (auto& buffer : menuBuffers_) buffer = device_.create_buffer(info);
-            if (!menuBuffers_[0] || !menuBuffers_[1] || !menuBuffers_[2]) { menuBuffers_ = {}; return; }
+            if (!menuBuffers_[0] || !menuBuffers_[1] || !menuBuffers_[2]) { menuBuffers_ = {}; return false; }
             menuKey_ = 0xffffffffu;
         }
-        if (key != menuKey_) {
+        if (key != menuKey_ || times) {
             menuCurrent_ = (menuCurrent_ + 1) % menuBuffers_.size();
             auto& buffer = *menuBuffers_[menuCurrent_];
             if (void* mapped = device_.map_host_buffer(buffer, Vulkan::MEMORY_ACCESS_WRITE_BIT)) {
@@ -342,6 +347,7 @@ class ResidentDxgiPresenter {
             }
         }
         cmd.set_storage_buffer(0, 3, *menuBuffers_[menuCurrent_]);
+        return times != nullptr;
     }
     Vulkan::Program* depthProgram_ = nullptr;
     static constexpr uint32_t depthCapacity = 1024u * 1024u;  // pixels
@@ -826,20 +832,22 @@ private:
                             (linear || fxaa) ? Vulkan::StockSampler::LinearClamp
                                              : Vulkan::StockSampler::NearestClamp);
         }
-        bindMenu(cmd);
+        const bool counter = reo::performance::enabled() && !reo::photo_mode::active();  // not in photos
+        const auto counterNs = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (counter) frameTimes_.record(counterNs);
+        const bool graph = bindMenu(cmd, counter ? &frameTimes_ : nullptr);
         static const uint32_t color = (colorPercent("REO_BRIGHTNESS", 0.5f, 1.5f) << 8u) |
                                       (colorPercent("REO_GAMMA", 0.5f, 2.0f) << 16u);
         Parameters parameters{source.width, source.height, width_, height_,
                               (linear ? 1u : 0u) | (fxaa ? 2u : 0u) | color | layout};
         static const reo_gpu_present::PictureBlock picture = reo_gpu_present::pictureBlock();
         parameters.picture = picture;
-        if (reo::performance::enabled()) {
-            const auto now = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count());
-            const auto reading = performance_.sample(now, submitted_,
+        if (counter) {
+            const auto reading = performance_.sample(counterNs, submitted_,
                 reo::performance::updates.load(std::memory_order_relaxed));
             parameters.fps = reading.fps | 0x80000000u;
-            parameters.frameMs = reading.frameMs;
+            parameters.frameMs = reading.frameMs | (graph ? 0x80000000u : 0u);
             parameters.ups = reading.ups;
             static const bool diagnostic = [] {
                 const char* value = std::getenv("REO_PERFORMANCE_DIAG");

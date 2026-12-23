@@ -33,6 +33,7 @@ void main() {
                                   extent.picture, gl_FragCoord.xy, screen, picture);
     }
     hostColor = performanceOverlay(hostColor, extent.destination, extent.fps, extent.frameMs, extent.ups);
+    hostColor = frameTimeGraph(hostColor, extent.destination, extent.fps, extent.frameMs);
     hostColor = crosshairOverlay(hostColor, extent.destination, extent.fps);
     hostColor = menuOverlay(hostColor, extent.destination);
 }

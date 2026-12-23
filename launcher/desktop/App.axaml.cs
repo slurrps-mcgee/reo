@@ -59,6 +59,15 @@ public sealed partial class App : Application {
             }
             bool importOldData = !args.Any(arg => arg.StartsWith("--test-") ||
                 arg is "--smoke-launch" or "--screenshot" or "--probe-controller");
+            // First start after earlier versions: copy OutbreakRecomp, which the upstream port keeps using.
+            if (importOldData && Storage.LegacyCopySource(installation) is { } legacy &&
+                !await StorageProgressWindow.Run(null, "Copy your data from " + Path.GetFileName(legacy),
+                    (progress, cancel) => Storage.CopyLegacyHome(legacy, Storage.Home, installation, progress, cancel))) {
+                await MessageBox.Show(null, "Cancelled. Nothing was copied, and " + legacy + " is unchanged. " +
+                    "The launcher copies your settings and saves from there the next time it starts.", "RE: Outbreak Enhanced");
+                desktop.Shutdown();
+                return;
+            }
             try {
                 await Storage.Initialize(installation, importOldData, null, default, !diagnostic);
             } catch (IOException) when (!diagnostic && StorageLockHeld()) {
