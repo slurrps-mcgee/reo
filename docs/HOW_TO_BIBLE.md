@@ -588,6 +588,7 @@ python3 tools/linux/build.py --check
 | `docs/development/CHANGES.md` | Developers | The pull request, what it did and how it was tested |
 | `docs/<FEATURE>.md` | Developers and modders | A feature doc for anything with settings, formats or limits |
 | `REQUIREMENTS.md` | Players | Only when requirements or setup change |
+| `docs/TESTING_FEATURES.md` | Testers | Steps, what to expect and the checks for a new feature or fix, and its checklist row; in a release's PR, section 1 ("This release") is rewritten |
 
 ## 10. Making a release
 
@@ -597,11 +598,12 @@ A release is one manual workflow run: a dry run first, then the same run with **
 - [ ] Pick the version. Testing builds take a suffix (`v2.0.0-alpha.1`, then `-alpha.2`); stable builds have none (`v2.0.0`) and must be run from `main`. Updates go by version order, where `alpha` comes before `beta`, `beta` before `rc`, and `rc` before the stable version, so never go back to an earlier word.
 - [ ] Set `DefaultVersion` in `launcher/Updates.cs` to the version without its suffix (`2.0.0` for `v2.0.0-alpha.1`) and merge it. `release.py` refuses to package a tag whose number does not match.
 - [ ] In a PR for the release, rewrite `PATCH_NOTES.md` as this release's notes: what players will notice since the last release (the `CHANGELOG.md` lines since then), with `##` sections and no version headings. It is both the launcher's Patch notes and the GitHub release notes; a publish run with the last release's notes is refused.
+- [ ] In the same PR, rewrite section 1 of [TESTING_FEATURES.md](TESTING_FEATURES.md) ("This release") with the release's changes and links to the tests for each, so testers can try the downloaded release.
 - [ ] The release adds the `<!-- reo:requires-rebuild -->` marker itself (every package compiles the game from source).
 - [ ] Add the matching entries to `CHANGELOG.md` and `docs/development/CHANGES.md`.
 - [ ] Delete any old draft release or tag with the same name. A tag left by an earlier attempt blocks a new one.
 - [ ] Run a dry run: Actions, **Prepare release**, Run workflow, enter the `tag`, leave **publish** off.
-- [ ] Download both zips from the run’s artifacts and try them: unzip, open the launcher, import, play.
+- [ ] Download both zips from the run’s artifacts and try them: unzip, open the launcher, import, play, then follow the test guide's section 1, smoke test and checklist.
 - [ ] Run it again with **publish** ticked (and **prerelease** ticked for an `-alpha` tag).
 - [ ] Open the release page and check both zips, the checksums and the notes.
 - [ ] On an installed older version, press **Check for updates**, then **Install**, and confirm the launcher restarts on the new version.

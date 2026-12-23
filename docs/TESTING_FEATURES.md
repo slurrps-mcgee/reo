@@ -1,9 +1,12 @@
 # How to test every feature
 
-This guide tests every feature RE: Outbreak Enhanced adds (PR #1 to PR #31, see
-[development/CHANGES.md](development/CHANGES.md)), by hand and, where one exists, with an
-automated check. Use it before a release, after a large merge, or to confirm a bug is fixed.
-Each feature lists where it is, the steps, what you should see, and the check that covers it.
+This guide tests everything RE: Outbreak Enhanced has: every feature and bug fix this edition
+adds (PR #1 to PR #33, see [development/CHANGES.md](development/CHANGES.md)), and every launcher
+page and setting, including those the launcher had before this edition. Each test says where the
+feature is, the steps, what you should see and, where one exists, the automated check that
+covers it. Use it on a downloaded release before calling it good, after a large merge, or to
+confirm a bug is fixed. [Section 1](#1-this-release-v200-alpha3) lists what is new in this
+release, so you can test that first.
 
 The launcher offers File #1 only for now (File #2 is shown as not available, PR #26), so test
 everything with File #1 unless a step says otherwise.
@@ -11,18 +14,21 @@ everything with File #1 unless a step says otherwise.
 ## Contents
 
 - [0. Before you start](#0-before-you-start)
-- [1. 15-minute smoke test](#1-15-minute-smoke-test)
-- [2. Install and launcher](#2-install-and-launcher)
-- [3. Controls](#3-controls)
-- [4. Camera and aiming](#4-camera-and-aiming)
-- [5. In-game settings](#5-in-game-settings)
-- [6. HUD, partners and game options](#6-hud-partners-and-game-options)
-- [7. Graphics](#7-graphics)
-- [8. Main menu: QUIT GAME](#8-main-menu-quit-game)
-- [9. Performance and diagnostics](#9-performance-and-diagnostics)
-- [10. Online and quality of life](#10-online-and-quality-of-life)
-- [11. Releases and CI (maintainers)](#11-releases-and-ci-maintainers)
-- [12. Checklist](#12-checklist)
+- [1. This release: v2.0.0-alpha.3](#1-this-release-v200-alpha3)
+- [2. 15-minute smoke test](#2-15-minute-smoke-test)
+- [3. Install and launcher](#3-install-and-launcher)
+- [4. Every launcher page and setting](#4-every-launcher-page-and-setting)
+- [5. Controls](#5-controls)
+- [6. Camera and aiming](#6-camera-and-aiming)
+- [7. In-game settings](#7-in-game-settings)
+- [8. HUD, partners and game options](#8-hud-partners-and-game-options)
+- [9. Graphics](#9-graphics)
+- [10. Main menu: QUIT GAME](#10-main-menu-quit-game)
+- [11. Performance and diagnostics](#11-performance-and-diagnostics)
+- [12. Online and quality of life](#12-online-and-quality-of-life)
+- [13. Every bug fix](#13-every-bug-fix)
+- [14. Releases and CI (maintainers)](#14-releases-and-ci-maintainers)
+- [15. Checklist](#15-checklist)
 
 ## 0. Before you start
 
@@ -35,8 +41,22 @@ everything with File #1 unless a step says otherwise.
 
 **Get a build:**
 
-- *Release zip:* unzip it, open the launcher, choose the ISO and press **Build game** (see
-  [../REQUIREMENTS.md](../REQUIREMENTS.md)).
+- *From a release* (what players get): on the
+  [Releases page](https://github.com/slurrps-mcgee/reo/releases), download for the version you
+  test:
+  - Windows: `RE-Outbreak-Enhanced-Windows-x64-<version>.zip`. Extract it and run
+    `Outbreak.Launcher.exe`.
+  - Linux: `RE-Outbreak-Enhanced-Linux-x64-<version>.zip`. Install the build packages listed in
+    [../REQUIREMENTS.md](../REQUIREMENTS.md), extract the zip and run `./Outbreak.Launcher`.
+  - Linux through RecompLauncher: `RE-Outbreak-Enhanced-Linux-x64-<version>.AppImage` (see
+    [RECOMPLAUNCHER.md](RECOMPLAUNCHER.md)).
+
+  Compare each download with its `.sha256` file (`sha256sum <file>` on Linux,
+  `Get-FileHash <file>` in PowerShell). Then choose the ISO and press **Build game**. The first
+  build compiles the game on your computer, so it takes a while.
+- *To test the update too,* keep the previous release installed and update it with **Check for
+  updates** (see [Patch notes and updates](#patch-notes-and-updates-pr-17-pr-21-pr-32)) instead of
+  extracting the new zip.
 - *From a checkout (Linux):*
 
   ```bash
@@ -49,9 +69,10 @@ everything with File #1 unless a step says otherwise.
 
 **Keep your settings safe.** Tests change settings. Copy `settings.json` from the data folder
 first (`~/.local/share/OutbreakEnhanced` on Linux, `data` beside the launcher on Windows) and put
-it back afterwards.
+it back afterwards. On Linux every copy of the launcher shares that folder; on Windows a zip
+extracted to a new folder starts with its own `data`.
 
-**Fast checks** (no disc needed, a few minutes; run them all on any branch):
+**Fast checks** (from a checkout; no disc needed, a few minutes; run them all on any branch):
 
 ```bash
 c++ -std=c++17 -Wall -Wextra -Werror -I. tools/input_layout_check/modern_layout_check.cpp -o /tmp/modern-layout-check && /tmp/modern-layout-check
@@ -81,7 +102,7 @@ python3 tools/publication_audit.py
 python3 -m unittest discover -s tools/release -p 'test_*.py'
 ```
 
-**Runtime checks** start the real game through the launcher, follow a scripted route into
+**Runtime checks** (from a checkout) start the real game through the launcher, follow a scripted route into
 gameplay and write `report.json` (`"passed": true` is a pass). Every check uses `tmp/checks/` in
 the checkout, ignored by git (a worktree uses its main checkout's), printed as `Check folder: …`,
 with the report and the last check's logs in `data/sessions/*/stderr.log`. The
@@ -106,23 +127,54 @@ build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   with `REO_GPU_SHOT_EVERY_SECONDS`; the first `[TEST-ROOM-SOAK] t=` line in the log has the
   exact time.
 
-## 1. 15-minute smoke test
+## 1. This release: v2.0.0-alpha.3
+
+This section is rewritten for each release, like `PATCH_NOTES.md`. On the downloaded release, test
+these first, then run the smoke test (section 2) and go through the checklist (section 15).
+
+**New and changed in alpha.3 (PR #33):**
+
+| Change | Test |
+| --- | --- |
+| The camera decides the control layout, in the launcher and in game | [The camera decides the control layout](#the-camera-decides-the-control-layout-pr-10-pr-33) |
+| Photos are saved in their true colours (they came out blue) | [Photo mode](#photo-mode-pr-29-pr-33) |
+| The FPS counter counts new pictures, so the 30 FPS cap reads 30 | [FPS counter and frame-time graph](#fps-counter-and-frame-time-graph-pr-29-pr-33) |
+| Windows: the 30 FPS cap shows each frame as drawn, without smoothed in-between frames | [FPS counter and frame-time graph](#fps-counter-and-frame-time-graph-pr-29-pr-33) |
+| Windows: the controller is read as each game update starts | [Input a frame sooner](#input-a-frame-sooner-pr-14-pr-33) |
+| Feature texts drop "File #1"; Game options points at MODERN SETTINGS | [Feature texts](#feature-texts-pr-33) |
+| `report.py` latencies are one refresh shorter (they counted one too many) | [Record a played session](#record-a-played-session-pr-14-pr-33) |
+| Patch notes are alpha.3's | [Patch notes and updates](#patch-notes-and-updates-pr-17-pr-21-pr-32) |
+| Known issue: Third and First person dip below 60 in busy rooms | [Third and first person dips](#third-and-first-person-dips-known-issue) |
+
+**From alpha.2 (PR #31, PR #32), to check on the first update from it:**
+
+- **Check for updates** in alpha.2 offers alpha.3 and **Install** restarts on it. The game is
+  compiled again, and once that build succeeds the alpha.2 copy of the game source (about
+  10 GB) is removed.
+- Patch notes shows `v2.0.0-alpha.3` with **Older versions**.
+- The data folder keeps the newest 40 session logs; on Windows, the newest three game copies.
+
+## 2. 15-minute smoke test
 
 Run this first; if any step fails, stop and look at that feature's section.
 
 1. Open the launcher: the **Play** page shows the File #1 case; File #2 says "Not available yet".
-2. **Controls:** Control layout **Modern**, Camera mode **Third person**.
+   **Patch notes** shows this version's notes.
+2. **Controls:** Camera mode **Third person**. Control layout switches to **Modern** by itself and
+   cannot be changed.
 3. **Graphics:** Screen overlay **CRT**, **More options > FPS counter** on. Press **Play File #1**.
 4. The main menu has six rows, the last **QUIT GAME**. Start a single-player scenario.
 5. Move, look around (crosshair in the middle, frame-time graph in the upper right), aim with LT,
    fire with RT.
 6. Press Back for PAUSE: a **MODERN SETTINGS** row is there. Open it, switch the camera to
-   **First person**, then open **Photo mode**, press A to save a photo and B to go back. Play on.
+   **First person**, then open **Photo mode**, press A to save a photo and B to go back. Switch the
+   camera to **Fixed**: the Control layout row changes to Original or Hybrid. Play on.
 7. Return to the main menu and choose **QUIT GAME**: the game closes.
-8. In the launcher, Controls shows First person (the in-game change was kept). Set the overlay
-   back to **None**.
+8. In the launcher, Controls shows the Fixed camera with Original or Hybrid (the in-game change
+   was kept). **Game options > Photo mode > Open folder**: the photo has the colours you saw.
+   Set the overlay back to **None**.
 
-## 2. Install and launcher
+## 3. Install and launcher
 
 ### Setup guide (PR #25)
 
@@ -135,9 +187,11 @@ Run this first; if any step fails, stop and look at that feature's section.
 ### Build the game from your disc (PR #18)
 
 - **Steps:** on **Play**, press **Choose ISO**, then **Build game**. Afterwards, **Game files >
-  Rebuild game**.
+  Rebuild game**. Start one more build and press **Cancel setup** at the bottom partway through.
 - **Expect:** progress, then "Ready to play". A wrong file is refused with a reason. Rebuild
-  compiles again and ends ready.
+  compiles again and ends ready; the old build keeps working until the new one finishes. Cancel
+  stops the build, the launcher stays responsive (PR #16 on Linux), and the next **Build game**
+  finishes normally.
 - **Automated:** the launcher build check visits every page and runs both builds:
 
   ```bash
@@ -184,19 +238,51 @@ Run this first; if any step fails, stop and look at that feature's section.
 
 - **Steps:**
   1. Press **Patch notes**, then **Older versions**.
-  2. With an older release installed, press **Check for updates**, then **Install**.
+  2. With the previous release installed and built, press **Check for updates**, then
+     **Install**. After the restart, press **Play File #1**.
+  3. Look in the data folder's `game-source` folder before and after the game has been built
+     again.
 - **Expect:**
-  - Patch notes shows the launcher's version (for example `v2.0.0-alpha.2`, or `v2.0.0-dev` in a
-    checkout) as its heading, then the whole of `PATCH_NOTES.md`. **Older versions** opens the
-    Releases page in the browser.
+  - Patch notes shows the launcher's version (for example `v2.0.0-alpha.3`, or `v2.0.0-dev` in a
+    checkout) as its heading, then the whole of `PATCH_NOTES.md`, the same text as the release
+    page. **Older versions** opens the Releases page in the browser.
   - The update offer names this project's newest release for your system. Install replaces the
-    launcher in place on Windows and Linux and restarts it.
+    launcher in place on Windows and Linux and restarts it; the sidebar shows the new version.
+  - The game is compiled again before it plays (the update changes the game). Your settings,
+    memory card and imported disc are kept.
+  - Once that build succeeds, `game-source` holds only the new version's folder; the previous
+    one (about 10 GB) is gone.
   - A failed install rolls back and leaves the old launcher working.
 - **Automated:** cross-tests (Linux update checks; `PatchNotesTests`: the version heading and no
   version headings in the shipped notes), the headless launcher check (the window, its heading,
   Older versions, and the same text as the `PATCH_NOTES.md` beside the launcher; run on the
   extracted Windows, Linux and AppImage packages by Prepare release) and the release tests
   (whole-file notes, repeated notes refused, both platform packages take this release's notes).
+
+### Name and license notices (PR #28)
+
+- **Steps:** look at the launcher window and the extracted release folder.
+- **Expect:**
+  - The window title is RE: Outbreak Enhanced; the sidebar reads "Outbreak" over "Enhanced".
+  - The package has `LICENSE`, `NOTICE.md` and the `LICENSES` folder (the Windows zip also
+    `THIRD-PARTY-NOTICES.txt`); `NOTICE.md` lists what the launcher bundles.
+  - On Windows, **Allow through Windows Firewall** (Co-op) adds rules named
+    "RE Outbreak Enhanced server".
+- **Automated:** the release tests (`test_every_launcher_package_has_a_license_notice`).
+
+### Feature texts (PR #33)
+
+- **Steps:** read the hints on **Controls** (Camera and Control layout), **Graphics** (hover the
+  FPS cap), **Game options** and **Developer**, the README's What's new table, and the Patch notes.
+- **Expect:**
+  - Feature descriptions do not say "File #1" (pause on focus loss, photo mode, HUD, partner
+    chatter, the Fixed camera hint, the FPS cap tooltip, the Developer rows). Notes about the
+    supported disc and File #2 not being available yet stay.
+  - The note at the bottom of **Game options** says these settings are also on the in-game
+    MODERN SETTINGS page (Back for PAUSE, then MODERN SETTINGS, or RB).
+  - The Fixed camera hint says it plays the Original controls or the Hybrid layout; the note under
+    Control layout says which layouts the chosen camera plays.
+- **Automated:** `check_reference.py` and the headless launcher check (the hint texts).
 
 ### File #2 shown as not available (PR #26)
 
@@ -235,14 +321,166 @@ Run this first; if any step fails, stop and look at that feature's section.
 
 - **Steps:** on **Texture packs**, press **Remove** on a pack you have a copy of and confirm.
 - **Expect:** the launcher stays open and the pack goes to the system Trash (the Recycle Bin on
-  Windows).
+  Windows). On Linux, a pack on another drive goes to that drive's Trash (PR #16).
 
 ### Sharper case artwork (PR #21)
 
 - **Steps:** open **Play** on a 1440p or 4K screen.
 - **Expect:** the 3D cases have smooth edges and sharp covers.
 
-## 3. Controls
+## 4. Every launcher page and setting
+
+The features this edition added have their own tests in the sections after this one. This
+section goes through every page once, the settings the launcher already had included, so nothing
+on it goes untested. Most settings apply on the next launch: change several, start the game once
+and check them together. At the end, close and reopen the launcher: every setting is kept.
+
+### Play page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Game cases | Click each case; drag one and let go; double-click it | The selected game is highlighted. A ready case turns slowly; File #2 is grey. A dragged case eases back after about four seconds, or at once on double-click |
+| Next step and readiness | Look at Play before and after building | The next-step box names what to do (choose the disc, build, play). The checklist ticks the launcher runtime, the Vulkan driver, free disk space and the supported disc |
+| Background movies | Stay on Play after the first build | The game's title-screen demo videos loop and crossfade behind the page, only on Play, and stop while the game runs. The first time, the launcher downloads its video converter (about 109 MiB); without a connection the still artwork stays |
+| Play File #1, Stop | Press **Play File #1**, then **Stop** in the launcher | The game starts; Stop closes it and Play is offered again |
+| Closing during play | Close the launcher window while the game runs | The launcher minimizes instead, and the controller still drives the game |
+| Shortcut start | Run `Outbreak.Launcher --play file1` (Windows: `Outbreak.Launcher.exe --play file1`) | The game starts with your settings, the launcher stays minimized and closes when the game exits |
+| Bug capture | During play press **F12**, or click both sticks (L3 + R3) | A beep; `data/captures/<date and time>/` in the data folder holds a screenshot and the session logs. Holding the keys takes one capture |
+
+### Game files page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Choose ISO | Choose a file that is not the disc, then your ISO | A red ✗ with the reason; then a green ✓ and **Import and build** is available |
+| Import and build, Rebuild game | See [Build the game from your disc](#build-the-game-from-your-disc-pr-18) | |
+| Use existing build | Choose a finished build of the same disc (from a checkout: `build-linux/game/recomp/reo_recomp`) | Accepted without compiling; Play works |
+| Export during setup, Export now, Open exports folder | Turn on **Export during setup** and rebuild, or press **Export now** | `original-assets.pak`, a complete game PAK, appears in the exports folder (see [MODDING.md](MODDING.md)) |
+| Use game PAK | Turn it on and choose the exported PAK | The game builds and plays from the PAK as from the ISO; turning it off goes back to the ISO |
+| Clean up old imports... | Press it after an update or a disc change | It offers to remove imports no longer used; the current one stays and the game still plays |
+| Launcher storage: Change folder, Open folder | Choose another folder, then **Open folder** | The launcher uses the new folder; settings, cards and the build come with it and the game still plays. Open folder shows it |
+| Remove game | Press **Remove game** and confirm, once with nothing ticked, once with **Also delete this game's saves** and **Also remove shared build and hosting tools** | The imported disc, build and cache are removed (and the saves and tools when ticked); the ISO stays; Build game is offered again |
+
+### Graphics page
+
+| Setting | Steps | Expect |
+| --- | --- | --- |
+| Window resolution, Borderless fullscreen | Play windowed at 1280 × 720, then fullscreen; in game press **Ctrl+Enter** | The window has that size; fullscreen uses the desktop resolution; Ctrl+Enter switches between them without pressing Start in the game. **Alt+F4** closes the game; Esc does not |
+| Aspect ratio | Play with 4:3 original, 16:9 widescreen and 16:9 stretched (21:9 and 32:9 on a wide monitor) | 4:3 keeps black bars at the sides. Widescreen shows more of the room at the sides with correct shapes; stretched pulls the 4:3 picture wider |
+| Screen fit | Fit, Native size, Stretch to window, Fill, in a window larger than the picture | Fit keeps the shape with borders; Native size draws at its own size in the middle; Stretch to window fills the window and changes the shape; Fill fills it and crops the edges |
+| Vertical sync | On, Off, Adaptive | On: no tearing. Off: tearing may show when the camera pans. Adaptive: tears only below the monitor's refresh rate, where the driver supports it. Game speed is the same with each |
+| FPS cap | 30 FPS (original), 60 FPS, 120, 150, Unlimited | 30: the original game. 60: up to 60 updates a second at normal speed. 120, 150 and Unlimited: on Windows with Third or First person, smoothed frames between updates; on Linux they play as 60. Online games keep 30 updates a second |
+| Internal resolution | Native, 2×, 4× | Sharper 3D at each step; 4× is the choice for 1440p and 4K (see [4K output](#4k-output-scaling-sharpening-dithering-pr-11)) |
+| Texture filtering | Original, Bilinear | Bilinear smooths blocky 3D textures; menus and text keep their look |
+| Anisotropic filtering | Off, 2×, 4×, 8×, 16× | Floors and walls seen at an angle stay sharp further away |
+| Anti-aliasing | Off, FXAA, SMAA | FXAA and SMAA smooth jagged edges; Off shows them |
+| Image scaling, Sharpening, PS2 dithering | See [4K output](#4k-output-scaling-sharpening-dithering-pr-11) | |
+| Picture: Brightness, Gamma, Contrast, Saturation, Screen overlay, Overlay strength, Reset | See [Picture options and screen overlays](#picture-options-and-screen-overlays-pr-15) | |
+| More options: FPS counter | See [FPS counter and frame-time graph](#fps-counter-and-frame-time-graph-pr-29-pr-33) | |
+| More options: Parallel geometry worker | Play a busy room with it on (the default), then off | The game looks and plays the same with both; compare the FPS counter in the same room |
+| More options / Movies: Decode movies on the graphics card | Watch the intro movie (Start at the main menu off) with it on, then off | The movie plays either way. If it fails with it on, off plays it on the CPU (see [GPU_MOVIE_SUPPORT.md](GPU_MOVIE_SUPPORT.md)) |
+| Live preview | Drag Kevin, scroll, pick a texture pack under the preview | Kevin turns and zooms, and the preview follows every picture setting and the chosen pack |
+
+### Audio page
+
+| Setting | Steps | Expect |
+| --- | --- | --- |
+| Output device | Choose another output (headphones), play | The game's sound comes from that device |
+| Subtitles | Turn on, watch a cutscene with speech | Subtitles show; off hides them |
+| Master, Music, Sound effects, Voice, Interface | Set each to 0%, one at a time, and play | Only that part goes quiet (Master: everything) |
+| Reset volumes | Press it | All five back to 100% |
+
+### Controls page
+
+| Setting | Steps | Expect |
+| --- | --- | --- |
+| Input device | Choose the keyboard, then each controller you have (Xbox, DualSense, DualShock 4) | Only the chosen device controls player 1; changes apply at once, also during play |
+| Rumble | On, take a hit; then off | The pad rumbles (DualSense too, with its light bar); off: no rumble |
+| Control layout, Sprint (L3) | See [Controls](#5-controls) | Sprint: **Click to toggle** starts and stops running with each click; **Hold** runs while L3 is held |
+| Bindings | Select a binding and press a new button or key; right-click one; press **Reset bindings** | The binding changes at once; right-click clears it; Reset puts them all back. Assigning a key clears its old use |
+| Stick dead zone | Set it high, then low | High: small stick moves do nothing. Low: the character reacts to the slightest push (and may drift on a worn stick) |
+| Swap left and right sticks, Invert right stick Y | Turn each on and play | The sticks swap roles; up and down on the right stick are reversed |
+| Camera settings | See [Camera settings and walls](#camera-settings-and-walls-pr-5-pr-8) | |
+| Button map, How to play | See [Button map guide and tooltips](#button-map-guide-and-tooltips-pr-12-pr-27) | |
+
+### Game options page
+
+Each setting has its own test: [Start at the main menu](#start-at-the-main-menu-pr-4),
+[Pause when the window loses focus](#pause-when-the-window-loses-focus-pr-29),
+[Photo mode](#photo-mode-pr-29-pr-33) (**Open folder**),
+[Auto aim](#auto-aim-and-quick-shot-pr-8-pr-9), [HUD](#hud-pr-9-pr-10-experimental),
+[Partner chatter](#partner-chatter-pr-9) and the note at the bottom
+([Feature texts](#feature-texts-pr-33)).
+
+### Memory cards page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Your cards, Add card | Add a card, select it, start the game and save | The save lands on the selected card; the card in use is marked IN USE and its location shows |
+| Back up card | Press it with the game closed | A ZIP of the card is made |
+| Delete card | Delete a card you added and confirm | It is gone from the list; launcher-made card data goes to the Trash; an external folder is left on disk |
+| During play | Open the page while the game runs | Card changes are disabled ("Close the game to switch cards") |
+
+### Co-op page
+
+Online play itself is in [Online play](#online-play-pr-1-from-igorgumreo-pr-16).
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Play alone | Choose it and press Play | Single player with AI partners; no connection |
+| Player name | Type 3 letters, then a valid name, then one with a space | Only 4 to 10 letters, numbers or underscores inside the name are accepted; a taken name is reported before the game starts |
+| Host a game | Choose it, pick the address friends use, press **Copy address** | The server starts without a terminal (the first time it prepares its tools); the address is copied; changing it restarts the server |
+| Ports, Reset ports | Change the TCP and UDP ports, then reset them | Changed ports are used; a busy port names the program using it; Reset gives 10128 and 9091 |
+| Request port forwarding (UPnP) | Turn it on while hosting | The router forwards the ports where it supports UPnP; carrier-grade NAT is explained |
+| Allow through Windows Firewall (Windows) | Press it and accept the administrator prompt | Two inbound rules for the hosting ports are added |
+| Join a game | Choose it on a second computer on the same network; press **Search again**; type the host's address | The host's game is listed; a typed address works too |
+| Take me to the waiting room automatically | Leave it on, host and join, press Play | Both games go from the title to Network and into the host's waiting room; pressing a button stops the automation |
+
+### Cheats page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Enable cheats, the list | Turn on, tick a cheat, play | The cheat works on the next launch; turning **Enable cheats** off keeps the ticks but plays without them |
+| Import .pnach, Open cheats folder, Reload | Import a PCSX2 `.pnach` file for the disc | Its cheats appear in the list |
+
+### Mods page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Import mod, enable, Reload | Tick the bundled **Randomizer** and play alone twice | Weapons, ammunition, items and enemy spawns are shuffled, differently each launch; joining players get the host's; unticked plays the normal game (see [MODDING.md](MODDING.md#randomizer)) |
+| Open mods folder | Press it | The folder opens; mods dropped there appear after **Reload** |
+
+### Texture packs page
+
+See [HD texture packs](#hd-texture-packs-pr-11) and
+[Removing a texture pack](#removing-a-texture-pack-pr-13). Also press **Open texture packs folder**
+and **Reload**: a `.zip` dropped into the folder appears in the list.
+
+### Launcher page
+
+| Setting | Steps | Expect |
+| --- | --- | --- |
+| Launcher font | Outbreak, Segoe UI, Tahoma | The whole launcher changes font at once (Outbreak needs an imported game) |
+| Launcher language | English | The only language for now |
+| Background movies | Turn off, go to Play | The still artwork shows instead of the movies |
+
+### Developer page
+
+| Setting | Steps | Expect |
+| --- | --- | --- |
+| Record slowdowns, Sensitive detection | Turn on, play a busy room, press **Mark problem** during a hitch | **Open performance reports** shows a report for the session; **Export report** saves it (see [LIVE_SLOWDOWN_CHECKER.md](LIVE_SLOWDOWN_CHECKER.md)) |
+| Frame timing | See [Record a played session](#record-a-played-session-pr-14-pr-33) | |
+| Game clock and position, Audio and disc service stalls | Turn on, play a minute | Their logs appear in the session folder |
+| Packet timing, Transport log, SN@P packet log | Turn on, play online | Their logs appear in the session folder (co-op only) |
+| Open session folders, View logs | Press each | The session folders open; View logs opens the Log page |
+
+### Log page
+
+| Control | Steps | Expect |
+| --- | --- | --- |
+| Session, Stream, Follow | Start the game, open the page, pick the session and each stream, tick **Follow** | The log shows and scrolls with new lines while Follow is on |
+| Open log file, Open log folder | Press each | The file and its folder open |
+
+## 5. Controls
 
 ### Modern layout (PR #7, PR #12)
 
@@ -264,6 +502,8 @@ Kevin.
 | Start / Back | Map / PAUSE (hold: ad-lib) |
 
 - Menus and cutscenes still use the original buttons.
+- Every action the original controls have can be done in Modern (PR #12): **Controls > Button
+  map > How to play** lists them; try each.
 - **Automated:**
   - `modern_layout_check` (fast checks);
   - a runtime check with `REO_CHECK_CAMERA=third REO_CONTROL_LAYOUT=modern`;
@@ -315,13 +555,16 @@ Kevin.
 ### Keyboard, mouse look and controllers on Linux (PR #3)
 
 - **Steps:** play with the keyboard and the controller at the same time; in Third person move the
-  mouse. Turn **Rumble** on and take a hit.
+  mouse and aim with the right mouse button. Play a minute with the keyboard alone in the Modern
+  layout. Turn **Rumble** on and take a hit.
 - **Expect:**
-  - Both inputs work together. The mouse moves the camera and is captured by the window.
+  - Both inputs work together. The mouse moves the camera and is captured by the window; the
+    right mouse button aims.
+  - The Modern layout works on the keyboard, and keys keep their bindings.
   - Newer pads (for example the Elite Series 2) are recognised, and they rumble.
 - **Automated:** `keyboard_input_check` (fast checks).
 
-## 4. Camera and aiming
+## 6. Camera and aiming
 
 ### Camera modes (PR #1, PR #5, PR #8)
 
@@ -342,18 +585,35 @@ Kevin.
 
 ### Camera settings and walls (PR #5, PR #8)
 
-- **Steps:** change Distance, Height, Shoulder offset, Field of view and Aiming field of view.
-  Then walk with your back to a wall.
+- **Steps:** on **Controls > Camera**, change Distance, Height, Shoulder offset, Field of view and
+  Aiming field of view. Then walk with your back to a wall. Then try the rest of the camera
+  settings one at a time:
+  - **Camera shoulder** (left or right);
+  - **Camera follows the character** off;
+  - **Move while aiming**;
+  - **Mouse look** off, **Invert vertical look**;
+  - **Mouse sensitivity** and **Stick look speed** at 50% and 200%;
+  - **Reset camera settings**.
 - **Expect:**
   - Each slider changes the view on the next launch (or at once from MODERN SETTINGS).
   - The camera moves in front of walls instead of through them.
+  - Camera shoulder puts the character on the other side of the screen.
+  - With Camera follows off, moving no longer swings the camera behind the character; R3 still
+    does.
+  - Move while aiming lets the character walk slowly with the weapon raised; off, aiming stands
+    still.
+  - Mouse look off: the mouse does not turn the camera. Invert: pushing up looks down.
+  - The two speeds make the camera turn slower and faster.
+  - Reset puts every camera setting back (Distance 170, Shoulder offset 45, Height 155, Field of
+    view 50°, Aiming field of view 40°, both speeds 100%).
 - **Automated:** `REO_CHECK_CAMERA=third REO_CHECK_CAMERA_DISTANCE=260` (walls block it more).
 
 ### Crosshair (PR #6)
 
 - **Steps:** play in Third and First person with **Show crosshair** on, then with the Fixed camera.
 - **Expect:** a crosshair at the exact centre of the screen in Third and First person, whether or
-  not you aim. None with the Fixed camera, or with **Show crosshair** off.
+  not you aim. None with the Fixed camera, or with **Show crosshair** off. Aiming in First person
+  shows the hands and gun in the lower right.
 
 ### Auto aim and Quick shot (PR #8, PR #9)
 
@@ -384,7 +644,7 @@ Kevin.
 - **Automated:** `REO_ACTOR_LOG=1` in a runtime check: the `potshot=` value in the `[ACTOR]` lines
   counts down only while RB is held.
 
-## 5. In-game settings
+## 7. In-game settings
 
 ### MODERN SETTINGS on the PAUSE screen (PR #24)
 
@@ -402,6 +662,16 @@ Kevin.
   - With the Fixed camera only the rows that apply show; the Control layout row switches
     Original and Hybrid.
   - After the game exits the launcher shows the changed values.
+- **Every row:** change each one, return to play and check it took effect at once.
+
+  | Section | Rows | With the Fixed camera |
+  | --- | --- | --- |
+  | CAMERA | Camera, Distance, Shoulder, Shoulder offset, Height, Field of view, Aiming field of view, Camera follows, Crosshair, Invert vertical look, Stick look speed, Mouse sensitivity | Only Camera |
+  | AIMING | Auto aim, Move while aiming | Only Auto aim |
+  | CONTROLS | Control layout, Sprint (L3) | Both (Original or Hybrid) |
+  | HUD (EXPERIMENTAL) | Virus gauge always on, Health, Weapon and ammo | All |
+  | PARTNERS | Partner chatter | Shown |
+  | PHOTO | Photo mode | Hidden |
 - **Automated:** `modern_layout_check` covers the rows, labels and the font's letter budget. To see
   the page in screenshots:
 
@@ -437,7 +707,7 @@ Kevin.
   REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check
   ```
 
-## 6. HUD, partners and game options
+## 8. HUD, partners and game options
 
 ### HUD (PR #9, PR #10; experimental)
 
@@ -448,6 +718,8 @@ Kevin.
     Caution, red Danger), and the weapon with loaded rounds in the ring and carried rounds beside
     it.
   - Hidden in menus, the status screen and cutscenes. The HUD follows the character you play.
+  - With AI partners carrying other weapons, the values stay on your character's and do not
+    jump between characters (PR #10).
 - **Automated:** `REO_CHECK_HUD=1` with screenshots.
 
 ### Partner chatter (PR #9)
@@ -474,7 +746,7 @@ Kevin.
 - **Automated:** `REO_CHECK_PAUSE_ON_FOCUS_LOSS=1`; switch away from the game window while it runs
   and look for `[FOCUS-PAUSE]` lines in the log.
 
-## 7. Graphics
+## 9. Graphics
 
 ### HD texture packs (PR #11)
 
@@ -523,7 +795,7 @@ Kevin.
 
   Cross-tests check the settings, their limits and the preview.
 
-## 8. Main menu: QUIT GAME
+## 10. Main menu: QUIT GAME
 
 ### QUIT GAME (PR #15)
 
@@ -541,7 +813,7 @@ Kevin.
   It passes when the game closes by itself within 30 s with exit code 0. `report.json` shows
   `"quitGame": true`.
 
-## 9. Performance and diagnostics
+## 11. Performance and diagnostics
 
 ### Steady 30 in busy scenes at 60 fps (PR #14, PR #33)
 
@@ -570,7 +842,7 @@ Kevin.
   launcher cross-tests (`REO_CAMERA_WARP=0` at the 30 cap); a runtime check with
   `REO_CHECK_FPS_COUNTER=1` (`[PERFORMANCE-OVERLAY]` lines in the log).
 
-### Record a played session (PR #14)
+### Record a played session (PR #14, PR #33)
 
 - **Steps:** **Developer > Frame timing** on; play 10 minutes or more and close the game. Then:
 
@@ -594,7 +866,7 @@ Kevin.
   with a PR #30 build; buttons and sticks must still respond with no missed presses, also while
   the game loads.
 
-### Third and first person below 30 FPS (known issue)
+### Third and first person dips (known issue)
 
 - **Status:** known and not fixed yet; it gets its own investigation (the review sheet's High
   frame-rate item). Measured for PR #33 with `REO_CHECK_FPS=60`: Third person ran 49 updates a
@@ -604,7 +876,7 @@ Kevin.
 - **Steps:** record a 10-minute session in Third person with a texture pack and run `report.py`.
 - **Note:** the minutes with the lowest 1% lows, to compare against later fixes.
 
-## 10. Online and quality of life
+## 12. Online and quality of life
 
 ### Online play (PR #1 from igorgum/reo, PR #16)
 
@@ -619,6 +891,10 @@ Kevin.
   - Doors lead straight into the next room. Item pickup has no wait.
   - The other player's walking and aiming look smooth.
   - The cutscene shows "X/Y players voted to skip".
+  - The connection and sign-in screens pass without long waits.
+  - With three or four players, zombies stay in place for everyone (PR #16).
+- The Co-op page's settings (hosting, ports, firewall, joining, the automatic waiting room) are
+  in [Co-op page](#co-op-page).
 - **Automated:**
 
   ```bash
@@ -638,7 +914,73 @@ Kevin.
   - Saving and loading take moments, not seconds.
   - Character select shows each character's type and stats.
 
-## 11. Releases and CI (maintainers)
+## 13. Every bug fix
+
+Each fix this edition made, newest first, and where to confirm it. A fix with its own steps here
+has no other section.
+
+| Fix | PR | Confirm with |
+| --- | --- | --- |
+| Photos came out blue (red and blue swapped) | #33 | [Photo mode](#photo-mode-pr-29-pr-33) |
+| The FPS counter read 60 at the 30 FPS cap | #33 | [FPS counter and frame-time graph](#fps-counter-and-frame-time-graph-pr-29-pr-33) |
+| `report.py` latencies were one refresh too long | #33 | [Record a played session](#record-a-played-session-pr-14-pr-33) |
+| Prepare release stopped for alpha.2 (no notes section) | #32 | [Patch notes and updates](#patch-notes-and-updates-pr-17-pr-21-pr-32), release tests |
+| Builds ran the computer out of memory; the data folder and checks grew without limit | #31 | [Builds and checks stay within memory and disk](#builds-and-checks-stay-within-memory-and-disk-pr-31) |
+| Prepare release could not make the Linux package and AppImage ("The AppImage is not executable") | #29 | [Releases and CI](#14-releases-and-ci-maintainers): the dry run has the AppImage |
+| Runtime checks took input from plugged-in controllers | #29 | A runtime check with a controller connected plays its script only |
+| Aim stutter, the gun beside the crosshair, the camera looking into the character | #23 | [Steady aim, gun on the crosshair, pitch limits](#steady-aim-gun-on-the-crosshair-pitch-limits-pr-23) |
+| Kevin's Pot-Shot charged while aiming with LT | #23 | [Kevin's Pot-Shot only on RB](#kevins-pot-shot-only-on-rb-pr-23) |
+| Paths with accents or other non-English letters broke texture packs and the in-game settings save on Windows | #16 | Steps below |
+| A bad texture pack zip could crash the launcher | #16 | Steps below |
+| A crashing graphics driver closed the launcher | #16 | Steps below |
+| Online enemy updates from the wrong player, and dropped by the server's rate limit | #16 | [Online play](#online-play-pr-1-from-igorgumreo-pr-16) |
+| Cancelling a Linux build left it running | #16 | [Build the game from your disc](#build-the-game-from-your-disc-pr-18) |
+| A pack on another drive could not go to the Trash (Linux) | #16 | [Removing a texture pack](#removing-a-texture-pack-pr-13) |
+| A bug capture took a screenshot of whatever window was in front | #16 | Steps below |
+| Removing a texture pack closed the launcher | #13 | [Removing a texture pack](#removing-a-texture-pack-pr-13) |
+| HUD values jumped between characters | #10 | [HUD](#hud-pr-9-pr-10-experimental) |
+| First-person hands hopped while aiming | #10 | [Steady aim, gun on the crosshair, pitch limits](#steady-aim-gun-on-the-crosshair-pitch-limits-pr-23) |
+| The game crashed when buttons were mashed (Linux) | #9 | Steps below |
+| Quick shot sometimes fired before the weapon was up | #9 | [Auto aim and Quick shot](#auto-aim-and-quick-shot-pr-8-pr-9) |
+| File #2 could be started before its 2.0 changes were ported | #26 | [File #2 shown as not available](#file-2-shown-as-not-available-pr-26) |
+| Windows CI misread the launcher reference files | #2 | Windows validation passes on a pull request |
+
+### Button mashing (PR #9)
+
+- **Steps:** in Third person with the Modern layout and every HUD item on, mash every button and
+  both sticks for two minutes, in gameplay, menus and the status screen. Repeat in First person.
+- **Expect:** no crash and no freeze; the game keeps running. `stderr.log` has no
+  `[GS-BACKEND-FAIL]` line.
+- **Automated:** a runtime check with a long random `REO_PAD_SCRIPT` and
+  `REO_CHECK_PLAY_SECONDS=90`.
+
+### Paths with non-English letters (PR #16, Windows)
+
+- **Steps:** extract the release into a folder with accents in its name (for example
+  `C:\Jeux\Résidént`), import a texture pack from a folder named the same way, build and play.
+  Change a row on MODERN SETTINGS and exit the game.
+- **Expect:** the pack's textures show in game, and the launcher shows the changed setting.
+
+### A bad texture pack (PR #16)
+
+- **Steps:** rename a text file to `broken.zip` and import it on **Texture packs**; import a pack
+  with a huge image if you have one.
+- **Expect:** the launcher refuses the file with a message, or skips the image, and stays open.
+
+### Graphics driver failure (PR #16)
+
+- **Steps:** on a computer without a working Vulkan driver (or a virtual machine without 3D),
+  open the launcher.
+- **Expect:** the readiness checklist says Vulkan is not usable and offers **Get driver** or
+  **Try anyway (very slow)**; the launcher does not close.
+
+### Bug capture in the background (PR #16)
+
+- **Steps:** while the game runs, switch to another window and press the capture keys on the
+  controller (L3 + R3).
+- **Expect:** the capture folder has the session logs but no screenshot of the other window.
+
+## 14. Releases and CI (maintainers)
 
 - **Game source compiles without a disc:**
 
@@ -657,45 +999,67 @@ Kevin.
 - The checklist is in [HOW_TO_BIBLE.md](HOW_TO_BIBLE.md#10-making-a-release).
 - **Linux validation and Windows validation** on GitHub must pass on the pull request.
 
-## 12. Checklist
+## 15. Checklist
 
 Copy this table into a test report and fill in the last column.
 
 | Area | Feature | Quick check | Pass? |
 | --- | --- | --- | --- |
+| This release | Section 1 items | Each tested | |
 | Launcher | Setup guide | Opens on first start; **?** opens it | |
-| Launcher | Build / Rebuild game | "Ready to play" after each | |
+| Launcher | Build / Rebuild / Cancel setup | "Ready to play" after each; cancel leaves it responsive | |
 | Launcher | Build jobs and check folders | Jobs fit free memory; checks use `tmp/checks/` (ignored by git), nothing in `build-linux/` | |
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
-| Launcher | Patch notes, updates | This version's notes, Older versions; update installs and restarts | |
+| Launcher | Patch notes | This version's notes, Older versions | |
+| Launcher | Update from the previous release | Installs and restarts; game rebuilt; old game source removed | |
+| Launcher | Name and license notices | Title RE: Outbreak Enhanced; LICENSE, NOTICE.md, LICENSES | |
+| Launcher | Feature texts | No "File #1" on features; Game options note points at MODERN SETTINGS | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |
 | Launcher | Data folder copy (Linux) | `OutbreakRecomp` copied once to `OutbreakEnhanced` and kept | |
 | Launcher | Controller navigation | D-pad, A, B, LB and RB reach everything | |
 | Launcher | Texture pack remove | Launcher stays open; pack in Trash | |
-| Controls | Modern layout | Every row of the table works | |
+| Launcher | Case artwork | Sharp on 1440p/4K | |
+| Pages | Play | Cases, next step, background movies, Stop, `--play`, F12 capture | |
+| Pages | Game files | Choose ISO, existing build, export and PAK, storage, Remove game | |
+| Pages | Graphics: display | Resolution, fullscreen, Ctrl+Enter, aspect ratio, screen fit, vsync, FPS cap | |
+| Pages | Graphics: rendering | Texture filtering, anisotropic, anti-aliasing, geometry worker, GPU movies, preview | |
+| Pages | Audio | Device, subtitles, each volume, Reset | |
+| Pages | Controls | Input device, rumble, bindings, dead zone, swap sticks, invert Y | |
+| Pages | Memory cards | Add, select, back up, delete; locked during play | |
+| Pages | Co-op | Name rules, host, ports, UPnP, firewall, join, waiting room | |
+| Pages | Cheats, Mods | Cheat applies; Randomizer shuffles | |
+| Pages | Launcher | Font, background movies | |
+| Pages | Developer, Log | Each log written; reports; log viewer follows | |
+| Controls | Modern layout | Every row of the table works; every original action | |
 | Controls | Hybrid layout | D-pad walks by screen direction; keeps through cuts | |
 | Controls | Camera decides the layout | Third/First: Modern only; Fixed: Original or Hybrid, kept | |
 | Controls | Button map | Guide and tooltips follow the layout | |
-| Controls | Keyboard, mouse, rumble | Together; mouse captured; pad rumbles | |
-| Camera | Modes and settings | Each mode; sliders change the view; walls | |
-| Camera | Crosshair | Centre in Third/First; none in Fixed | |
+| Controls | Keyboard, mouse, rumble | Together; mouse captured; Modern on keys; pad rumbles | |
+| Camera | Modes and settings | Each mode; every camera setting; walls; Reset | |
+| Camera | Crosshair, first-person aim view | Centre in Third/First; none in Fixed; hands lower right | |
 | Aiming | Auto aim, Quick shot | LT turns to enemy, LB switches; RT alone fires | |
 | Aiming | Steady aim, pitch limits | No hop; gun on crosshair; stops at ±40° | |
 | Aiming | Pot-Shot on RB only | LT never charges it | |
-| In game | MODERN SETTINGS on PAUSE | Row, page, scroll, change, B back, RB | |
+| In game | MODERN SETTINGS on PAUSE | Row, page, scroll, every row applies, B back, RB | |
+| In game | Live camera switch | Changes on return to play | |
 | In game | Photo mode | Free camera; PNG saved in true colours (skin not blue); B goes back | |
 | In game | Pause on focus loss | PAUSE opens in single play only | |
-| In game | HUD | Gauge, ring, ammo; hidden in menus | |
+| In game | HUD | Gauge, ring, ammo; hidden in menus; no jumping values | |
 | In game | Partner chatter | Less / Off | |
 | In game | Start at the main menu | Skips logos and title | |
 | Graphics | Texture packs | Preview and in game | |
 | Graphics | 4×, scaling, sharpening, dithering | Each changes the picture | |
 | Graphics | Picture options and overlays | Each overlay; crosshair sharp; Reset | |
 | Menu | QUIT GAME | Sixth row closes the game | |
-| Performance | 60 fps hold | Busy rooms a steady 30, back to 60; item menu at 60 (1×) | |
+| Performance | 60 fps hold | Busy rooms a steady 30, back to 60; item menu at 60 (1×; note 4× with a pack) | |
 | Performance | FPS counter and graph | Number and coloured bars, upper right; 30 cap reads 30 | |
+| Performance | 30 cap on Windows | Third person at 30 pictures a second, no smoothing | |
 | Performance | Session recording | `report.py` prints the report; render latency p50 about 16.5 ms at 60 fps | |
-| Performance | Windows controller read (PR #33) | Presses respond, no misses, latency not worse | |
-| Online | Host / join | No teleporting; skip votes shown | |
+| Performance | Windows controller read | Presses respond, no misses, latency not worse | |
+| Performance | Third/first person dips (known) | Not worse than before; lowest minutes noted | |
+| Online | Host / join | No teleporting; skip votes; quick menus | |
 | Quality of life | Skip intro, memory card, character select | Each as described | |
+| Bug fixes | Button mashing | No crash or freeze in two minutes | |
+| Bug fixes | Non-English paths (Windows) | Packs load; settings saved | |
+| Bug fixes | Bad texture pack, driver failure, background capture | Launcher stays open; no other window captured | |
 | Release | Dry run packages | Unzip, build, play on Windows and Linux | |

@@ -1046,7 +1046,7 @@ either checkout; two headless checks passed (385) with only the report and scree
 folder, the second removing the first's `headless-<id>` data. Cross-tests: 2196 passed (3 new for
 `MainCheckout`).
 
-## PR #33: v2.0.0 review, Medium 1: latency, frame pacing and the camera-tied control layout
+## PR #33: v2.0.0 review, Medium 1: latency, frame pacing and the camera-tied control layout; v2.0.0-alpha.3 notes and the full test guide
 
 Medium 1 of the v2.0.0 review sheet (latency and frame pacing), with what the user found
 testing PR #29: the 30 FPS cap always read 60, the modern cameras dip, the control layout
@@ -1116,6 +1116,27 @@ should follow the camera, and feature explanations should drop their "File #1" l
   (BGRA on AMD with Mesa), while `reoSavePhoto` and `reoWriteBmp` read RGBA. The presenters now
   hand back RGBA: `reo::photo_mode::bgra_to_rgba` (`runtime/input/photo_mode.h`) swaps red and
   blue when the copied image is BGRA. Screenshots from earlier runtime checks have the two swapped.
+
+- **Merged with main** (PR #31 and PR #32): the conflicts were CHANGELOG (both sets of entries
+  kept), README (this branch's What's new table without the Games column, with PR #32's Patch
+  notes row), ADDING_CHANGES (the screenshot row in `tmp/checks/`, with the colour note),
+  PATCH_NOTES and this file. References to this PR, written as PR #31 before the memory work took
+  that number, now say PR #33.
+- **v2.0.0-alpha.3 notes**: `PATCH_NOTES.md` is rewritten as alpha.3's notes (controls, graphics,
+  fixes, launcher, known issues, the rebuild), as PR #32's workflow asks of a release's PR.
+- **The test guide covers everything** (`docs/TESTING_FEATURES.md`, about 1,060 lines): section 1
+  *This release* (alpha.3's changes linked to their tests, and the first update from alpha.2);
+  section 4 *Every launcher page and setting*, page by page from `Shell.axaml` and the launcher
+  README (display, rendering, audio, controls, memory cards, co-op, cheats, mods, launcher,
+  developer and log settings, the bug capture and `--play`); section 13 *Every bug fix*, from
+  each PR here, with steps for button mashing (PR #9), non-English paths, a bad texture pack zip,
+  a graphics driver failure and a background bug capture (PR #16). Also the update from the
+  previous release, name and license notices (PR #28), feature texts, Cancel setup, every camera
+  setting, every MODERN SETTINGS row, the first-person aim view, HUD values staying on the
+  player, and the checklist (58 rows). Sections are renumbered; nothing linked to their anchors.
+  The release checklist (How To Bible, its docs checklist, ADDING_CHANGES step 4, CONTRIBUTING)
+  rewrites section 1 with each release's notes; the docs index describes the guide; the launcher
+  README drops a "File #1" qualifier.
 
 **Checked:** cross-tests, `--headless-check` (388), `check_reference.py`, `modern_layout_check`
 (144), `performance_check` (24), the game built on Linux, 60 fps runtime checks at 1× (fixed,

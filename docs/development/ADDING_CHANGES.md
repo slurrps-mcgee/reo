@@ -18,7 +18,9 @@ Every change goes through the same six steps:
 4. **Log the changes in `PATCH_NOTES.md` only when a new release is being done.** The file is
    that release's notes and nothing else, with `##` sections and no version headings: the
    release's PR rewrites it with what players will notice since the last release (the
-   `CHANGELOG.md` lines since then). Other PRs leave it alone.
+   `CHANGELOG.md` lines since then). The same PR rewrites section 1 of
+   [the test guide](../TESTING_FEATURES.md) ("This release") with those changes and the tests
+   for them. Other PRs leave both alone.
 5. **Log new features in `README.md`**: a row in the "What's new" table and the feature's
    section.
 6. **Create the PR** with three parts: what changes, the checks that ran (with numbers), and
