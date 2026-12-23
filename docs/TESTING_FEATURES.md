@@ -1,6 +1,6 @@
 # How to test every feature
 
-This guide tests every feature RE: Outbreak Enhanced adds (PR #1 to PR #28, see
+This guide tests every feature RE: Outbreak Enhanced adds (PR #1 to PR #29, see
 [development/CHANGES.md](development/CHANGES.md)), by hand and, where one exists, with an
 automated check. Use it before a release, after a large merge, or to confirm a bug is fixed.
 Each feature lists where it is, the steps, what you should see, and the check that covers it.
@@ -87,18 +87,21 @@ gameplay and write `report.json` (`"passed": true` is a pass); logs are in
 `data/sessions/*/stderr.log` under the check's folder:
 
 ```bash
-SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-name
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-name
 ```
 
 - Use a new folder name for each run.
-- `SDL_GAMECONTROLLER_IGNORE_DEVICES` hides a plugged-in controller, which can otherwise stop the
-  route at the title screen (`input retry limit` in the log). `0x045e/0x0b00` is an Xbox Elite
-  2; find yours in `/proc/bus/input/devices`.
+- Controllers plugged into the machine are ignored during a check. `REO_CHECK_CONTROLLERS=1` lets
+  them reach the game.
+- `REO_CHECK_PLAY_SECONDS=10..120` sets how long it keeps playing. Give a check with a pad script
+  enough time to finish the script.
 - Add `REO_GPU_SHOT_EVERY_SECONDS=1` for a screenshot each second
   (`data/play/file1/gpu-shot-NN.bmp`).
 - Every variable is listed in
   [development/ADDING_CHANGES.md](development/ADDING_CHANGES.md#runtime-checks-the-real-game-scripted).
-  Gameplay starts about 24.5 s after the game starts; pad script times count from the game's start.
+- Pad script times count from the game's start. Gameplay starts at about 24.5 s, or about 44.6 s
+  with `REO_GPU_SHOT_EVERY_SECONDS`; the first `[TEST-ROOM-SOAK] t=` line in the log has the
+  exact time.
 
 ## 1. 15-minute smoke test
 
@@ -106,11 +109,12 @@ Run this first; if any step fails, stop and look at that feature's section.
 
 1. Open the launcher: the **Play** page shows the File #1 case; File #2 says "Not available yet".
 2. **Controls:** Control layout **Modern**, Camera mode **Third person**.
-3. **Graphics:** Screen overlay **CRT**, **FPS counter** on. Press **Play File #1**.
+3. **Graphics:** Screen overlay **CRT**, **More options > FPS counter** on. Press **Play File #1**.
 4. The main menu has six rows, the last **QUIT GAME**. Start a single-player scenario.
-5. Move, look around, aim with LT (crosshair in the middle), fire with RT.
+5. Move, look around (crosshair in the middle, frame-time graph in the upper right), aim with LT,
+   fire with RT.
 6. Press Back for PAUSE: a **MODERN SETTINGS** row is there. Open it, switch the camera to
-   **First person**, close it and play on.
+   **First person**, then open **Photo mode**, press A to save a photo and B to go back. Play on.
 7. Return to the main menu and choose **QUIT GAME**: the game closes.
 8. In the launcher, Controls shows First person (the in-game change was kept). Set the overlay
    back to **None**.
@@ -142,14 +146,14 @@ Run this first; if any step fails, stop and look at that feature's section.
 - **Steps** (Linux):
 
   ```bash
-  RECOMPLAUNCHER_DATA=/tmp/rl-test build-launcher/linux-x64/Outbreak.Launcher --prepare --game=/no/such.iso; echo "exit $?"
+  RECOMPLAUNCHER_DATA="$PWD/build-linux/rl-test" build-launcher/linux-x64/Outbreak.Launcher --prepare --game=/no/such.iso; echo "exit $?"
   ```
 
   then the same with your real ISO.
 - **Expect:**
   - With a missing or non-ISO file it prints `wrong-input game …` and exits 2.
   - With your ISO it prints `progress` lines and builds the game, then writes
-    `/tmp/rl-test/recomplauncher-ready.json`.
+    `build-linux/rl-test/recomplauncher-ready.json`.
   - A second run with the same disc finishes at once.
 - To install through RecompLauncher itself, follow [RECOMPLAUNCHER.md](RECOMPLAUNCHER.md).
 
@@ -163,7 +167,7 @@ Run this first; if any step fails, stop and look at that feature's section.
   - The update offer names this project's newest release for your system. Install replaces the
     launcher in place on Windows and Linux and restarts it.
   - A failed install rolls back and leaves the old launcher working.
-- **Automated:** cross-tests (Linux update checks), `--update-worker-check`.
+- **Automated:** cross-tests (Linux update checks).
 
 ### File #2 shown as not available (PR #26)
 
@@ -171,22 +175,38 @@ Run this first; if any step fails, stop and look at that feature's section.
 - **Expect:** the case is dimmed with "Not available yet". `--play file2` explains that the 2.0
   changes are still being ported.
 
-### Own data folder (Enhanced edition, Linux)
+### Own data folder (PR #28, PR #29; Linux)
 
 - **Steps:**
-  1. Back up `~/.local/share/OutbreakRecomp`.
-  2. With that folder present and no `OutbreakEnhanced`, start the launcher.
+  1. Back up `~/.local/share/OutbreakRecomp` and `~/.local/share/OutbreakEnhanced`.
+  2. With `OutbreakRecomp` present and no `OutbreakEnhanced`, start the launcher.
 - **Expect:**
-  - The folder is renamed to `OutbreakEnhanced` once, keeping settings, saves, imported discs and
-    tools.
-  - The game asks to be compiled again (a build cannot move).
-  - A second start changes nothing.
-- **Automated:** cross-tests (`DataFolderMoveTests`).
+  - A progress window copies the folder to `OutbreakEnhanced`, once, with settings, saves and
+    imported discs. `OutbreakRecomp` stays as it was.
+  - The game asks to be compiled again (a build cannot be copied).
+  - Cancel leaves both folders as they were, and the next start offers the copy again.
+  - With another launcher holding the old folder, it says so and copies nothing.
+- **Automated:** cross-tests (`DataFolderCopyTests`).
+
+### Controller navigation (PR #29)
+
+- **Steps:** with a controller connected and no game running, use the launcher without a mouse:
+  1. move with the D-pad, then the left stick; hold a direction;
+  2. press A on a button, a switch and a list; change a slider with left and right;
+  3. press B in an open list and on another page; press LB and RB;
+  4. start the game, then close it.
+- **Expect:**
+  - The focus moves to the nearest control in that direction, and repeats while held.
+  - A presses the control. B closes a list or dialog, or goes back to **Play**. LB and RB change
+    section.
+  - While the game runs, the controller drives only the game.
+- **Automated:** cross-tests (`GamepadNavigatorTests`), launcher build check.
 
 ### Removing a texture pack (PR #13)
 
-- **Steps:** **Texture packs**, select a pack, **Remove** (and on another pack **Delete**).
-- **Expect:** the launcher stays open. On Linux and macOS the pack goes to the system Trash.
+- **Steps:** on **Texture packs**, press **Remove** on a pack you have a copy of and confirm.
+- **Expect:** the launcher stays open and the pack goes to the system Trash (the Recycle Bin on
+  Windows).
 
 ### Sharper case artwork (PR #21)
 
@@ -203,7 +223,7 @@ Kevin.
 | Input | Expect |
 | --- | --- |
 | Left stick / click L3 | The character moves and the camera follows / sprint (toggle or hold, per **Sprint (L3)**) |
-| Right stick, R3 | The camera looks around; tap R3: camera behind the character |
+| Right stick, R3 | The camera looks around; tap R3: camera behind the character; hold R3: third or first person |
 | LT, then RT | Aim stance with a crosshair, then fire |
 | RT alone | Quick shot at the nearest enemy (see Quick shot below) |
 | RB | Forward stance |
@@ -233,9 +253,9 @@ Kevin.
     about 35° another way.
   - The right stick makes the calls and R3 is the Wait call. Y opens the status screen; LT aims
     and RT fires.
-- **Automated:** `modern_layout_check`; a runtime check with `REO_CONTROL_LAYOUT=hybrid` and a
-  `REO_PAD_SCRIPT` of D-pad presses (`RIGHT`, `UP`, `LEFT`, `DOWN`) with `REO_ACTOR_LOG=1`. The
-  log shows the walk direction (yaw) not turning.
+- **Automated:** `modern_layout_check`; a runtime check with `REO_CONTROL_LAYOUT=hybrid`,
+  `REO_PAD_SCRIPT_AS_CONTROLLER=1`, `REO_CHECK_PLAY_SECONDS=30`, a `REO_PAD_SCRIPT` of D-pad presses
+  (`RIGHT`, `UP`, `LEFT`, `DOWN`) and screenshots to see where the character walks.
 
 ### Original layout with the Fixed camera (PR #10)
 
@@ -272,7 +292,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00 REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-third
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-third
   ```
 
   Then the same with `REO_CHECK_CAMERA=first`. `report.json` reports the camera's motion
@@ -289,8 +309,9 @@ Kevin.
 
 ### Crosshair (PR #6)
 
-- **Expect:** in Third and First person, a crosshair in the screen's centre while aiming. None
-  with the Fixed camera.
+- **Steps:** play in Third and First person with **Show crosshair** on, then with the Fixed camera.
+- **Expect:** a crosshair at the exact centre of the screen in Third and First person, whether or
+  not you aim. None with the Fixed camera, or with **Show crosshair** off.
 
 ### Auto aim and Quick shot (PR #8, PR #9)
 
@@ -299,7 +320,7 @@ Kevin.
 - **Expect:**
   - LT glides the camera onto the enemy the game targets, and LB switches to the next enemy.
   - RT alone raises the weapon and fires as soon as it is ready.
-- **Automated:** `REO_TEST_ENEMIES` puts zombies in the test room.
+- **Automated:** none for the lock onto a zombie; test it by hand.
 
 ### Steady aim, gun on the crosshair, pitch limits (PR #23; File #1)
 
@@ -318,6 +339,8 @@ Kevin.
 
 - **Steps:** as Kevin with Auto aim on, hold LT for a few seconds; then hold RB.
 - **Expect:** LT never charges the Pot-Shot; RB does.
+- **Automated:** `REO_ACTOR_LOG=1` in a runtime check: the `potshot=` value in the `[ACTOR]` lines
+  counts down only while RB is held.
 
 ## 5. In-game settings
 
@@ -337,14 +360,39 @@ Kevin.
   - With the Fixed camera only the rows that apply show, ending with "Fixed camera uses
     Original".
   - After the game exits the launcher shows the changed values.
-- **Automated:** a runtime check with `REO_PAD_SCRIPT="31.0:SELECT:0.2,33.0:R1:0.2"` and
-  `REO_GPU_SHOT_EVERY_SECONDS=1`; `modern_layout_check` covers the rows, labels and the font's
-  letter budget.
+- **Automated:** `modern_layout_check` covers the rows, labels and the font's letter budget. To see
+  the page in screenshots:
+
+  ```bash
+  REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.2" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-pause-settings
+  ```
 
 ### Live camera switch (PR #9)
 
 - **Steps:** on the page, change Camera between Fixed, Third and First person.
 - **Expect:** the camera changes as soon as you return to play.
+
+### Photo mode (PR #29; File #1)
+
+- **Steps:**
+  1. In Third or First person, open PAUSE > **MODERN SETTINGS** > **Photo mode** and press A.
+  2. Move with the left stick, look with the right stick, go down and up with LB and RB. Push the
+     camera into a wall and far from the character.
+  3. Press A to save a photo, then B. In the launcher, **Game options > Photo mode > Open folder**.
+  4. Repeat with a screen overlay and the HUD on. Then look for the row with the Fixed camera.
+- **Expect:**
+  - The PAUSE screen goes away while the game stays paused.
+  - The camera stays within a few metres of the character and in front of walls.
+  - The PNG matches the picture, overlay and picture options included, without the hint, FPS
+    counter or HUD.
+  - B returns to the page, and the game's own view is back.
+  - The Fixed camera has no Photo mode row.
+- **Automated:** `modern_layout_check`, and this runtime check. Look for `[PHOTO-MODE] started`,
+  `saved photo-…png` and `left` in the log, and the PNG in `data/photos`:
+
+  ```bash
+  REO_CHECK_CAMERA=third REO_CHECK_PLAY_SECONDS=30 REO_GPU_SHOT_EVERY_SECONDS=1 REO_PAD_SCRIPT_AS_CONTROLLER=1 REO_PAD_SCRIPT="49.0:SELECT:0.2,50.5:R1:0.15,51.5:UP:0.15,52.5:CROSS:0.15,53.5:RRIGHT:0.6,54.8:LUP:0.5,56.0:CROSS:0.15,58.0:CIRCLE:0.15,59.0:CIRCLE:0.15" build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-photo
+  ```
 
 ## 6. HUD, partners and game options
 
@@ -373,6 +421,16 @@ Kevin.
 - **Steps:** turn **Game options > Start at the main menu** on, then press **Play File #1**.
 - **Expect:** the game opens at the main menu with no logos, intro or title. Off plays them all.
 
+### Pause when the window loses focus (PR #29; File #1)
+
+- **Steps:** turn **Game options > Pause when the window loses focus** on. In single play, switch to
+  another window; do it again during a door or cutscene. Then repeat in an online game.
+- **Expect:**
+  - PAUSE opens by itself. During a door or cutscene it opens when that ends.
+  - Online games keep running.
+- **Automated:** `REO_CHECK_PAUSE_ON_FOCUS_LOSS=1`; switch away from the game window while it runs
+  and look for `[FOCUS-PAUSE]` lines in the log.
+
 ## 7. Graphics
 
 ### HD texture packs (PR #11; File #1)
@@ -393,7 +451,7 @@ Kevin.
 - **Steps:** **Graphics > Rendering**:
   - Internal resolution 4×;
   - Image scaling Bicubic, then Lanczos;
-  - Sharpening up;
+  - Sharpening Low, Medium, then High;
   - PS2 dithering off.
 - **Expect:** a sharper picture at 1440p/4K and no dither pattern on gradients. The preview shows
   each change.
@@ -405,7 +463,7 @@ Kevin.
   1. **Graphics > Picture**: move Contrast and Saturation and watch the preview.
   2. Choose each Screen overlay (Scanlines, CRT, Curved CRT, LCD grid) and move Overlay strength.
   3. Press Reset.
-  4. Play with each overlay in Third person, with **FPS counter** on.
+  4. Play with each overlay in Third person, with **More options > FPS counter** on.
 - **Expect:**
   - The preview changes with every setting.
   - Overlay strength is greyed out while the overlay is None.
@@ -417,7 +475,7 @@ Kevin.
 - **Automated:** one runtime check per overlay:
 
   ```bash
-  SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00 REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-overlay-curved
+  REO_CHECK_CAMERA=third REO_CHECK_OVERLAY=curved-crt REO_CHECK_OVERLAY_STRENGTH=70 REO_CHECK_CONTRAST=120 REO_CHECK_SATURATION=150 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-overlay-curved
   ```
 
   Cross-tests check the settings, their limits and the preview.
@@ -434,7 +492,7 @@ Kevin.
 - **Automated:**
 
   ```bash
-  SDL_GAMECONTROLLER_IGNORE_DEVICES=0x045e/0x0b00 REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-quit-game
+  REO_CHECK_QUIT_GAME=1 REO_GPU_SHOT_EVERY_SECONDS=1 build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/check-quit-game
   ```
 
   It passes when the game closes by itself within 30 s with exit code 0. `report.json` shows
@@ -444,13 +502,21 @@ Kevin.
 
 ### Steady 30 in busy scenes at 60 fps (PR #14; File #1)
 
-- **Steps:** **Graphics > FPS cap 60**, **FPS counter** on. Play a busy room, open and close the
-  item menu.
+- **Steps:** **Graphics > FPS cap: 60 FPS** and **More options > FPS counter** on. Play a busy room,
+  open and close the item menu.
 - **Expect:**
   - Busy moments hold a steady 30 for a few seconds instead of juddering between 60 and 30.
   - The item menu runs a steady 30 and returns to 60 when closed.
   - `[GAME-RATE-STATS]` lines in `stderr.log` show `held-30` and `holds`.
 - **Automated:** `game_rate_check` (fast checks); a runtime check with `REO_CHECK_FPS=60`.
+
+### FPS counter and frame-time graph (PR #29)
+
+- **Steps:** turn **Graphics > More options > FPS counter** on and play.
+- **Expect:** the frame rate in the upper right and, under it, the last 120 frames as bars: green
+  for smooth 60 fps frames, yellow up to a 30 fps frame, red for longer hitches.
+- **Automated:** a runtime check with `REO_CHECK_FPS_COUNTER=1` (`[PERFORMANCE-OVERLAY]` lines in the
+  log).
 
 ### Record a played session (PR #14)
 
@@ -496,9 +562,9 @@ Kevin.
   c++ -std=c++20 -O2 -pthread tools/native_netcode_check/main.cpp network/native/native_netcode.cpp -o /tmp/netcode-check && /tmp/netcode-check
   ```
 
-  ```bash
-  python3 -B -m unittest discover -s network/server/tests -v
-  ```
+  The server tests need the pinned openSNAP source with this project's patches. **Linux validation**
+  runs them on every pull request (Server compatibility); to run them yourself, follow
+  [the server README](../network/server/README.md).
 
 ### Single-player quality of life (from igorgum/reo)
 
@@ -539,7 +605,8 @@ Copy this table into a test report and fill in the last column.
 | Launcher | RecompLauncher `--prepare` | `wrong-input` and exit 2 without a disc | |
 | Launcher | Patch notes, updates | Newest notes; update installs and restarts | |
 | Launcher | File #2 not available | Case dimmed; `--play file2` explains | |
-| Launcher | Data folder move (Linux) | `OutbreakRecomp` becomes `OutbreakEnhanced` once | |
+| Launcher | Data folder copy (Linux) | `OutbreakRecomp` copied once to `OutbreakEnhanced` and kept | |
+| Launcher | Controller navigation | D-pad, A, B, LB and RB reach everything | |
 | Launcher | Texture pack remove | Launcher stays open; pack in Trash | |
 | Controls | Modern layout | Every row of the table works | |
 | Controls | Hybrid layout | D-pad walks by screen direction; keeps through cuts | |
@@ -552,6 +619,8 @@ Copy this table into a test report and fill in the last column.
 | Aiming | Steady aim, pitch limits | No hop; gun on crosshair; stops at ±40° | |
 | Aiming | Pot-Shot on RB only | LT never charges it | |
 | In game | MODERN SETTINGS on PAUSE | Row, page, scroll, change, B back, RB | |
+| In game | Photo mode | Free camera; PNG saved; B goes back | |
+| In game | Pause on focus loss | PAUSE opens in single play only | |
 | In game | HUD | Gauge, ring, ammo; hidden in menus | |
 | In game | Partner chatter | Less / Off | |
 | In game | Start at the main menu | Skips logos and title | |
@@ -560,6 +629,7 @@ Copy this table into a test report and fill in the last column.
 | Graphics | Picture options and overlays | Each overlay; crosshair sharp; Reset | |
 | Menu | QUIT GAME | Sixth row closes the game | |
 | Performance | 60 fps hold | Item menu steady 30, back to 60 | |
+| Performance | FPS counter and graph | Number and coloured bars, upper right | |
 | Performance | Session recording | `report.py` prints the report | |
 | Online | Host / join | No teleporting; skip votes shown | |
 | Quality of life | Skip intro, memory card, character select | Each as described | |
