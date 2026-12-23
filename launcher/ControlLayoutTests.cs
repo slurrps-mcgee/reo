@@ -23,6 +23,8 @@ internal static class ControlLayoutTests {
               ControlLayout.Resolved("hybrid") == ControlLayout.Hybrid && ControlLayout.UsesModernButtons("hybrid") &&
               !ControlLayout.UsesModernButtons("original"), "Hybrid sets REO_CONTROL_LAYOUT=hybrid and uses Modern's buttons");
         check(LiveSettings.Format(hybridSettings, false).Contains("layout=hybrid"), "Hybrid reaches the in-game settings text");
+        check(LiveSettings.Environment(hybridSettings, true)["REO_PHOTO_DIR"] == Path.Combine(Settings.Home, "photos"),
+              "Photo mode saves its photos in the data folder's photos folder");
         check(ControlLayout.Buttons("hybrid").Any(r => r.Button.Contains("D-pad") && r.Action.Contains("screen")) &&
               ControlLayout.Buttons("hybrid").Any(r => r.Button == "Right stick" && r.Action.Contains("Calls")),
               "Hybrid guide: the D-pad moves by screen direction, the right stick calls");

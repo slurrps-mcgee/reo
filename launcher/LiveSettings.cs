@@ -10,6 +10,8 @@ namespace Outbreak.Launcher;
 // hud_virus=0,hud_health=0,hud_weapon=0,chatter=normal.
 public static class LiveSettings {
     public static string FilePath => Path.Combine(Settings.Home, "modern-live-settings.txt");
+    // The panel's Photo mode (runtime/input/photo_mode.h) saves its PNGs here (REO_PHOTO_DIR).
+    public static string PhotoFolder => Path.Combine(Settings.Home, "photos");
 
     public static string Format(Settings settings, bool modernCamera) {
         var o = settings.ModernCamera.Clamped();
@@ -25,7 +27,8 @@ public static class LiveSettings {
 
     public static Dictionary<string, string> Environment(Settings settings, bool modernCamera) => new() {
         ["REO_MODERN_SETTINGS"] = Format(settings, modernCamera),
-        ["REO_LIVE_SETTINGS"] = FilePath
+        ["REO_LIVE_SETTINGS"] = FilePath,
+        ["REO_PHOTO_DIR"] = PhotoFolder
     };
 
     // Applies the game's text to settings. Unknown keys are ignored; values are clamped as the

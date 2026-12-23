@@ -323,7 +323,9 @@ int main() {
             ms::native_ms.store(0);
             ms::pause_row.store(false);
             // Every value of every row fits the columns, and the longest 13 lines fit the font's
-            // 256 letters a frame with the title, MORE marks and hint (42).
+            // 256 letters a frame with the title, MORE marks and hint (42). The game has the free
+            // camera, so the Photo mode row counts too.
+            reo::photo_mode::available.store(true);
             const auto letters = [](const std::string& x) { unsigned n = 0; for (char c : x) n += c != ' '; return n; };
             bool fits = true;
             unsigned worst = 0;
@@ -346,6 +348,65 @@ int main() {
                 }
             check(fits, "page: labels fit 17 characters and values 12");
             check(worst + 42 < 256, "page: 13 lines stay inside the font's 256 letters a frame");
+            reo::photo_mode::available.store(false);
+        }
+        {   // Photo mode (runtime/input/photo_mode.h): the panel's last row, with the free camera.
+            namespace pm = reo::photo_mode;
+            ms::Values w = ms::get();
+            w.camera = true;
+            check(!ms::row_visible(ms::photo_row, w), "photo: no row without the free camera (File #2, no camera hooks)");
+            pm::available.store(true);
+            check(ms::row_visible(ms::photo_row, w), "photo: the row with the free camera and a modern camera");
+            w.camera = false;
+            check(!ms::row_visible(ms::photo_row, w), "photo: no row with the Fixed camera");
+            w.camera = true;
+            ms::set(w);
+            t(true, 0); t(true, R1); t(true, 0);
+            for (int i = 0; i < 30 && ms::panel().row != ms::photo_row; ++i) { t(true, UP); t(true, 0); }
+            check(ms::panel().row == ms::photo_row, "photo: the row can be reached");
+            const auto generation = ms::generation.load();
+            t(true, RIGHT); t(true, 0); t(true, LEFT); t(true, 0);
+            check(ms::generation.load() == generation, "photo: Left and Right change nothing on its row");
+            check(t(true, CROSS) == 0 && pm::active() && !ms::panel().focused && block, "photo: A starts it, keeping the controller");
+            std::uint32_t words[ms::overlay_word_count];
+            ms::overlay_words(words);
+            check(words[0] != 0 && words[4] == 1 && ms::page_row.load() == -1, "photo: its hint shows in the corner, not the page");
+            check(t(true, CROSS) == 0 && !pm::capturing(), "photo: the starting A, still held, takes no photo");
+            t(true, 0);
+            check(ms::tick(true, R1, 0x10, 0xf0, block, 0xff, 0x00) == 0 && block, "photo: the game gets nothing");
+            const auto in = pm::input();
+            check(in.lx == 0x10 && in.ly == 0xf0 && in.rx == 0xff && in.ry == 0 && (in.buttons & R1),
+                  "photo: both sticks and RB reach the camera");
+            t(true, 0);
+            check(t(true, CROSS) == 0 && pm::capturing(), "photo: A asks for a photo");
+            ms::overlay_words(words);
+            check(words[0] == 0, "photo: the hint leaves the screen first");
+            const auto at = pm::capture_at.load();
+            check(!pm::capture_due(at - 1) && pm::capture_due(at), "photo: saved from the first present once the hint has gone");
+            pm::finish(true, "photo-20261222-205700.png", at + 10);
+            check(!pm::capturing() && pm::result(at + 20) == "Saved photo-20261222-205700.png" &&
+                  pm::result(at + 10 + pm::result_ms_shown + 1).empty(), "photo: the saved name shows for a few seconds");
+            t(true, 0);
+            ms::overlay_words(words);
+            check(words[0] != 0, "photo: the hint comes back");
+            pm::request_capture(1000);
+            check(!pm::capture_due(1000 + pm::capture_delay_ms + pm::capture_timeout_ms + 1) && !pm::capturing() &&
+                  pm::result(1000 + pm::capture_delay_ms + pm::capture_timeout_ms + 2) == "Could not save the photo",
+                  "photo: a photo the presenter never takes is given up");
+            check(t(true, CIRCLE) == 0 && !pm::active() && ms::panel().focused && ms::panel().row == ms::photo_row,
+                  "photo: B goes back to the panel on its row");
+            t(true, 0); t(true, CROSS); t(true, 0);
+            check(pm::active(), "photo: A starts it again");
+            t(false, 0);
+            check(!pm::active(), "photo: leaving the PAUSE screen ends it");
+            std::tm when{};
+            when.tm_year = 126; when.tm_mon = 11; when.tm_mday = 22; when.tm_hour = 20; when.tm_min = 57;
+            check(pm::file_name(when) == "photo-20261222-205700.png" && pm::file_name(when, 2) == "photo-20261222-205700-2.png",
+                  "photo: file names by date and time");
+            pm::available.store(false);
+            w.camera = false;
+            ms::set(w);
+            t(true, 0); t(true, CIRCLE); t(true, 0); t(false, 0);
         }
         ms::Values v;
         v.camera = true; v.first_person = true; v.distance = 420; v.left = true; v.stick = 150; v.modern = true; v.sprint_hold = true;

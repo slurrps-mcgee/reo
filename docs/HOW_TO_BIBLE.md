@@ -155,10 +155,16 @@ Keep logic in the core layer and keep `desktop/` thin: anything in the core laye
 | Game files | `MainWindow.Import.cs` | `DiscImport.cs`, `DiscValidation.cs`, `SourceGameBuild.cs`, `GamePaks.cs` |
 | Launcher | `MainWindow.Launcher.cs`, `MainWindow.Storage.cs` | `Storage.cs` |
 | Patch notes, Check for updates | `MainWindow.PatchNotes.cs`, `MainWindow.Updates.cs` | `PatchNotes.cs`, `Updates*.cs`, `UpdateWorker.cs` |
+| Controller navigation (every page) | `MainWindow.GamepadNavigation.cs` | `GamepadNavigator.cs`, `Controller.NavigationState()` in `InputDevices.cs` |
+
+Every page works with a controller: `MainWindow.GamepadNavigation.cs` reads all connected pads
+each `Tick` and moves the focus to the nearest control in the pushed direction
+(`GamepadNavigator.Nearest`); A presses the focused control through its automation provider, so
+a new control needs nothing extra as long as it is focusable and a tab stop.
 
 ### Where the player’s data lives
 
-`launcher/shared/PlatformPaths.cs` picks the data folder: `data/` beside the launcher on Windows, `~/.local/share/OutbreakEnhanced` on Linux (or `$XDG_DATA_HOME/OutbreakEnhanced`), and RecompLauncher's own folder when RecompLauncher starts it. Earlier versions used `OutbreakRecomp`, the upstream port's folder; `Storage.MoveLegacyHome` moves it to `OutbreakEnhanced` once, on the first start with nothing there yet and no launcher holding it, then removes the moved `game-source` (CMake build folders cannot move) so the game is compiled again. It holds the settings, memory cards, imported games, the unpacked game source and the compiled game. Updates never touch it, so replacing the launcher keeps everything.
+`launcher/shared/PlatformPaths.cs` picks the data folder: `data/` beside the launcher on Windows, `~/.local/share/OutbreakEnhanced` on Linux (or `$XDG_DATA_HOME/OutbreakEnhanced`), and RecompLauncher's own folder when RecompLauncher starts it. Earlier versions used `OutbreakRecomp`, the upstream port's folder. On the first start with no `OutbreakEnhanced` folder yet, `App.Start` asks `Storage.LegacyCopySource` what to copy (the old folder, or the storage folder its `launcher-location.json` chose) and `Storage.CopyLegacyHome` copies it behind a progress window, holding the old folder's `.storage.lock` so the upstream launcher cannot change it meanwhile. The copy goes through `Storage.CopyData` (a staging folder, SHA-256 checks, saved paths rewritten to the new folder) and leaves out `game-source` (CMake build folders cannot move, so the game is compiled again), `temp`, the server and toolchain setups, the old storage choice and links. The original stays, so the upstream port keeps working. It holds the settings, memory cards, imported games, the unpacked game source and the compiled game. Updates never touch it, so replacing the launcher keeps everything.
 
 ### How settings reach the game
 
@@ -635,11 +641,13 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Update source | `RepositoryPath` in `launcher/Updates.cs`, `UPDATE_SOURCE` in `tools/release/release.py` |
 | Release zip names | `RE-Outbreak-Enhanced-Windows-x64-<tag>.zip`, `RE-Outbreak-Enhanced-Linux-x64-<tag>.zip` |
 | Supported disc | File #1, NTSC-U v2.00, SLUS-20765 |
-| Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (moved once from `OutbreakRecomp`) |
+| Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (copied once from `OutbreakRecomp`) |
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |
 | No-disc build check | `python3 tools/linux/build.py --check`, `python tools/windows/build.py --check` |
 | Rebuild warning marker | `<!-- reo:requires-rebuild -->` in the release notes |
 | Settings to the game | `REO_*` environment variables in `launcher/GameSession.cs`; live settings in `launcher/LiveSettings.cs` and `runtime/input/modern_settings.h` |
+| Photo mode | `runtime/input/photo_mode.h` (state), `modern_settings.h` (row, controls), `room_camera_adapter.cpp` (free camera), `reo_bootstrap.cpp` (PNG to `REO_PHOTO_DIR`) |
+| Runtime check options | `REO_CHECK_CONTROLLERS=1`, `REO_CHECK_FPS_COUNTER=1`, `REO_CHECK_PAUSE_ON_FOCUS_LOSS=1` (see docs/development/ADDING_CHANGES.md) |
 | Deeper docs | `docs/CI.md`, `docs/PRERELEASE.md`, `docs/LOCAL_BUILDS.md`, `docs/LINUX.md`, `docs/MODDING.md`, `docs/TEXTURE_PACKS.md`, `docs/BUILDING.md` |

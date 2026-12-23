@@ -32,6 +32,11 @@ public sealed partial class Settings {
     // Game options > Start at the main menu. Off by default: the startup logos, intro movie and
     // title screen play unless the player opts out. Saved settings keep their own value.
     public bool SkipIntro { get; set; }
+    // Game options > Pause when the window loses focus (File #1): in single play the game opens
+    // its PAUSE screen when its window loses focus (REO_PAUSE_ON_FOCUS_LOSS, reo_hw_bridge.cpp).
+    // Off by default. Online play never pauses: the other players keep playing.
+    public bool PauseOnFocusLoss { get; set; }
+    internal static bool PausesOnFocusLoss(Settings settings, bool online) => settings.PauseOnFocusLoss && !online;
     // The "?" setup guide has opened by itself once (MainWindow.SetupGuide.cs). It opens on a
     // first start only: not for players who already chose a disc with an older launcher.
     public bool SetupGuideSeen { get; set; }

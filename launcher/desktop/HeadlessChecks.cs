@@ -187,6 +187,32 @@ internal static class HeadlessChecks {
         skipIntro.IsChecked=true;Dispatcher.UIThread.RunJobs();
         Check(window.settings.SkipIntro&&IntroSkip.Environment("file1",window.settings.SkipIntro)["REO_SKIP_INTRO"]=="1","Start at the main menu does not skip the intros.");
         skipIntro.IsChecked=skipBefore;Dispatcher.UIThread.RunJobs();
+        // Game options > Pause when the window loses focus: saved, and passed to single play only.
+        var focusPause=Control<CheckBox>("PauseOnFocusLoss");
+        bool focusBefore=window.settings.PauseOnFocusLoss;
+        Check(focusPause.IsVisible&&focusPause.GetVisualAncestors().Contains(Control<Control>("PageGameOptions")),"Pause when the window loses focus is not on Game options.");
+        focusPause.IsChecked=true;Dispatcher.UIThread.RunJobs();
+        Check(window.settings.PauseOnFocusLoss&&Settings.PausesOnFocusLoss(window.settings,false)&&!Settings.PausesOnFocusLoss(window.settings,true),"Pause when the window loses focus is not saved, or pauses online play.");
+        focusPause.IsChecked=false;Dispatcher.UIThread.RunJobs();
+        Check(!window.settings.PauseOnFocusLoss&&!Settings.PausesOnFocusLoss(window.settings,false),"Turning off Pause when the window loses focus still pauses.");
+        focusPause.IsChecked=focusBefore;Dispatcher.UIThread.RunJobs();
+        // Controller navigation (MainWindow.GamepadNavigation.cs): down moves to the next switch,
+        // A toggles it, B goes back to Play, RB opens the next section.
+        skipIntro.Focus(NavigationMethod.Directional);Dispatcher.UIThread.RunJobs();
+        window.RunNavigation(window,NavigationCommand.Down);Dispatcher.UIThread.RunJobs();
+        Check(ReferenceEquals(window.FocusManager?.GetFocusedElement(),focusPause),"Controller down from Start at the main menu did not reach Pause when the window loses focus: focus is on "+
+              ((window.FocusManager?.GetFocusedElement() as Control)?.Name??window.FocusManager?.GetFocusedElement()?.GetType().Name??"nothing")+
+              " (it started on "+((skipIntro.IsFocused?"SkipIntro":"something else"))+").");
+        window.RunNavigation(window,NavigationCommand.Accept);Dispatcher.UIThread.RunJobs();
+        Check(window.settings.PauseOnFocusLoss!=focusBefore,"Controller A did not toggle the focused switch.");
+        window.RunNavigation(window,NavigationCommand.Accept);Dispatcher.UIThread.RunJobs();
+        Check(window.settings.PauseOnFocusLoss==focusBefore,"Controller A did not toggle the switch back.");
+        window.RunNavigation(window,NavigationCommand.Back);Dispatcher.UIThread.RunJobs();
+        Check(Control<Control>("PagePlay").IsVisible&&!Control<Control>("PageGameOptions").IsVisible,"Controller B did not go back to Play.");
+        window.RunNavigation(window,NavigationCommand.NextSection);Dispatcher.UIThread.RunJobs();
+        Check(window.FocusManager?.GetFocusedElement() is Button{Tag:string section}&&section!="Play"&&Control<Control>("Page"+section).IsVisible,"Controller RB did not open the next section.");
+        window.RunNavigation(window,NavigationCommand.PreviousSection);Dispatcher.UIThread.RunJobs();
+        Check(Control<Control>("PagePlay").IsVisible,"Controller LB did not go back a section.");
         window.ShowPage("Coop");Control<RadioButton>("ModeHost").IsChecked=true;Dispatcher.UIThread.RunJobs();
         Check(window.settings.ResolvedCoopMode=="host"&&Control<Control>("HostOptions").IsVisible&&!Control<Control>("JoinOptions").IsVisible,"Host mode did not reveal its RC1 controls.");
         using(var bitmap=window.CaptureRenderedFrame())bitmap!.Save(Path.Combine(output,"Coop-host.png"));
