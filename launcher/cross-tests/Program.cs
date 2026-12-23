@@ -50,6 +50,7 @@ try{GraphicsOptionsTests.Run(Check);}catch(Exception e){failures.Add("GraphicsOp
 try{TexturePackTests.Run(Check);}catch(Exception e){failures.Add("TexturePacks: "+e);}
 try{ModsTests.Run(Check);}catch(Exception e){failures.Add("Mods: "+e);}
 try{DiscImportTests.Run(Check);}catch(Exception e){failures.Add("DiscImport: "+e);}
+try{FolderGrowthTests.Run(Check);}catch(Exception e){failures.Add("FolderGrowth: "+e);}
 try{MemoryCardBackupTests.Run(Check);}catch(Exception e){failures.Add("MemoryCardBackup: "+e);}
 try{GlobalWeaponMotionsTests.Run(Check);}catch(Exception e){failures.Add("GlobalWeaponMotions: "+e);}
 try{GamePreviewAssetsTests.Run(Check);}catch(Exception e){failures.Add("GamePreviewAssets: "+e);}

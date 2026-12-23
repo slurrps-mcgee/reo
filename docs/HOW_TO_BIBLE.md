@@ -94,10 +94,10 @@ The game is static recompilation: PS2Recomp reads the game’s PS2 program (the 
 One Python script per platform does the whole job: `tools/linux/build.py` and `tools/windows/build.py`. Run with a disc, it:
 
 1. Fetches the pinned dependencies (PS2Recomp, paraLLEl-GS graphics, ELFIO, toml11) and applies the project’s patches to them.
-2. Imports the ISO: extracts the ELF and the game’s data files.
+2. Imports the ISO: extracts the ELF and the game’s data files into `build-<os>/imports/`, once. In a git worktree, `disc_imports` uses the main checkout’s copy instead, and the launcher’s runtime checks play from that same copy (`DiscImport.BuildImport`).
 3. Runs PS2Recomp with `recomp/config/outbreak.toml` to generate C++ from the ELF, then reconstructs VU microcode and applies source recipes.
 4. Builds the graphics library and the native gameplay libraries in `game/native/`.
-5. Compiles and links the game (`reo_recomp`) with CMake and Ninja into `build-linux/` or `build-windows/`.
+5. Compiles and links the game (`reo_recomp`) with CMake and Ninja into `build-linux/` or `build-windows/`. `choose_jobs` in `tools/linux/build.py` (shared by the Windows script) runs one compile job per thread but two, and fewer when free memory is short (about 1.5 GB a job, 2 GB left free), and prints the number; `--jobs` overrides it.
 6. Writes `native-build.json`, which the launcher reads to find the finished game.
 
 `--check` runs everything that needs no disc: the recompiler, the graphics library and the native libraries. CI uses it to prove the source still compiles on each platform without any game data.
@@ -107,7 +107,7 @@ One Python script per platform does the whole job: `tools/linux/build.py` and `t
 `launcher/SourceGameBuild.cs` drives the build from the launcher:
 
 - A release package carries the source beside the launcher: `game-source.zip` on Linux, `build-inputs.zip` on Windows.
-- `PrepareSource` unpacks it into the data folder under `src/<hash>/`, keyed by the archive’s SHA-256, so a new release gets a fresh copy.
+- `PrepareSource` unpacks it into the data folder under `src/<hash>/` (Linux: `game-source/<hash>/`), keyed by the archive’s SHA-256, so a new release gets a fresh copy. After that copy builds, `RemoveOlderSources` deletes the older releases’ copies.
 - `StampUnpacked` sets every unpacked file to the current time. Zip files store local times with no time zone, and files dated in the future made Ninja think the build was never finished.
 - `Build` runs the platform’s `build.py` against the player’s ISO and turns Ninja’s `[12/3400]` lines into the progress bar. The full log goes to `build-<os>/launcher-build.log`.
 - On Windows the data folder path must be 150 characters or fewer, because Windows refuses programs in paths over 259 characters.
@@ -644,6 +644,9 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (copied once from `OutbreakRecomp`) |
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
+| Runtime check folder | `build-<os>/checks/` (`IntegrationChecks.Folder`): one per checkout, reused by every check; the disc comes from the build’s copy |
+| Disc copy | One per checkout: `build-<os>/imports/`, shared by its worktrees (`disc_imports` in `tools/linux/build.py`) |
+| Folders kept bounded | session logs: newest 40 (`GameSession.KeptSessions`); Windows game copies: 3 (`GameImageCache.KeptImages`); release sources: the current one |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |
 | No-disc build check | `python3 tools/linux/build.py --check`, `python tools/windows/build.py --check` |
 | Rebuild warning marker | `<!-- reo:requires-rebuild -->` in the release notes |

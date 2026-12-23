@@ -20,7 +20,8 @@ real game slowdown has been reproduced or fixed.
    It uses a launcher action; there is no global keyboard hook.
 5. Use **Open performance reports** or **Export report**. Reports live in
    `data/sessions/<session>/performance/<incident>/`, or the equivalent sessions
-   directory in the chosen launcher storage folder. Reports remain local.
+   directory in the chosen launcher storage folder. Reports remain local. A report goes with
+   its session: the launcher keeps the newest 40 sessions, so export one you want to keep.
 
 The monitor runs in a separate process even while the launcher is minimized or
 its UI is busy. Notifications are driven by saved incident IDs, not samples.

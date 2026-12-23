@@ -231,5 +231,5 @@ public sealed partial class Settings {
     }
     public Task<ImportedDisc> PrepareGame(IProgress<ImportProgress>? progress, CancellationToken cancel) => UsesGamePak()
         ? GamePaks.Ensure(GetGameSource(), Game.Id, progress, cancel, existingImport: ImportFolder())
-        : DiscImport.Ensure(GetIso(), Game, DiscImport.ExpectedElf(Game.Id), progress, cancel);
+        : DiscImport.Ensure(GetIso(), Game, DiscImport.ExpectedElf(Game.Id), progress, cancel, buildImport: ImportFolder());
 }

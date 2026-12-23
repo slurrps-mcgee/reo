@@ -109,6 +109,8 @@ you. This is a testing prerelease: report problems on the issue tracker.
 - Online: enemy updates are accepted only from the player who controls those enemies in that room, and the server gives them their own rate limit, so enemies stay in step.
 - Removing items to the Trash on Linux works for files on other drives.
 - Large texture pack images are rejected safely instead of using too much memory.
+- Building the game uses fewer compile jobs when free memory is short, so a build no longer runs the computer out of memory.
+- The launcher no longer fills the disk over time: it keeps the newest 40 session logs, and after an update builds, it removes the older version's copy of the game source (about 10 GB). On Windows it keeps the newest three copies of the game program.
 
 ### Before you update
 

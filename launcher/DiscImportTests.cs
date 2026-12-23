@@ -12,6 +12,14 @@ static class DiscImportTests {
         string home =
             Path.Combine(Path.GetTempPath(), "reo-disc-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(home);
+        // Every run used to leave its test disc and imports behind in the temp folder.
+        try {
+            Run(check, home);
+        } finally {
+            try { Directory.Delete(home, true); } catch (IOException) { }
+        }
+    }
+    static void Run(Action<bool, string> check, string home) {
         string iso = Path.Combine(home, "Owned test disc.iso");
         byte[] image = new byte[40 * 2048];
         void Dual(byte[] bytes, int at, uint value) {
@@ -85,6 +93,29 @@ static class DiscImportTests {
         var reusedRelocation = DiscImport.Ensure(iso, GameDefinition.First, expected, home: relocatedCache).GetAwaiter().GetResult();
         check(reusedRelocation.Reused && reusedRelocation.Root == relocatedImport,
               "A relocated valid import is reused without extracting another copy");
+        // A game build's import (tools/local_build/import_iso.py) of the same ISO serves as the disc.
+        string buildImport = Path.Combine(home, "build-imports", "key"), buildCache = Path.Combine(home, "build-cache");
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(imported.Root, "data"), "*", SearchOption.AllDirectories)) {
+            string destination = Path.Combine(buildImport, "data", Path.GetRelativePath(Path.Combine(imported.Root, "data"), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+        var isoInfo = new FileInfo(iso);
+        string Receipt(long mtimeNs) => System.Text.Json.JsonSerializer.Serialize(new {
+            format = 1, identity = new { source = isoInfo.FullName, bytes = isoInfo.Length, mtimeNs },
+            elfSha256 = expected,
+            files = Directory.EnumerateFiles(Path.Combine(buildImport, "data"), "*", SearchOption.AllDirectories)
+                .Select(f => new { path = Path.GetRelativePath(Path.Combine(buildImport, "data"), f).Replace('\\', '/'), sha256 = "" }) });
+        long mtimeNs = (isoInfo.LastWriteTimeUtc - DateTime.UnixEpoch).Ticks * 100 + 37;
+        File.WriteAllText(Path.Combine(buildImport, "import.json"), Receipt(mtimeNs));
+        var fromBuild = DiscImport.Ensure(iso, GameDefinition.First, expected, home: buildCache, buildImport: buildImport).GetAwaiter().GetResult();
+        check(fromBuild.Reused && fromBuild.Root == Path.GetFullPath(buildImport) && fromBuild.Files == 4 &&
+                  !Directory.Exists(Path.Combine(buildCache, "file1")),
+              "A game build's import of the same ISO is used without another copy");
+        File.WriteAllText(Path.Combine(buildImport, "import.json"), Receipt(mtimeNs + 1_000_000_000));
+        var notBuild = DiscImport.Ensure(iso, GameDefinition.First, expected, home: buildCache, buildImport: buildImport).GetAwaiter().GetResult();
+        check(!notBuild.Reused && notBuild.Root != Path.GetFullPath(buildImport),
+              "A game build's import of a changed ISO is not used");
         check(
             imported.Verification.Contains("NTSC-U v2.00"),
             "Executable hash establishes supported revision independently of SYSTEM.CNF VER=1.00");

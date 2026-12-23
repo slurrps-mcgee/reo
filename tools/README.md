@@ -4,7 +4,7 @@ Keep build tools and regression checks in source control. Their output, captures
 
 | Area | Tools |
 | --- | --- |
-| Building the game from source | `linux/build.py`, `windows/build.py` (`--check` builds everything that needs no disc), `local_build/` (source recipes, VU reconstruction) |
+| Building the game from source | `linux/build.py`, `windows/build.py` (`--check` builds everything that needs no disc; compile jobs follow free memory, `--jobs` overrides; a git worktree uses its main checkout's disc copy), `local_build/` (source recipes, VU reconstruction) |
 | Releases | `release/release.py` (`package` and `publish`, with `test_release.py`), `ci/windows.ps1`, `launcher/` (reference contract and frontend packaging) |
 | Asset packs | `assets/extract_assets.py`, `assets/pack_assets.py` (see [MODDING.md](../docs/MODDING.md)) |
 | Repository hygiene | `format_code.py`, `check_repository.py` |

@@ -198,7 +198,23 @@ public static partial class SourceGameBuild {
         var record = PlatformPaths.NativeRecord(root) ?? throw new IOException("The game build finished without native-build.json.");
         string exe = record.GetValueOrDefault("executable") ?? "";
         if (!File.Exists(exe)) throw new IOException("The game build finished without a game executable.");
+        if (source != root) RemoveOlderSources(source);
         return exe;
+    }
+
+    // Each release unpacks and builds its own copy of the game source (about 10 GB once built, with
+    // its disc import). Once the new build works, the copies left by older releases are removed;
+    // one that cannot be removed yet (its game still running on Windows) goes after the next build.
+    internal static void RemoveOlderSources(string source) {
+        source = Path.GetFullPath(source);
+        string? parent = Path.GetDirectoryName(source);
+        if (parent == null || !Directory.Exists(parent)) return;
+        string current = Path.GetFileName(source);
+        foreach (var old in new DirectoryInfo(parent).EnumerateDirectories()) {
+            if (old.LinkTarget != null || old.Name == current || old.Name.Length != current.Length ||
+                !old.Name.All(char.IsAsciiHexDigitLower)) continue;
+            try { old.Delete(true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 }
 

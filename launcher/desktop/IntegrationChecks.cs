@@ -4,8 +4,14 @@ namespace Outbreak.Launcher.Desktop;
 internal static class IntegrationChecks {
     internal static async Task<int> Run(string[] args) {
         bool service=args.Contains("--service-check");string flag=service?"--service-check":"--runtime-check";
-        string output=Path.GetFullPath(args[Array.IndexOf(args,flag)+1]);Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
-        string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);Storage.Configure(root,Path.Combine(output,"data"));
+        string root=PlatformPaths.FindRoot(AppContext.BaseDirectory);
+        // DIR is optional and receives only report.json; without it the report goes in the shared folder.
+        int at=Array.IndexOf(args,flag);
+        string? given=at+1<args.Length&&!args[at+1].StartsWith("--",StringComparison.Ordinal)?Path.GetFullPath(args[at+1]):null;
+        string shared=Shared(root,given),output=given??shared;
+        using var held=Hold(shared);
+        Directory.CreateDirectory(output);File.Delete(Path.Combine(output,"report.json"));
+        Reset(Path.Combine(shared,"data"),Kept);Storage.Configure(root,Path.Combine(shared,"data"));
         using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(4));
         try {
             if(service) {
@@ -22,6 +28,8 @@ internal static class IntegrationChecks {
             }
             var record=PlatformPaths.NativeRecord(root)??throw new IOException("Native game record missing.");
             var settings=new Settings{Exe=record["executable"],Iso=record["iso"],InputDeviceId="keyboard",CoopMode="offline",AntiAliasing=false,GpuMovies=false,LauncherBackgroundMovies=false};
+            // The game build's own disc import serves the check (DiscImport.BuildImport): no second copy.
+            if(record.TryGetValue("data",out var buildData))settings.ImportedFile1=Path.GetDirectoryName(buildData)!;
             // Opt-in: REO_CHECK_CAMERA=third|first plays the route with the modern camera on.
             string? camera=Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") is "third" or "first" ? Environment.GetEnvironmentVariable("REO_CHECK_CAMERA") : null;
             if(camera!=null){settings.ModernCamera.Enabled=true;settings.ModernCamera.View=camera;}
@@ -80,6 +88,36 @@ internal static class IntegrationChecks {
                 File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=true,reachedGameplay=true,camera=camera??"fixed",cameraFrames,largestOutwardStep=Math.Round(outwardStep,1),logs=game.Logs,executable=game.Process!.StartInfo.FileName,exitCode=game.Process.ExitCode}));return 0;
             }finally{if(game.Process is {} process&&!process.HasExited)await PlatformRuntime.Stop(process);}
         }catch(Exception error){File.WriteAllText(Path.Combine(output,"report.json"),JsonSerializer.Serialize(new{passed=false,error=error.Message,utc=DateTime.UtcNow}));throw;}finally{Storage.Close();}
+    }
+    // Every runtime and service check shares this folder beside the game build: report.json, game
+    // cache, server setup and the newest session logs (GameSession.KeptSessions); the game plays from
+    // the build's disc copy. Each report folder used to get its own data folder, a new 4 GB copy of
+    // the disc every run.
+    internal static string Folder(string root)=>Path.Combine(root,
+        OperatingSystem.IsWindows()?"build-windows":OperatingSystem.IsMacOS()?"build-macos":"build-linux","checks");
+    // Kept between checks: what is slow to make again, and the session logs (pruned by GameSession).
+    static readonly string[] Kept={"imports","game-cache","sessions","tools","toolchains","server-python","server-python-runtime"};
+    // Folder(root), or DIR where root cannot be written (a launcher started from its read-only AppImage).
+    internal static string Shared(string root,string? given) {
+        string folder=Folder(root);
+        try{Directory.CreateDirectory(folder);return folder;}
+        catch(Exception error) when(given!=null&&error is IOException or UnauthorizedAccessException){return given;}
+    }
+    // One check at a time (runtime, service or headless): they share this folder, and two games at
+    // once double the memory.
+    internal static FileStream Hold(string shared) {
+        Directory.CreateDirectory(shared);
+        try{return new FileStream(Path.Combine(shared,"checks.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+        catch(IOException){throw new IOException("Another check is using "+shared+". Wait for it to finish, then start again.");}
+    }
+    // Each check starts from a clean state: a fresh memory card, settings, server state and working
+    // folder (where REO_GPU_SHOT_EVERY_SECONDS screenshots land). Only the kept names stay.
+    internal static void Reset(string data,params string[] kept) {
+        if(!Directory.Exists(data))return;
+        foreach(var entry in new DirectoryInfo(data).EnumerateFileSystemInfos()) {
+            if(Array.IndexOf(kept,entry.Name)>=0)continue;
+            if(entry is DirectoryInfo folder&&folder.LinkTarget==null)folder.Delete(true);else entry.Delete();
+        }
     }
     // Main menu > QUIT GAME (reo_main_menu_quit.cpp): the route moves to the row and confirms, and the
     // game must end on its own, cleanly, within 30 seconds.

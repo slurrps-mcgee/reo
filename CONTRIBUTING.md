@@ -18,7 +18,8 @@ and how it was built is in [docs/development/CHANGES.md](docs/development/CHANGE
 
 - Follow the build guide for [Linux](docs/LINUX.md) or [Windows](docs/BUILDING.md). Supply your own game data locally.
 - Check Git status before editing. Keep generated sources and third-party changes separate from handwritten code.
-- Run the smallest relevant test. Launcher changes run the shared tests (`dotnet run --project launcher/cross-tests -c Release`) and the launcher's `--headless-check <folder>`. Runtime and graphics checks are listed in [tools/README.md](tools/README.md).
+- Run the smallest relevant test. Launcher changes run the shared tests (`dotnet run --project launcher/cross-tests -c Release`) and the launcher's `--headless-check <folder>`; release tooling runs `python3 -m unittest discover -s tools/release`. Runtime and graphics checks are listed in [tools/README.md](tools/README.md).
+- Before opening a pull request, build the game and the launcher and try the change by hand. [The test guide](docs/TESTING_FEATURES.md) has steps and expected results for every feature, a smoke test and a checklist.
 - Apply `.clang-format` to changed project-owned C/C++ and C#. Use `.editorconfig` for other files. Preserve include order and dependency notices.
 
 Run `python tools/format_code.py` to check project-owned C/C++ and C#, or add
@@ -26,6 +27,34 @@ Run `python tools/format_code.py` to check project-owned C/C++ and C#, or add
 exclusions and vendored code. Dependency changes follow [the patch workflow](third_party/patches/README.md).
 
 Run `python tools/check_repository.py` before committing publication changes. It checks the current index, not Git history or ownership rights.
+
+## Builds and checks within memory and disk
+
+A full build compiles in parallel and the disc copy is about 4 GB, so a few habits keep a
+machine from running out of memory or disk:
+
+- `tools/linux/build.py` and `tools/windows/build.py` choose the number of compile jobs from
+  the free memory (about 1.5 GB per job, 2 GB kept back) and print the choice. Pass `--jobs N`
+  only to override it.
+- Build once per checkout, then rebuild in place. Running `build.py` again rebuilds only what
+  changed; for a game-only change on Linux,
+  `cmake --build build-linux/game --target reo_recomp --parallel 6` is quicker.
+- The disc is copied once per checkout, into `build-<os>/imports/`. A git worktree's build uses
+  its main checkout's copy, and runtime checks play from that copy, so neither adds another.
+- Run runtime checks as `--runtime-check` without a folder name. Every check reuses
+  `build-<os>/checks/` (the report and the newest 40 session logs) and starts with a fresh
+  memory card and settings. Run one at a time: a second check stops with "Another check is
+  using …". A folder name, when given, receives only `report.json`.
+- Keep large output out of `/tmp`: on many Linux systems it is held in memory. Delete a
+  worktree's `build-<os>/` when you are done with the worktree.
+
+## What to update with a change
+
+Every change updates everything that describes it: launcher text and hints, the feature's
+page, the README, `CHANGELOG.md`, `PATCH_NOTES.md` when players will notice it,
+[docs/development/CHANGES.md](docs/development/CHANGES.md), [the How To Bible](docs/HOW_TO_BIBLE.md)
+when the big picture changes, and [the test guide](docs/TESTING_FEATURES.md). The full list is in
+[ADDING_CHANGES.md, section 5](docs/development/ADDING_CHANGES.md#5-what-to-update-with-each-change).
 
 ## Pull requests
 

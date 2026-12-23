@@ -119,8 +119,11 @@ python3 tools/publication_audit.py
 ### Building
 
 ```bash
-cmake --build build-linux/game --target reo_recomp --parallel 16
+cmake --build build-linux/game --target reo_recomp --parallel 6
 ```
+
+Keep `--parallel` within free memory: a compile job can use 1 to 1.5 GB. `tools/linux/build.py`
+picks the number itself (threads minus 2, fewer when memory is short) and prints it.
 
 ```bash
 dotnet publish launcher/desktop -c Release -r linux-x64 --self-contained -o build-launcher/linux-x64
@@ -133,24 +136,28 @@ The PS2 runtime (`third_party/PS2Recomp` and the `runtime/` files it compiles, s
 changing those files, rebuild it first:
 
 ```bash
-cmake --build build-linux/ps2recomp --target ps2_runtime --parallel 16
+cmake --build build-linux/ps2recomp --target ps2_runtime --parallel 6
 ```
 
 ### Runtime checks (the real game, scripted)
 
 ```bash
-build-launcher/linux-x64/Outbreak.Launcher --runtime-check build-linux/my-check
+build-launcher/linux-x64/Outbreak.Launcher --runtime-check
 ```
 
 The check starts the game through the launcher's real game session, follows a scripted route to
-gameplay and writes `report.json`; logs are in `data/sessions/*/stderr.log`. Variables:
+gameplay and writes `build-linux/checks/report.json`; logs are in
+`build-linux/checks/data/sessions/*/stderr.log`. Every check reuses that folder and plays from
+the game build's disc copy (a new folder per run used to copy the 4 GB disc each time), starts
+with a fresh memory card and settings, and runs alone. A worktree's build uses its main
+checkout's disc copy (`build-linux/imports/`), so a worktree adds no copy either. Variables:
 
 | Variable | Effect |
 | --- | --- |
 | `REO_CHECK_CAMERA=third\|first` | Play with the modern camera and check its motion |
 | `REO_CHECK_PLAY_SECONDS=10..120` | How long to keep playing (also with the fixed camera) |
 | `REO_CHECK_FPS=60` | Frame rate |
-| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
+| `REO_GPU_SHOT_EVERY_SECONDS=1` | Screenshots to `build-linux/checks/data/play/file1/gpu-shot-NN.bmp` (NN is about the second) |
 | `REO_GPU_SHOT_BURST=39.0:120` | Instead: 120 consecutive frames (at most 120) from 39 s after the game starts, to `gpu-burst-NNN.bmp`, for frame-to-frame motion |
 | `REO_TEST_CHARACTER=0-7`, `REO_ACTOR_LOG=1` | Play that character; log the player's action bytes when they change |
 | `REO_ACTOR_DUMP=39.5:46` | Write the player's whole character record (0x10E0 bytes, after a double time) each poll in that window to `data/play/file1/actor-dump.bin` |
@@ -227,7 +234,10 @@ to play". Run it when the build, CMake or shaders change.
 - **[The How To Bible](../HOW_TO_BIBLE.md)** when the change alters how the system works
   (a new route into the game, a build or release step), and the [docs index](../README.md) for
   a new document. Delete a document once it no longer describes the code.
-- **Launcher hints** next to the controls, and `Shell.reference.json`.
+- **Launcher hints** next to the controls, and `Shell.reference.json`; the page list in
+  [launcher/README.md](../../launcher/README.md) for a new page or section.
+- **[The test guide](../TESTING_FEATURES.md)**: steps and expected results for the feature, the
+  automated checks that cover it, and its row in the checklist.
 
 Write about the player's character as "the character", never "he" or "she": it can be any of
 the cast.
