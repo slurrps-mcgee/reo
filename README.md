@@ -45,7 +45,7 @@ launcher offers File #1 only for now. Keep a 1.x installation to play File #2.
 | [Install with RecompLauncher](docs/RECOMPLAUNCHER.md): it builds the game from your disc and keeps it updated | RecompLauncher | File #1 |
 | Setup guide (**?**): how to choose your ISO, build and play; opens on first start | Launcher sidebar | File #1, File #2 |
 | [Controller navigation in the launcher](#controller-navigation-in-the-launcher): D-pad, A, B, LB and RB | Everywhere in the launcher | |
-| Patch notes window: what changed in each version | Launcher sidebar | |
+| Patch notes window: what changed in this version, with **Older versions** for earlier ones | Launcher sidebar | |
 | [Updates from inside the launcher](#manual-releases) on Windows and Linux | Check for updates | |
 | Sharper game case artwork on screens above 1080p | Play | File #1, File #2 |
 | [Manual releases](#manual-releases) | GitHub Actions | |
@@ -226,7 +226,8 @@ and how to add to it, is in [the How To Bible](docs/HOW_TO_BIBLE.md).
 > workflow** by ticking *publish*; pushing a tag publishes nothing. Each release carries a
 > Windows and a Linux zip, plus a Linux AppImage for RecompLauncher (macOS will follow
 > later), and the launcher's **Patch notes** button shows what
-> changed ([PATCH_NOTES.md](PATCH_NOTES.md)). Every package compiles the game from
+> changed in that version ([PATCH_NOTES.md](PATCH_NOTES.md), rewritten for each release;
+> earlier versions' notes are on their releases). Every package compiles the game from
 > source on the player's computer; no game build is published. **Check for updates** in the
 > launcher reads this repository's releases, and **Install** updates the launcher in place on
 > Windows and Linux, then restarts it. See [docs/CI.md](docs/CI.md#releases) and

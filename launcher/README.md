@@ -124,6 +124,8 @@ are separate developer downloads.
 
 **Setup guide (?):** the round **?** button beside **Patch notes** at the bottom of the sidebar opens *How to set up the game*: for File #1 and File #2, pick the case, **Choose ISO**, **Build game**, then **Play** (File #2 says it is not available yet where it cannot be built). It opens by itself on the first start, while no disc has been chosen, but not under `--play`, RecompLauncher or a capture run (`Settings.SetupGuideSeen`, `MainWindow.SetupGuide.cs`, text in `SetupGuide.cs`).
 
+**Patch notes** (sidebar): this version's notes, the embedded `PATCH_NOTES.md`, under the launcher's own version; **Older versions** opens the Releases page for earlier versions' notes (`MainWindow.PatchNotes.cs`, `PatchNotes.cs`).
+
 **Check for updates** uses this repository's [GitHub Releases](https://github.com/slurrps-mcgee/reo/releases). Release packages on Windows and Linux download, verify and install newer releases, then restart; source checkouts open the release page. The flow is in [the How To Bible](../docs/HOW_TO_BIBLE.md#7-in-launcher-updates).
 
 ## Co-op

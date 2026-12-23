@@ -80,7 +80,8 @@ the launcher check. CPU decoding needs a reasonably modern processor for full sp
 The game supports Master, Music, Sound effects, Voice and Interface volume controls.
 Cinematic soundtracks are already mixed and follow Master volume.
 
-The launcher's **Patch notes** button shows what changed in each version.
+The launcher's **Patch notes** button shows what changed in this version; **Older versions** in
+that window opens the notes of earlier versions on the Releases page.
 
 **Check for updates** (Launcher) looks at the project's GitHub releases. When a newer
 version is out, **Install** downloads it, checks its SHA-256, installs it over the current

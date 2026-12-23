@@ -55,6 +55,8 @@ SCPH-*
 # Build products and downloaded dependencies
 /build/
 /build-*/
+# Launcher checks' data (IntegrationChecks.Folder)
+/tmp/
 /out/
 /cmake-build-*/
 /deps/

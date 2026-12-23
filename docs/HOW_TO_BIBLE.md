@@ -345,7 +345,7 @@ Five GitHub Actions workflows guard the code. Four check every pull request; the
 | `publish` | Off: a dry run that builds and checks everything but publishes nothing. On: creates the tag and the GitHub release | off for a first try |
 | `prerelease` | Marks the release as a testing prerelease | on for `-alpha` tags |
 
-The release notes are not an input: they are always the tag's section of `PATCH_NOTES.md`, the same text the launcher's **Patch notes** window shows. A tag without a section stops the run before anything is built.
+The release notes are not an input: they are always the whole of `PATCH_NOTES.md`, the same text the launcher's **Patch notes** window shows under its own version. The file holds only the next release's notes, rewritten for each release, with no version headings. An empty file, a version heading, or (when publishing) the same notes as the last published release stops the run before anything is built. The Windows and Linux packages (and the AppImage) each ship the file, and their launchers embed it; each job's headless check confirms the launcher shows exactly the shipped notes.
 
 ### Jobs, in order
 
@@ -473,12 +473,12 @@ Every feature follows the same path: a branch from `main`, the code in the right
 
 ### The general workflow
 
-1. Branch from an up-to-date `main`: `git switch -c my-feature origin/main`.
-2. Put logic in the core layer (`launcher/*.cs` or the game code), and only controls in `launcher/desktop/`.
-3. Add checks to a test file and run the tests (commands below).
-4. Update the docs (checklist at the end of this section).
-5. Open a pull request into `main`. Linux validation and Windows validation run on it, and the build-script checks run when build files change.
-6. Merge when green, then release with **Prepare release** (section 10).
+1. Create a new branch from an up-to-date `main`: `git switch -c feature/my-feature origin/main`.
+2. Make the changes. Put logic in the core layer (`launcher/*.cs` or the game code), and only controls in `launcher/desktop/`. Add checks to a test file and run the tests (commands below), and update the docs that describe the change (checklist at the end of this section).
+3. Log the changes in `CHANGELOG.md`, under *Unreleased*.
+4. Log the changes in `PATCH_NOTES.md` only when a new release is being done: that PR rewrites the file as the release's notes (section 10).
+5. Log new features in `README.md`: the What's new table and the feature's section.
+6. Create a pull request into `main`. Linux validation and Windows validation run on it, and the build-script checks run when build files change. Merge when green, then release with **Prepare release** (section 10).
 
 ### Example A: a setting the game reads (Partner chatter)
 
@@ -535,8 +535,8 @@ check(LiveSettings.Format(settings, true).Contains("chatter=less"), "Partner cha
 
 The Patch notes window shows the shape of a feature that lives entirely in the launcher.
 
-- **Logic:** `launcher/PatchNotes.cs` reads `PATCH_NOTES.md` and splits it into versions. No window code, so it is tested on any OS.
-- **Window:** `launcher/desktop/MainWindow.PatchNotes.cs`, a `partial class MainWindow` file, plus the sidebar button in `Views/Shell.axaml`.
+- **Logic:** `launcher/PatchNotes.cs` reads the embedded `PATCH_NOTES.md` and splits it into headings, bullets and paragraphs; `ForVersion` heads it with the launcher's version. No window code, so it is tested on any OS.
+- **Window:** `launcher/desktop/MainWindow.PatchNotes.cs`, a `partial class MainWindow` file, plus the sidebar button in `Views/Shell.axaml`. **Older versions** opens the Releases page.
 - **Tests:** `launcher/cross-tests/PatchNotesTests.cs`, registered in `launcher/cross-tests/Program.cs`:
 
 ```csharp
@@ -582,8 +582,8 @@ python3 tools/linux/build.py --check
 
 | File | Who reads it | What to add |
 | --- | --- | --- |
-| `PATCH_NOTES.md` | Players, in the Patch notes window and as the GitHub release notes | One plain line under the next version’s heading |
-| `README.md` | Visitors | A row in the What’s new table and a short section if the feature is big |
+| `PATCH_NOTES.md` | Players, in the Patch notes window and as the GitHub release notes | Only in a release's PR: the whole file is rewritten as that release's notes |
+| `README.md` | Visitors | For a new feature: a row in the What’s new table and a short section if the feature is big |
 | `CHANGELOG.md` | Developers | What changed technically, with file names |
 | `docs/development/CHANGES.md` | Developers | The pull request, what it did and how it was tested |
 | `docs/<FEATURE>.md` | Developers and modders | A feature doc for anything with settings, formats or limits |
@@ -596,8 +596,8 @@ A release is one manual workflow run: a dry run first, then the same run with **
 - [ ] Merge everything for the release into `main` and wait for Linux validation and Windows validation to pass.
 - [ ] Pick the version. Testing builds take a suffix (`v2.0.0-alpha.1`, then `-alpha.2`); stable builds have none (`v2.0.0`) and must be run from `main`. Updates go by version order, where `alpha` comes before `beta`, `beta` before `rc`, and `rc` before the stable version, so never go back to an earlier word.
 - [ ] Set `DefaultVersion` in `launcher/Updates.cs` to the version without its suffix (`2.0.0` for `v2.0.0-alpha.1`) and merge it. `release.py` refuses to package a tag whose number does not match.
-- [ ] In `PATCH_NOTES.md`, put the version's section at the top, headed `## <tag>` (`## v2.0.0-alpha.1 (testing prerelease)`), with what players will notice. It is both the launcher's Patch notes and the GitHub release notes; the release refuses a tag without one. For the next alpha, rename the heading and add to the section.
-- [ ] If players must compile the game again, add `<!-- reo:requires-rebuild -->` to that section.
+- [ ] In a PR for the release, rewrite `PATCH_NOTES.md` as this release's notes: what players will notice since the last release (the `CHANGELOG.md` lines since then), with `##` sections and no version headings. It is both the launcher's Patch notes and the GitHub release notes; a publish run with the last release's notes is refused.
+- [ ] The release adds the `<!-- reo:requires-rebuild -->` marker itself (every package compiles the game from source).
 - [ ] Add the matching entries to `CHANGELOG.md` and `docs/development/CHANGES.md`.
 - [ ] Delete any old draft release or tag with the same name. A tag left by an earlier attempt blocks a new one.
 - [ ] Run a dry run: Actions, **Prepare release**, Run workflow, enter the `tag`, leave **publish** off.
@@ -644,9 +644,9 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Data folder | Windows: `data/` beside the launcher. Linux: `~/.local/share/OutbreakEnhanced` (copied once from `OutbreakRecomp`) |
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
-| Runtime check folder | `build-<os>/checks/` (`IntegrationChecks.Folder`): one per checkout, reused by every check; the disc comes from the build’s copy |
+| Runtime check folder | `tmp/checks/` in the checkout, ignored by git (`IntegrationChecks.Folder`): one per checkout, shared by its worktrees (`PlatformPaths.MainCheckout`), reused by every check (one at a time); the disc comes from the build’s copy |
 | Disc copy | One per checkout: `build-<os>/imports/`, shared by its worktrees (`disc_imports` in `tools/linux/build.py`) |
-| Folders kept bounded | session logs: newest 40 (`GameSession.KeptSessions`); Windows game copies: 3 (`GameImageCache.KeptImages`); release sources: the current one |
+| Folders kept bounded | checks: the last check's logs only; session logs: newest 40 (`GameSession.KeptSessions`); Windows game copies: 3 (`GameImageCache.KeptImages`); release sources: the current one |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |
 | No-disc build check | `python3 tools/linux/build.py --check`, `python tools/windows/build.py --check` |
 | Rebuild warning marker | `<!-- reo:requires-rebuild -->` in the release notes |

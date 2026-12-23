@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version, e.g. v2.0.0-alpha.1 (prerelease) or v2.0.0 (stable, branch main). Release notes: its PATCH_NOTES.md section'
+        description: 'Version, e.g. v2.0.0-alpha.1 (prerelease) or v2.0.0 (stable, branch main). Release notes: the whole of PATCH_NOTES.md, rewritten for each release'
         type: string
         required: true
       publish:
@@ -60,6 +60,9 @@ jobs:
         with:
           dotnet-version: '10.0.400'
       - name: Check release options
+        env:
+          # Reads the last release, so notes left from it stop a publish run here.
+          GH_TOKEN: ${{ github.token }}
         run: |
           python -B tools/release/release.py prepare --work build-ninja/release
           if ($LASTEXITCODE) { throw 'Release options check failed.' }

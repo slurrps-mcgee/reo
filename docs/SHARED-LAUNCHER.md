@@ -71,8 +71,9 @@ repeats registration and rejects a wrong credential. It does not access Keychain
 The game check imports the owned ISO, follows the diagnostic route to gameplay,
 checks logs, and joins shutdown. It does not use existing saves.
 
-Both use one folder beside the game build, `build-<os>/checks/` (`build-linux`, `build-windows`):
-`report.json`, the server setup (made once and reused), and the newest 40 session logs. The game
+Both use `tmp/checks/` in the checkout, ignored by git (`IntegrationChecks.Folder`, printed as
+`Check folder: …`; a git worktree uses its main checkout's, `PlatformPaths.MainCheckout`): `report.json`, the server setup (made once and reused), and the last
+check's session logs and screenshots. The headless check keeps its launcher data there too. The game
 plays from the game build's disc copy (`data` in `native-build.json`, accepted by
 `DiscImport.BuildImport`), so a check copies no disc. Each run starts with a fresh memory card, settings and server state, and only one
 check runs at a time (a second one stops with a message). A folder after the option receives only
