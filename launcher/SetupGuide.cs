@@ -36,10 +36,10 @@ public static class SetupGuide {
         new("Click " + Build,
             windows
                 ? "One-time setup: it imports your disc, downloads the build tools (about 400 MB, nothing is installed " +
-                  "on your PC) and compiles the game. It can take a while and needs about 10 GB of free space."
+                  "on your PC) and compiles the game. It can take a while and needs about 8 GB of free space."
                 : "One-time setup: it imports your disc and compiles the game. Install the build packages from " +
                   "REQUIREMENTS.md first (clang, cmake, ninja, glslang and the development libraries). It can take " +
-                  "a while and needs about 10 GB of free space."),
+                  "a while and needs about 8 GB of free space."),
         new("Click " + Play(game),
             "That's it. After an update the launcher may build the game again; the Play page tells you when."),
     ];

@@ -19,7 +19,7 @@ and how it was built is in [docs/development/CHANGES.md](docs/development/CHANGE
 - Follow the build guide for [Linux](docs/LINUX.md) or [Windows](docs/BUILDING.md). Supply your own game data locally.
 - Check Git status before editing. Keep generated sources and third-party changes separate from handwritten code.
 - Run the smallest relevant test. Launcher changes run the shared tests (`dotnet run --project launcher/cross-tests -c Release`) and the launcher's `--headless-check <folder>`; release tooling runs `python3 -m unittest discover -s tools/release`. Runtime and graphics checks are listed in [tools/README.md](tools/README.md).
-- Before opening a pull request, build the game and the launcher and try the change by hand. [The test guide](docs/TESTING_FEATURES.md) has steps and expected results for every feature, a smoke test and a checklist.
+- Before opening a pull request, build the game and the launcher and try the change by hand. [The test guide](docs/TESTING_FEATURES.md) has a section for every feature and every bug fix, with steps and expected results, a smoke test and a checklist.
 - Apply `.clang-format` to changed project-owned C/C++ and C#. Use `.editorconfig` for other files. Preserve include order and dependency notices.
 
 Run `python tools/format_code.py` to check project-owned C/C++ and C#, or add
@@ -56,7 +56,8 @@ machine from running out of memory or disk:
 2. Make the changes, with everything that describes them: launcher text and hints, the
    feature's page, [docs/development/CHANGES.md](docs/development/CHANGES.md),
    [the How To Bible](docs/HOW_TO_BIBLE.md) when the big picture changes, and
-   [the test guide](docs/TESTING_FEATURES.md).
+   [the test guide](docs/TESTING_FEATURES.md) (a section of its own for each feature and each fix,
+   named with the PR, and its checklist row).
 3. Log the changes in `CHANGELOG.md`, under *Unreleased*.
 4. Log the changes in `PATCH_NOTES.md` only when a new release is being done: that PR rewrites
    the file as the release's notes (what players will notice, `##` sections, no version headings),

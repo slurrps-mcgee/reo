@@ -216,7 +216,7 @@ public static partial class SourceGameBuild {
         return exe;
     }
 
-    // Each release unpacks and builds its own copy of the game source (about 1.5 GB once built; the
+    // Each release unpacks and builds its own copy of the game source (about 1.3 GB once built; the
     // disc is the launcher's copy, and releases before alpha.3 added one of their own). Once the new build works, the copies left by older releases are removed;
     // one that cannot be removed yet (its game still running on Windows) goes after the next build.
     internal static void RemoveOlderSources(string source) {

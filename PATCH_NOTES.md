@@ -1,5 +1,7 @@
-The control layout now follows the camera, the FPS counter tells the truth at 30 FPS, and photos
-keep their colours. This is a testing prerelease: report problems on the issue tracker.
+The control layout now follows the camera, the FPS counter tells the truth at 30 FPS, photos keep
+their colours, and the built game takes about 4.6 GB less disk space. This is a testing
+prerelease: the test guide on GitHub (docs/TESTING_FEATURES.md) has a test for every feature and
+fix, and problems go on the issue tracker.
 
 ## Controls
 
@@ -13,6 +15,7 @@ keep their colours. This is a testing prerelease: report problems on the issue t
 
 ## Fixes
 
+- **Build game** keeps one copy of your disc: the game build now reads the launcher's copy instead of making a second one, and it downloads only the version of each library it needs instead of their whole history. A built game takes about 4.6 GB less disk space, and the first build asks for about 8 GB free instead of 10 GB.
 - Photos are saved in the colours shown on screen; they came out blue (red and blue were swapped).
 
 ## Launcher
@@ -25,4 +28,4 @@ keep their colours. This is a testing prerelease: report problems on the issue t
 
 ## Before you update
 
-- The game is compiled again after this update. Once that build succeeds, the launcher removes the previous version's copy of the game source.
+- The game is compiled again after this update. Once that build succeeds, the launcher removes the previous version's copy of the game source, with its extra copy of the disc, which frees about 4.6 GB.

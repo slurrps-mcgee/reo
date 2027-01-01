@@ -1154,3 +1154,65 @@ third person, item menu), the 30 FPS cap with the counter on (`fps=30.0 frame_ms
 photo mode check (the photo and the screenshots in warm colours, red above blue). Not checked:
 the item menu at 4× with a pack, Windows (the feeder, the warp at the 30 cap, the picture count
 with the warp, photo colours), File #2, and display-side latency.
+
+## PR #35: one disc copy and no download history
+
+The user found the new data folder at 12.8 GB where the old one had been about 5 GB. A scan of
+every file by content found the disc stored twice (4.07 GB) and the downloaded libraries keeping
+their whole git history (719 MB).
+
+- **One disc copy**: a release package's **Build game** first imports the disc for the launcher
+  (`DiscImport.Ensure` into `imports/file1/<id>/data`), then ran `build.py --iso`, which imported
+  it again into `game-source/<id>/build-linux/imports/`, although the build reads only the game
+  program and the `BIN` overlays. `tools/linux/build.py` and `tools/windows/build.py` take
+  `--disc DIR`, an already imported disc folder: `imported_disc` checks the program's SHA-256
+  against `GAMES["file1"]` and that a `BIN` folder is there, and the build uses it as it is
+  (`native-build.json` `data` names it). `SourceGameBuild.Arguments` passes it only in a release
+  package, from `ImportedData` (the program's folder of the `ImportedDisc` that `PrepareGame`
+  returned; none for a game PAK); a checkout keeps its own copy, which its worktrees and runtime
+  checks share (`disc_imports`, PR #31). Both callers pass it: `MainWindow.Import` and
+  `RecompLauncherSetup`.
+- **No download history**: `prepare()` (`tools/macos/build.py`, shared by the Linux and Windows
+  builds) cloned each dependency whole. `fetch_pinned` makes a new checkout with `git init`, a
+  `--depth 1` fetch of the pinned commit and a detached checkout, falling back to a full fetch if
+  the server refuses one commit. Granite and its submodules are fetched with `--depth 1`.
+  PS2Recomp's FetchContent cloned raylib, fmt and rabbitizer with their history (raylib's 416 MB);
+  `FETCHED` pins the commits of the tags it names (5.5, 12.1.0, 1.14.3), `prepare_dependencies`
+  fetches them beside toml11 and `fetched_options` hands them to CMake as
+  `FETCHCONTENT_SOURCE_DIR_*` (also in the Windows and cross-compile configures). libdwarf was
+  already shallow. Existing checkouts keep their clones; new ones (every release's fresh source)
+  are shallow.
+- **Free space**: the Play page check (`SetupSpace`), its warning, the setup guide and
+  REQUIREMENTS ask for about 8 GB instead of 10 GB.
+- Docs: README (where Build game puts the game), REQUIREMENTS, the How To Bible, LINUX,
+  LOCAL_BUILDS, the test guide (section 1, the new test, the bug-fix row and the checklist),
+  PATCH_NOTES (alpha.3) and CHANGELOG.
+- **A test for every feature and fix** (asked for while this PR was open): the test guide was
+  compared with every section of this file, PR #1 to PR #35, against
+  [Ninjacornix/reo](https://github.com/Ninjacornix/reo) (the fork shares upstream's `develop` up
+  to `73125fdd`, 17 December; upstream's later commits are not in this fork). Every
+  feature and fix now has a section of its own named with its PR: grouped sections are split
+  (camera modes, the Modern layout's PR #7, #8 and #12 parts, Auto aim and Quick shot, texture
+  packs and the scaling, sharpening and dithering options, picture options and overlays, the FPS
+  counter, session recording and input timing, online play and quality of life). Section 13 has a
+  test for each of its 50 fixes, newest first, and its table indexes them; fixes only maintainers
+  see are marked. Section 14 holds the release, CI and check tools (manual releases, `--check`,
+  `--cross`, validation workflows, the AppImage build, package notes, worktree disc sharing and
+  the runtime check variables). The checklist has one row per section (160). The launcher build
+  check and the RecompLauncher test now write under the gitignored `tmp/`, not `build-linux/`
+  (the RecompLauncher one made a 5 GB data folder there). CONTRIBUTING, ADDING_CHANGES, the How
+  To Bible's what-to-update table and the docs index say each new feature and fix gets its own
+  section.
+
+**Checked:** `tools/local_build` tests (the 9 new ones in `test_build_dependencies.py`), the
+launcher cross-tests (2210 passed), and a Linux release package of this branch made locally
+(`release.py package`), extracted and run through the headless launcher check with the disc
+(`REO_CHECK_ISO_FILE1`, `REO_CHECK_REBUILD=1`): **Build game** and **Rebuild game** passed (395
+checks). Its data folder came to 5.3 GB: the disc copy in `imports/file1/` (4.0 GB) and the built
+game source (1.3 GB, where alpha.2's was 5.9 GB), with no `imports` folder in the build,
+`native-build.json` `data` naming the launcher's copy, and one commit in every fetched library
+(seven `--depth 1` fetches, no full-fetch fallback; their `.git` folders went from 719 MB to about
+120 MB, raylib's from 416 MB to 40 MB). Not checked: Windows (the shallow fetches with MinGit,
+`--disc` in its build) and RecompLauncher's setup step. The test guide: every in-page anchor (147
+links) and relative link resolves, no heading is repeated, every section outside the page tour has a
+checklist row, and every fix section is in section 13's table.

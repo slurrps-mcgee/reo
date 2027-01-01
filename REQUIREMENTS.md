@@ -71,7 +71,8 @@ RecompLauncher's Flatpak edition cannot use them, so use its AppImage or `.deb` 
 
 ## Both platforms
 
-The Play page checks for a Vulkan graphics driver and about 10 GB of free disk space.
+The Play page checks for a Vulkan graphics driver and about 8 GB of free disk space (the disc
+copy, the built game and, on Windows, the build tools).
 Until a game is built, only Play, Launcher, Game files and Log are available; the
 game-specific sections enable when setup finishes.
 
