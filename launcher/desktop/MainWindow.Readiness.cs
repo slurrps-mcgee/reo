@@ -6,7 +6,9 @@ namespace Outbreak.Launcher.Desktop;
 // Port of RC1 MainWindow.Readiness.cs.
 public partial class MainWindow {
     const string ReleasesUrl = Updates.ReleasesPage;
-    const long SetupSpace = 10L * 1024 * 1024 * 1024;
+    // The first build: the disc copy (4 GB; the build reads it, PR #35), the built game source
+    // (about 1.3 GB) and on Windows the build tools and game copies (about 2 GB).
+    const long SetupSpace = 8L * 1024 * 1024 * 1024;
     // The game's Vulkan loader: Windows' system driver, MoltenVK on macOS, the Vulkan loader on Linux.
     bool VulkanInstalled() {
         if (OperatingSystem.IsWindows()) // a real device check once the background probe finishes
@@ -111,7 +113,7 @@ public partial class MainWindow {
                          "compiles the game. It can take a while."
                        : "One-time setup: imports your disc and compiles the game with the Linux build tools " +
                          "(clang, cmake, ninja, glslang). It can take a while.") +
-                       (roomy ? "" : " Free up disk space first: about 10 GB is needed."),
+                       (roomy ? "" : " Free up disk space first: about 8 GB is needed."),
                    NextAction.Build)
                 : ready;
     }

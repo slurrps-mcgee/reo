@@ -54,10 +54,12 @@ Install the packages listed above (a release package does not need `dotnet-sdk-1
 launcher carries its own runtime), extract the zip and run `./Outbreak.Launcher`. Choose your
 disc image and press **Build game**: the launcher unpacks `game-source.zip` once into
 `~/.local/share/OutbreakEnhanced/game-source/<16 characters>/` and compiles the game in its
-`build-linux/`: the program is `build-linux/game/recomp/reo_recomp`, the full log
-`build-linux/launcher-build.log`, and the build's disc copy `build-linux/imports/`. The README's
+`build-linux/`: the program is `build-linux/game/recomp/reo_recomp` and the full log
+`build-linux/launcher-build.log`. The build reads the launcher's copy of the disc
+(`imports/file1/`) instead of making its own, so the built source takes about 1.3 GB. The README's
 [Where Build game puts the game](../README.md#where-build-game-puts-the-game) lists every folder.
-The first build needs network access to fetch the pinned dependencies. Keep the extracted files
+The first build needs network access to fetch the pinned dependencies (each at its pinned
+commit only, without history). Keep the extracted files
 together.
 
 ## Build and play from the launcher
@@ -105,6 +107,8 @@ and leaves them in place.
 The result is `build-linux/game/recomp/reo_recomp`, plus `build-linux/native-build.json`,
 which the launcher reads to find the game. The disc is copied once into `build-linux/imports/`;
 a git worktree's build uses its main checkout's copy instead of making another (about 4 GB).
+`--disc <folder>` builds from a copy that is already imported instead (the launcher passes its
+own in a release package).
 
 All disc-derived code stays in git-ignored places: `build-linux/` and the
 `recomp/config/output*` links into it. Never commit them.

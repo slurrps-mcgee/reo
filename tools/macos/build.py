@@ -48,13 +48,27 @@ def source_state(path, patches):
                                          else b"<deleted>") for name in paths))
 
 
+def fetch_pinned(path, url, pin):
+    """A new checkout of url at pin holding only that commit: the build needs one revision, and
+    a dependency's whole history can be hundreds of MB (raylib's is about 400 MB, parallel-gs's
+    with its submodules about 200 MB). A server that will not hand out a single commit gets a
+    full fetch instead."""
+    path.mkdir(parents=True, exist_ok=True)
+    run("git", "init", "--quiet", cwd=path)
+    run("git", "remote", "add", "origin", url, cwd=path)
+    try:
+        run("git", "fetch", "--depth", "1", "origin", pin, cwd=path)
+    except subprocess.CalledProcessError:
+        run("git", "fetch", "origin", cwd=path)
+    run("git", "checkout", "--quiet", "--detach", pin, cwd=path)
+
+
 def prepare(path, url, pin, patch_directory=None):
     patches = sorted(patch_directory.glob("*.patch")) if patch_directory else []
     if not (path / ".git").exists():
         if path.exists() and any(path.iterdir()):
             raise RuntimeError(f"Dependency directory is not empty: {path}")
-        run("git", "clone", "--no-checkout", url, path)
-        run("git", "checkout", "--detach", pin, cwd=path)
+        fetch_pinned(path, url, pin)
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path).decode().strip()
     if actual != pin:
         raise RuntimeError(f"Preserve {path}; expected revision {pin}, found {actual}")

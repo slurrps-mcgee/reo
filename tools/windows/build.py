@@ -197,7 +197,7 @@ def ps2recomp(tools, build, ps2, elfio, toml11, jobs, targets):
     tools.cmake(ps2, binary, "-DPS2X_BUILD_RECOMP=ON", "-DPS2X_BUILD_RUNTIME=ON",
                 "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
                 "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", f"-DFETCHCONTENT_SOURCE_DIR_ELFIO={elfio}",
-                f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}")
+                f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}", *linux.fetched_options(build))
     tools.build(binary, jobs, *targets)
     return binary
 
@@ -209,7 +209,8 @@ def host_recompiler(build, ps2, elfio, toml11, jobs):
     run("cmake", "-S", ps2, "-B", binary, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         "-DPS2X_BUILD_RECOMP=ON", "-DPS2X_BUILD_RUNTIME=OFF", "-DPS2X_BUILD_ANALYZER=OFF",
         "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF", "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON",
-        f"-DFETCHCONTENT_SOURCE_DIR_ELFIO={elfio}", f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}")
+        f"-DFETCHCONTENT_SOURCE_DIR_ELFIO={elfio}", f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}",
+        *linux.fetched_options(build))
     run("cmake", "--build", binary, "--target", "ps2_recomp", "--parallel", jobs)
     return binary / "ps2xRecomp/ps2_recomp"
 
@@ -253,7 +254,8 @@ def check(args, tools, build, ps2, gs, elfio, toml11):
 
 
 def build_file1(args, tools, build, ps2, gs, elfio, toml11, headers):
-    disc = linux.import_iso(args.iso, linux.disc_imports(build, ROOT / "build-windows"))
+    disc = (linux.imported_disc(args.disc) if args.disc
+            else linux.import_iso(args.iso, linux.disc_imports(build, ROOT / "build-windows")))
     elf = disc / "SLUS_207.65"
     metadata = ROOT / "recomp/config"
     run(sys.executable, ROOT / "tools/local_build/generate_catalogues.py", "--elf", elf,
@@ -314,6 +316,9 @@ def main():
     parser.add_argument("--deps-only", action="store_true", help="fetch tools and dependencies, then stop")
     parser.add_argument("--check", action="store_true", help="build everything that needs no disc (CI)")
     parser.add_argument("--cross", type=Path, help="developer: llvm-mingw Linux toolchain to cross-compile with")
+    parser.add_argument("--disc", type=Path,
+                        help="the disc from --iso, already imported (a data folder, such as the launcher's): "
+                             "built from instead of importing the disc again")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         parser.error("The Windows build requires Python 3.11 or newer")
@@ -322,6 +327,8 @@ def main():
     args.jobs = linux.choose_jobs(args.jobs)
     if not (args.deps_only or args.check or args.iso):
         parser.error("--iso is required (the supported NTSC-U File #1 v2.00 disc)")
+    if args.disc and not args.iso:
+        parser.error("--disc needs --iso, the disc it was imported from")
     if args.cross:
         missing = [t for t in ("git", "cmake", "ninja", "glslangValidator", "spirv-val") if not shutil.which(t)]
         if missing:

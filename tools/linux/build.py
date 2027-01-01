@@ -11,6 +11,10 @@ of game/native. Disc-derived code stays in git-ignored locations
 --check builds everything that does not need a disc (CI), like
 tools/windows/build.py --check: the recompiler, the graphics library and the
 native gameplay libraries. --deps-only stops after fetching and patching.
+
+--disc builds from a copy of the disc that is already imported (the launcher
+passes its own in a release package) instead of importing --iso again.
+Dependencies are fetched at their pinned commits without history.
 """
 
 import argparse
@@ -27,13 +31,22 @@ sys.path[:0] = [str(ROOT / "tools/local_build"), str(ROOT / "tools/macos")]
 # Pinned revisions and the patch/receipt logic are shared with the macOS developer build.
 from build import (ELFIO_PIN, GS_PIN, PS2_PIN, TOML11_PIN,  # noqa: E402
                    prepare, run, sha, source_state)
-from generate_game import generate  # noqa: E402
+from generate_game import GAMES, generate  # noqa: E402
 from generate_queue_control import generate as generate_queue  # noqa: E402
 from import_iso import import_iso  # noqa: E402
 from reconstruct_vu import reconstruct  # noqa: E402
 from source_recipes import apply_plan  # noqa: E402
 
 GRANITE_PIN = "16e7395f6a4858c1783dbf6f521f90b9d5f82ac5"
+# PS2Recomp downloads these with CMake FetchContent, which keeps each one's whole history
+# (raylib's is about 400 MB). The build fetches the same tagged commits itself, without history,
+# and points FetchContent at them (fetched_sources). FetchContent name: (repository, commit, tag).
+FETCHED = {
+    "RAYLIB": ("https://github.com/raysan5/raylib.git", "c1ab645ca298a2801097931d1079b10ff7eb9df8", "5.5"),
+    "FMT": ("https://github.com/fmtlib/fmt.git", "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f", "12.1.0"),
+    "RABBITIZER": ("https://github.com/Decompollaborate/rabbitizer.git",
+                   "d5804fa488474830a47fbf9f3693048ec1e45589", "1.14.3"),
+}
 TOOLS = ("git", "cmake", "ninja", "clang", "clang++", "glslangValidator", "spirv-val")
 # The shaders are compiled only with the game, so the no-disc check needs no shader tools.
 CHECK_TOOLS = ("git", "cmake", "ninja", "clang", "clang++")
@@ -119,6 +132,32 @@ def disc_imports(build, default):
     return checkout / default.name / "imports"
 
 
+def imported_disc(folder):
+    """--disc: a copy of the disc that is already imported (its data folder, such as the
+    launcher's). The build reads only the game program and the BIN overlays from the disc, so it
+    uses this copy instead of importing a second one (about 4 GB)."""
+    folder = Path(folder).resolve()
+    profile = GAMES["file1"]
+    elf = folder / profile["elf"]
+    if not elf.is_file():
+        raise RuntimeError(f"--disc has no {profile['elf']}: {folder}")
+    if sha(elf.read_bytes()) != profile["sha256"]:
+        raise RuntimeError(f"--disc holds another game program than the supported File #1 v2.00 disc: {elf}")
+    if not any(p.is_dir() and p.name.upper() == "BIN" for p in folder.iterdir()):
+        raise RuntimeError(f"--disc has no BIN overlay folder: {folder}")
+    return folder
+
+
+def fetched_sources(build):
+    """Where the dependencies in FETCHED are fetched (beside toml11, where FetchContent would put
+    them), and the CMake options that make FetchContent use them."""
+    return {name: build / f"ps2recomp/_deps/{name.lower()}-src" for name in FETCHED}
+
+
+def fetched_options(build):
+    return [f"-DFETCHCONTENT_SOURCE_DIR_{name}={path}" for name, path in fetched_sources(build).items()]
+
+
 def fresh_folder(build, name):
     """build/name, emptied: a build reuses one folder instead of making a new one each run.
     Builds before this left a name-<random> folder every run; those are removed too."""
@@ -185,15 +224,18 @@ def prepare_dependencies(build):
                     ROOT / "third_party/patches/ps2recomp")
     prepare_patched(gs, "https://github.com/Arntzen-Software/parallel-gs.git", GS_PIN,
                     ROOT / "third_party/patches/parallel-gs")
-    run("git", "submodule", "update", "--init", "Granite", cwd=gs)
+    # Submodules at their recorded commits only, like prepare(): no history.
+    run("git", "submodule", "update", "--init", "--depth", "1", "Granite", cwd=gs)
     granite = gs / "Granite"
     prepare_patched(granite, "https://github.com/Themaister/Granite.git", GRANITE_PIN,
                     ROOT / "third_party/patches/granite")
-    run("git", "submodule", "update", "--init", "third_party/khronos/vulkan-headers",
+    run("git", "submodule", "update", "--init", "--depth", "1", "third_party/khronos/vulkan-headers",
         "third_party/volk", "third_party/rapidjson", "third_party/stb/stb", cwd=granite)
     prepare(elfio, "https://github.com/serge1/ELFIO.git", ELFIO_PIN)
     toml11 = build / "ps2recomp/_deps/toml11-src"
     prepare(toml11, "https://github.com/ToruNiina/toml11.git", TOML11_PIN)
+    for name, path in fetched_sources(build).items():
+        prepare(path, *FETCHED[name][:2])
     return ps2, gs, elfio, toml11
 
 
@@ -203,6 +245,9 @@ def main():
     parser.add_argument("--jobs", type=int,
                         help="compile jobs at once (default: threads minus two, fewer when memory is low)")
     parser.add_argument("--build", type=Path, default=ROOT / "build-linux")
+    parser.add_argument("--disc", type=Path,
+                        help="the disc from --iso, already imported (a data folder, such as the launcher's): "
+                             "built from instead of importing the disc again")
     parser.add_argument("--vulkan-min", default="1.4.304",
                         help="oldest Vulkan SDK (glslang/spirv-val) accepted for shader compilation")
     parser.add_argument("--deps-only", action="store_true",
@@ -219,6 +264,8 @@ def main():
         parser.error("Choose --deps-only or --check")
     if not (args.deps_only or args.check or args.iso):
         parser.error("--iso is required (the supported NTSC-U File #1 v2.00 disc)")
+    if args.disc and not args.iso:
+        parser.error("--disc needs --iso, the disc it was imported from")
     needed = ("git",) if args.deps_only else CHECK_TOOLS if args.check else TOOLS
     missing = [tool for tool in needed if not shutil.which(tool)]
     if missing:
@@ -269,7 +316,7 @@ def ps2recomp(args, build, ps2, elfio, toml11, env, targets):
         # The runtime uses SSE4.1 intrinsics, which MSVC allows without a flag.
         "-DCMAKE_C_FLAGS=-msse4.1", "-DCMAKE_CXX_FLAGS=-msse4.1",
         "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", f"-DFETCHCONTENT_SOURCE_DIR_ELFIO={elfio}",
-        f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}", env=env)
+        f"-DFETCHCONTENT_SOURCE_DIR_TOML11={toml11}", *fetched_options(build), env=env)
     run("cmake", "--build", build / "ps2recomp", "--target", *targets, "--parallel", args.jobs)
 
 
@@ -299,7 +346,7 @@ def check(args, build, ps2, gs, elfio, toml11):
 
 def build_file1(args, build, ps2, gs, elfio, toml11):
     env = dict(os.environ, **compilers())
-    disc = import_iso(args.iso, disc_imports(build, ROOT / "build-linux"))
+    disc = imported_disc(args.disc) if args.disc else import_iso(args.iso, disc_imports(build, ROOT / "build-linux"))
     elf = disc / "SLUS_207.65"
     metadata = ROOT / "recomp/config"
     run(sys.executable, ROOT / "tools/local_build/generate_catalogues.py", "--elf", elf,

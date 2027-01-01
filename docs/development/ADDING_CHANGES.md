@@ -256,8 +256,10 @@ to play". Run it when the build, CMake or shaders change.
   a new document. Delete a document once it no longer describes the code.
 - **Launcher hints** next to the controls, and `Shell.reference.json`; the page list in
   [launcher/README.md](../../launcher/README.md) for a new page or section.
-- **[The test guide](../TESTING_FEATURES.md)**: steps and expected results for the feature, the
-  automated checks that cover it, and its row in the checklist.
+- **[The test guide](../TESTING_FEATURES.md)**: a section of its own for each feature and each fix,
+  named with the PR (a fix goes in section 13, with a row in its table; a change to an existing
+  feature gets its own section too), with steps, expected results and the automated checks that
+  cover it, and its row in the checklist.
 
 Write about the player's character as "the character", never "he" or "she": it can be any of
 the cast.

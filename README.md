@@ -350,16 +350,17 @@ folder** opens the data folder. Inside it:
 | The build | `src\<8 characters>\build-windows\` | `game-source/<16 characters>/build-linux/` |
 | The game program | `…\build-windows\game\recomp\reo_recomp.exe` | `…/build-linux/game/recomp/reo_recomp` |
 | The build's full log (a failed build names it) | `…\build-windows\launcher-build.log` | `…/build-linux/launcher-build.log` |
-| The build's copy of the disc (about 4 GB) | `…\build-windows\imports\` | `…/build-linux/imports/` |
 | Tools downloaded by the first build | Python in `tools\`; the compiler, CMake, Ninja, Git and the shader compiler in `…\build-windows\tools\` | none: the system's compilers |
-| The launcher's own copy of the disc (about 4 GB) | `imports\file1\` | `imports/file1/` |
+| The copy of the disc (about 4 GB): the game plays from it and the build reads it | `imports\file1\` | `imports/file1/` |
 | What the game runs from | a copy of the program in `game-cache\` (the newest three are kept) | the program in the build |
 
 The characters name the release: they start the SHA-256 of its game source (`build-inputs.zip`
 on Windows, `game-source.zip` on Linux), so an update unpacks and builds beside the old one,
 which is removed once the new build succeeds. `native-build.json` beside the build's log tells
-the launcher where the game is. With RecompLauncher the same folders are in the data folder it
-manages. A Linux checkout builds in place, in its own `build-linux/`
+the launcher where the game is. The disc is copied once: since alpha.3 the build reads the
+launcher's copy instead of making one of its own, and it downloads only the version of each
+library it needs, so a built game source takes about 1.3 GB. With RecompLauncher the same
+folders are in the data folder it manages. A Linux checkout builds in place, in its own `build-linux/`
 ([docs/LINUX.md](docs/LINUX.md)).
 
 The full list of changes is in [CHANGELOG.md](CHANGELOG.md).

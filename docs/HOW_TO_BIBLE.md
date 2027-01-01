@@ -93,8 +93,8 @@ The game is static recompilation: PS2Recomp reads the game’s PS2 program (the 
 
 One Python script per platform does the whole job: `tools/linux/build.py` and `tools/windows/build.py`. Run with a disc, it:
 
-1. Fetches the pinned dependencies (PS2Recomp, paraLLEl-GS graphics, ELFIO, toml11) and applies the project’s patches to them.
-2. Imports the ISO: extracts the ELF and the game’s data files into `build-<os>/imports/`, once. In a git worktree, `disc_imports` uses the main checkout’s copy instead, and the launcher’s runtime checks play from that same copy (`DiscImport.BuildImport`).
+1. Fetches the pinned dependencies (PS2Recomp, paraLLEl-GS graphics, ELFIO, toml11, and raylib, fmt and rabbitizer for PS2Recomp’s CMake, `FETCHED`) and applies the project’s patches to them. Each is fetched at its pinned commit only, without history (`fetch_pinned` in `tools/macos/build.py`, submodules with `--depth 1`); raylib’s history alone was about 400 MB.
+2. Imports the ISO: extracts the ELF and the game’s data files into `build-<os>/imports/`, once. In a git worktree, `disc_imports` uses the main checkout’s copy instead, and the launcher’s runtime checks play from that same copy (`DiscImport.BuildImport`). With `--disc` it imports nothing and reads a copy that is already imported (`imported_disc`: the ELF must hash right and the `BIN` folder be there); the launcher passes its own copy in a release package. The build reads only the ELF and `BIN` from the disc.
 3. Runs PS2Recomp with `recomp/config/outbreak.toml` to generate C++ from the ELF, then reconstructs VU microcode and applies source recipes.
 4. Builds the graphics library and the native gameplay libraries in `game/native/`.
 5. Compiles and links the game (`reo_recomp`) with CMake and Ninja into `build-linux/` or `build-windows/`. `choose_jobs` in `tools/linux/build.py` (shared by the Windows script) runs one compile job per thread but two, and fewer when free memory is short (about 1.5 GB a job, 2 GB left free), and prints the number; `--jobs` overrides it.
@@ -109,8 +109,8 @@ One Python script per platform does the whole job: `tools/linux/build.py` and `t
 - A release package carries the source beside the launcher: `game-source.zip` on Linux, `build-inputs.zip` on Windows.
 - `PrepareSource` unpacks it into the data folder under `src/<hash>/` (Linux: `game-source/<hash>/`), keyed by the archive’s SHA-256, so a new release gets a fresh copy. After that copy builds, `RemoveOlderSources` deletes the older releases’ copies.
 - `StampUnpacked` sets every unpacked file to the current time. Zip files store local times with no time zone, and files dated in the future made Ninja think the build was never finished.
-- `Build` runs the platform’s `build.py` against the player’s ISO and turns Ninja’s `[12/3400]` lines into the progress bar. The full log goes to `build-<os>/launcher-build.log`.
-- The build lives in that unpacked source: `build-windows/` or `build-linux/`, with the program at `game/recomp/reo_recomp(.exe)`, the record `native-build.json` and the build's disc copy in `imports/` (Windows also keeps its downloaded tools in `build-windows/tools/` and Python in `data/tools/`, and runs a copy of the program from `data/game-cache/`). The README's [Where Build game puts the game](../README.md#where-build-game-puts-the-game) is the player-facing table.
+- `Build` runs the platform’s `build.py` against the player’s ISO and turns Ninja’s `[12/3400]` lines into the progress bar. The full log goes to `build-<os>/launcher-build.log`. In a release package it passes `--disc` with the launcher’s own disc copy (`SourceGameBuild.Arguments`, `ImportedData`), so the build makes no second 4 GB copy; a checkout keeps its own.
+- The build lives in that unpacked source: `build-windows/` or `build-linux/`, with the program at `game/recomp/reo_recomp(.exe)` and the record `native-build.json`, about 1.3 GB in all (Windows also keeps its downloaded tools in `build-windows/tools/` and Python in `data/tools/`, and runs a copy of the program from `data/game-cache/`). The README's [Where Build game puts the game](../README.md#where-build-game-puts-the-game) is the player-facing table.
 - On Windows the data folder path must be 150 characters or fewer, because Windows refuses programs in paths over 259 characters.
 
 A Linux source checkout builds in place; a Windows checkout keeps its Visual Studio build (see `docs/BUILDING.md`).
@@ -589,7 +589,7 @@ python3 tools/linux/build.py --check
 | `docs/development/CHANGES.md` | Developers | The pull request, what it did and how it was tested |
 | `docs/<FEATURE>.md` | Developers and modders | A feature doc for anything with settings, formats or limits |
 | `REQUIREMENTS.md` | Players | Only when requirements or setup change |
-| `docs/TESTING_FEATURES.md` | Testers | Steps, what to expect and the checks for a new feature or fix, and its checklist row; in a release's PR, section 1 ("This release") is rewritten |
+| `docs/TESTING_FEATURES.md` | Testers | A section of its own for each new feature or fix (fixes in section 13 and its table), with steps, what to expect and the checks, and its checklist row; in a release's PR, section 1 ("This release") is rewritten |
 
 ## 10. Making a release
 
@@ -648,7 +648,8 @@ gh release delete v2.0.0-alpha.1 -R slurrps-mcgee/reo --cleanup-tag
 | Launcher tests | `dotnet run --project launcher/cross-tests -c Release` |
 | Launcher window check | `Outbreak.Launcher --headless-check <folder>` |
 | Runtime check folder | `tmp/checks/` in the checkout, ignored by git (`IntegrationChecks.Folder`): one per checkout, shared by its worktrees (`PlatformPaths.MainCheckout`), reused by every check (one at a time); the disc comes from the build’s copy |
-| Disc copy | One per checkout: `build-<os>/imports/`, shared by its worktrees (`disc_imports` in `tools/linux/build.py`) |
+| Disc copy | One per checkout: `build-<os>/imports/`, shared by its worktrees (`disc_imports` in `tools/linux/build.py`). A release package: only the launcher’s `imports/file1/`, which its build reads (`--disc`) |
+| Dependency downloads | The pinned commit only, no history (`fetch_pinned`; `FETCHED` for PS2Recomp’s FetchContent libraries) |
 | Folders kept bounded | checks: the last check's logs only; session logs: newest 40 (`GameSession.KeptSessions`); Windows game copies: 3 (`GameImageCache.KeptImages`); release sources: the current one |
 | Release tests | `python3 -m unittest discover -s tools/release -p 'test_*.py'` |
 | No-disc build check | `python3 tools/linux/build.py --check`, `python tools/windows/build.py --check` |

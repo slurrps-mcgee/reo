@@ -263,7 +263,8 @@ public partial class MainWindow {
             settings.SetImport(imported.Root);
             PrepareImportedBackgroundVideos();
             if (sourceBuild && (rebuild || !File.Exists(settings.GetExe())))
-                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token));
+                settings.SetFile("exe", await SourceGameBuild.Build(root, settings.GetGameSource(), progress, importCancellation!.Token,
+                                                                    settings.UsesGamePak() ? null : SourceGameBuild.ImportedData(imported)));
             settings.Save();
             OriginalAssetExport? originalAssets = null;
             if (!settings.UsesGamePak() && settings.WantsOriginalAssetPaks()) {
